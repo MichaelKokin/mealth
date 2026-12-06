@@ -1,0 +1,9 @@
+# Health data and local state never go into git.
+data/
+*.sqlite3
+*.sqlite3-*
+export.zip
+mealth.json
+__pycache__/
+*.pyc
+.DS_Store

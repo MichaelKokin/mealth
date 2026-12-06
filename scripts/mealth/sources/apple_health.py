@@ -1,0 +1,161 @@
+"""Apple Health export (iPhone: Health → your picture → Export All Health Data → export.zip).
+
+This is the common path for every device that writes to Apple Health: Apple Watch, Oura, Garmin Connect,
+Withings, Renpho, Zepp Life and most other scales and food apps. Each record keeps its own sourceName, so a
+weight from a Renpho scale still says "Renpho", and the export date says how fresh the file is.
+
+The XML is streamed straight from the zip, so a multi-gigabyte export needs little memory. Nothing is merged
+across sources: steps from the iPhone and from a watch stay two rows, and the page shows the preferred one.
+"""
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from datetime import timedelta
+from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+from ..timeutil import day_end, iso, parse_time
+
+PREFIX = "HKQuantityTypeIdentifier"
+KCAL = {"kcal": 1, "Cal": 1, "kJ": 1 / 4.184}
+MASS = {"kg": 1, "lb": 0.45359237, "g": 0.001}
+LENGTH = {"cm": 1, "m": 100, "in": 2.54, "ft": 30.48}
+# Apple type → (metric, unit, factors per export unit, how a day is formed)
+QUANTITIES = {
+    "StepCount": ("steps", "steps", {"count": 1}, "sum"),
+    "ActiveEnergyBurned": ("active_kcal", "kcal", KCAL, "sum"),
+    "BasalEnergyBurned": ("basal_kcal", "kcal", KCAL, "sum"),
+    "DietaryEnergyConsumed": ("eaten_kcal", "kcal", KCAL, "sum"),
+    "DietaryProtein": ("protein_g", "g", {"g": 1}, "sum"),
+    "HeartRate": ("hr_avg", "bpm", {"count/min": 1}, "mean"),
+    "RestingHeartRate": ("resting_hr", "bpm", {"count/min": 1}, "mean"),
+    "HeartRateVariabilitySDNN": ("hrv_sdnn", "ms", {"ms": 1, "s": 1000}, "mean"),
+    "RespiratoryRate": ("respiratory_rate", "/min", {"count/min": 1}, "mean"),
+    "OxygenSaturation": ("spo2", "%", {"%": 100}, "mean"),
+    "BodyMass": ("weight", "kg", MASS, "sample"),
+    "BodyFatPercentage": ("body_fat", "%", {"%": 100}, "sample"),
+    "LeanBodyMass": ("lean_mass", "kg", MASS, "sample"),
+    "BodyMassIndex": ("bmi", "kg/m²", {"count": 1}, "sample"),
+    "Height": ("height", "cm", LENGTH, "sample"),
+    "WaistCircumference": ("waist", "cm", LENGTH, "sample"),
+}
+SLEEP = "HKCategoryTypeIdentifierSleepAnalysis"
+ASLEEP = {"HKCategoryValueSleepAnalysisAsleep" + stage for stage in ("", "Unspecified", "Core", "Deep", "REM")}
+NEW_SESSION = timedelta(minutes=90)
+
+
+def asleep_minutes(intervals, tz) -> dict:
+    """Minutes asleep per wake-up day from one source's intervals; overlaps count once, a 90-min gap is a new sleep."""
+    days = defaultdict(float)
+    covered, seconds = None, 0.0
+    for start, end in sorted(intervals):
+        if covered is not None and start - covered > NEW_SESSION:
+            days[covered.astimezone(tz).date().isoformat()] += seconds
+            covered, seconds = None, 0.0
+        if covered is None:
+            covered, seconds = end, (end - start).total_seconds()
+        elif end > covered:
+            seconds += (end - max(start, covered)).total_seconds()
+            covered = end
+    if covered is not None:
+        days[covered.astimezone(tz).date().isoformat()] += seconds
+    return {day: round(total / 60) for day, total in days.items()}
+
+
+def read_export(path: Path, tz) -> dict:
+    """Observations from export.zip, plus counts of what was read, skipped and why."""
+    sums = defaultdict(float)
+    means = defaultdict(lambda: [0.0, 0])
+    samples = {}
+    sleep = defaultdict(list)
+    counts = defaultdict(int)
+    exported = None
+    with ZipFile(path) as archive:
+        members = [name for name in archive.namelist() if name.rsplit("/", 1)[-1] == "export.xml"]
+        if len(members) != 1:
+            raise ValueError("Expected exactly one export.xml in the Apple Health zip")
+        with archive.open(members[0]) as data:
+            events = ElementTree.iterparse(data, events=("start", "end"))
+            _, root = next(events)
+            if root.tag != "HealthData":
+                raise ValueError("This is not an Apple Health export")
+            depth = 1
+            for event, element in events:
+                if event == "start":
+                    depth += 1
+                    continue
+                depth -= 1
+                if depth != 1:
+                    continue
+                fields = element.attrib
+                try:
+                    if element.tag == "ExportDate":
+                        exported = parse_time(fields["value"])
+                    elif element.tag == "Record":
+                        _record(fields, tz, sums, means, samples, sleep, counts)
+                except (KeyError, ValueError, OverflowError):
+                    counts["unusable"] += 1
+                root.clear()
+    via = "Apple Health export" + (f" {exported.astimezone(tz).date().isoformat()}" if exported else "")
+    rows = []
+    for (metric, unit, day, source), total in sums.items():
+        row = {"metric": metric, "value": round(total, 1 if metric != "steps" else 0), "unit": unit, "day": day,
+               "source": source, "via": via, "kind": "reported" if metric in ("eaten_kcal", "protein_g") else "measured"}
+        if exported and metric in ("eaten_kcal", "protein_g") and exported >= day_end(day, tz):
+            row["note"] = "final"
+        rows.append(row)
+    for (metric, unit, day, source), (total, count) in means.items():
+        rows.append({"metric": metric, "value": round(total / count, 1), "unit": unit, "day": day,
+                     "source": source, "via": via, "kind": "measured", "note": f"mean of {count} readings"})
+    for (metric, moment, source), (unit, value) in samples.items():
+        rows.append({"metric": metric, "value": round(value, 3), "unit": unit, "day": moment.astimezone(tz).date().isoformat(),
+                     "time": iso(moment), "source": source, "via": via, "kind": "measured"})
+    for source, intervals in sleep.items():
+        for day, minutes in asleep_minutes(intervals, tz).items():
+            rows.append({"metric": "sleep_minutes", "value": minutes, "unit": "min", "day": day, "source": source,
+                         "via": via, "kind": "measured"})
+    return {"rows": rows, "counts": dict(counts), "exported_at": iso(exported) if exported else None}
+
+
+def _record(fields, tz, sums, means, samples, sleep, counts):
+    kind = fields.get("type", "")
+    source = (fields.get("sourceName") or "Apple Health").strip()
+    if kind == SLEEP:
+        if fields.get("value") in ASLEEP:
+            start, end = parse_time(fields["startDate"]), parse_time(fields["endDate"])
+            if end > start:
+                sleep[source].append((start, end))
+                counts["sleep"] += 1
+        return
+    if not kind.startswith(PREFIX):
+        return
+    known = QUANTITIES.get(kind[len(PREFIX):])
+    if not known:
+        return
+    metric, unit, factors, style = known
+    factor = factors.get(fields.get("unit"))
+    if factor is None:
+        counts["unknown_unit:" + kind[len(PREFIX):] + ":" + str(fields.get("unit"))] += 1
+        return
+    value = float(fields["value"]) * factor
+    if not math.isfinite(value) or value < 0 or (metric == "body_fat" and value > 100):
+        raise ValueError("Implausible value")
+    start = parse_time(fields["startDate"])
+    day = start.astimezone(tz).date().isoformat()
+    counts[metric] += 1
+    if style == "sum":
+        sums[(metric, unit, day, source)] += value
+    elif style == "mean":
+        entry = means[(metric, unit, day, source)]
+        entry[0] += value
+        entry[1] += 1
+    else:
+        samples[(metric, start, source)] = (unit, value)
+
+
+def import_export(store, config, path) -> dict:
+    result = read_export(Path(path), config.tz)
+    store.add(result["rows"])
+    return {"rows": len(result["rows"]), "counts": result["counts"], "exported_at": result["exported_at"]}

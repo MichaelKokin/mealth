@@ -1,0 +1,92 @@
+# MEALTH — your health dashboard, built by your own AI agent
+
+[Русская версия](README.ru.md)
+
+MEALTH is a skill for Claude Code or Codex. Give it to your agent and it builds you a health dashboard **on your
+own Mac** from the devices you already use: it asks what you wear and weigh yourself on, writes a plan, connects each
+source through its official path, and shows every number with where it came from and when.
+
+- Oura instead of WHOOP? Garmin instead of Apple Watch? A Renpho scale? The agent adapts to what you have.
+- Every number on the page says its source (the device or app), the path it came by, and its date.
+- Your data and keys stay on your Mac: the page runs at `127.0.0.1`, secrets go to the macOS Keychain.
+
+![The demo page with synthetic data](examples/demo.png)
+
+## Give it to your agent
+
+**Claude Code**
+
+```bash
+git clone <repository-url> ~/.claude/skills/mealth
+```
+
+Then in Claude Code: *"Set up MEALTH for me"*.
+
+**Codex**
+
+```bash
+git clone <repository-url> ~/.codex/skills/mealth
+```
+
+Then in Codex: *"Set up MEALTH for me"*.
+
+**Any other agent:** clone the repository anywhere and say *"Read SKILL.md in this folder and follow it."*
+
+The agent installs the dashboard into a folder of your choice (it suggests `~/MEALTH`), not into the skill folder.
+
+## What it connects
+
+| Device | Path |
+| --- | --- |
+| Apple Watch, iPhone and any app that writes to Apple Health | Apple Health export |
+| Oura Ring | Oura API v2 (OAuth) |
+| Garmin watches, Garmin Index scale | Garmin Connect Personal API |
+| WHOOP | WHOOP Developer API v2 (OAuth) + live pulse over Bluetooth |
+| Withings scales | Withings Public API (OAuth) |
+| Renpho, Xiaomi / Zepp Life, Eufy and other scales | through Apple Health (no official personal API found) |
+| Chest straps and other Bluetooth heart-rate sensors | live pulse, Bluetooth Heart Rate service on the Mac |
+| Food diary: an app, an AI chat, notes | Apple Health or daily totals you state |
+
+Details, verified against the vendors' documentation, are in [`references/`](references/). For anything else the
+agent checks the vendor's current official docs; if there is no official API, it says so and uses Apple Health.
+
+## What you do and what the agent does
+
+You answer a few questions, sign in to vendor sites, export from the iPhone, type secrets into **your own
+Terminal** (never into the chat) and press "Allow". The agent does the rest: installs, configures, syncs, and shows
+you three real values from each source to check against the vendor's app.
+
+It asks before anything outward or lasting: creating developer apps, installing background services, changing
+settings, deleting, publishing.
+
+## Requirements
+
+- macOS with Python 3.9 or newer (the one from Xcode Command Line Tools is enough). Standard library only: nothing
+  to install from the internet.
+- For APIs: a free developer app or personal key at the vendor (the agent tells you what to click).
+- For live pulse: Xcode Command Line Tools (`swiftc`) and a device that broadcasts standard Bluetooth heart rate.
+
+## Try the page without any devices
+
+```bash
+mkdir -p /tmp/mealth-demo && cp -R scripts/mealth /tmp/mealth-demo/
+cd /tmp/mealth-demo && python3 -m mealth init && python3 -m mealth demo && python3 -m mealth serve --demo
+```
+
+Open `http://127.0.0.1:8780/`. Every demo number is labelled "demo".
+
+## Inside
+
+```
+SKILL.md              the instructions your agent follows
+references/           one file per source: official API, auth, fields; plus the rules
+scripts/mealth/       the dashboard: store, importers, API clients, energy balance, local page
+scripts/pulse/        Bluetooth heart-rate receiver for macOS (Swift) and its installer
+tests/                python3 -m unittest discover -s tests
+examples/             a sample mealth.json
+```
+
+## Not a medical device
+
+MEALTH shows your data and how each calculation was made. It does not diagnose or advise treatment. For health
+questions, see a doctor.

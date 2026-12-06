@@ -1,0 +1,37 @@
+# mealth.json
+
+`python3 -m mealth init` creates it in the project folder; the agent fills it in after the interview. It holds no
+secrets: tokens and keys live in the Keychain. A full example: `examples/mealth.example.json`.
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `language` | page language, `ru` or `en` | `ru` |
+| `timezone` | IANA name, decides which day a number belongs to | the Mac's own zone |
+| `port` | the page at `http://127.0.0.1:<port>/` | 8780 |
+| `callback_port` | the OAuth return address `http://localhost:<port>/callback` | 8781 |
+| `sources.<name>.enabled` | `sync` with no names syncs every enabled API source | set by `connect` |
+| `sources.apple_health.export_path` | absolute path of `export.zip`; the background job re-imports when it changes | none |
+| `sources.garmin.map` | how Garmin reply fields become metrics ([garmin.md](garmin.md)) | none: Garmin sync refuses to guess |
+| `prefer.<metric>` | which sources or routes the page shows first for that metric, in order; `"*"` applies to every metric without its own list | the most recent reading |
+| `hide` | metric keys the page does not show, e.g. `["skin_temp_deviation"]`; the rows stay in the store and come back when removed from the list | `[]` |
+
+## prefer
+
+```json
+"prefer": {
+  "weight": ["Renpho"],
+  "sleep_minutes": ["Oura", "Apple Watch"],
+  "total_kcal": ["Oura"],
+  "*": ["Oura"]
+}
+```
+
+An entry is a source name exactly as `python3 -m mealth status` lists it under `sources` ("Oura", "Renpho"), or a
+route: the `via` without its date ("Oura API v2", "Apple Health export"). A source name covers all its routes, the
+most recent first; a route picks one path of one device. The others stay in the store and appear under the card as
+"also: …", with the route when it is the same device.
+
+## Changing the port
+
+Edit `port` or `callback_port`, then restart the page (`services install --yes` again if it runs in the background).
+If `callback_port` changes, the redirect URI registered with Oura, WHOOP and Withings must change too.

@@ -1,0 +1,17 @@
+{
+  "language": "en",
+  "timezone": "Europe/Berlin",
+  "port": 8780,
+  "callback_port": 8781,
+  "sources": {
+    "oura": {"enabled": true},
+    "apple_health": {"export_path": "/absolute/path/to/export.zip"}
+  },
+  "prefer": {
+    "weight": ["Renpho"],
+    "body_fat": ["Renpho"],
+    "sleep_minutes": ["Oura"],
+    "total_kcal": ["Oura"],
+    "*": ["Oura"]
+  }
+}
