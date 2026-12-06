@@ -1,10 +1,12 @@
 """MEALTH command line. Run from the project folder (or set MEALTH_HOME):
 
     python3 -m mealth init [--timezone Europe/Berlin] [--language ru|en]
-    python3 -m mealth status
-    python3 -m mealth connect oura|whoop|withings|garmin [--paste]     (in your own Terminal)
+    python3 -m mealth status [--demo]
+    python3 -m mealth connect oura|whoop|withings|garmin [--paste] [--no-sync]  (own Terminal; loads the first days)
     python3 -m mealth sync [oura whoop withings garmin] [--days 30]
     python3 -m mealth import-apple path/to/export.zip [--if-changed]
+    python3 -m mealth import-apple --find        (exports in Downloads and the top of iCloud Drive)
+    python3 -m mealth guide [source]             (steps, values to paste, minutes, known pitfalls)
     python3 -m mealth food add --day YYYY-MM-DD --kcal N [--protein G ...] --source "..." [--final]
     python3 -m mealth garmin inspect daily-summaries [--days 3]
     python3 -m mealth energy
@@ -18,10 +20,11 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from . import config as config_module
-from . import energy, food_log, oauth, services
+from . import energy, food_log, guide, oauth, services, state
 from .http import ApiError
 from .store import ProvenanceError, Store
 
@@ -51,14 +54,14 @@ def cmd_init(args, cfg):
 
 
 def cmd_status(args, cfg):
-    store = Store(cfg.store_path)
+    store = Store(cfg.data_dir / "demo.sqlite3" if args.demo else cfg.store_path)
     from . import keychain
     saved = {}
     for name in [name for name in SOURCES if name in cfg.enabled_sources()]:
         account = "personal-api" if name == "garmin" else oauth.ACCOUNT
         label = {"oura": "Oura", "whoop": "WHOOP", "withings": "Withings", "garmin": "Garmin"}[name]
         try:
-            saved[name] = keychain.load(keychain.service_name(label), account) is not None
+            saved[name] = keychain.exists(keychain.service_name(label), account)  # never reads the secret
         except Exception:  # noqa: BLE001  status must never fail on the Keychain
             saved[name] = "unknown"
     print(json.dumps({"project": str(cfg.root), "timezone": cfg.timezone_name, "enabled": cfg.enabled_sources(),
@@ -68,15 +71,30 @@ def cmd_status(args, cfg):
 def cmd_connect(args, cfg):
     if args.source == "garmin":
         _adapter("garmin").connect()
+        cfg.data.setdefault("sources", {}).setdefault("garmin", {})["enabled"] = True
+        cfg.save()
+        state.record(cfg, "garmin", extra={"connected_at": state.iso(state.utc_now())})
         return
     provider = _adapter(args.source).PROVIDER
     oauth.connect(provider, args.port or cfg.data.get("callback_port", 8781), paste=args.paste, redirect=args.redirect)
     cfg.data.setdefault("sources", {}).setdefault(args.source, {})["enabled"] = True
     cfg.save()
+    state.record(cfg, args.source, extra={"connected_at": state.iso(state.utc_now())})
+    if args.no_sync:
+        return 0
+    # The first load runs here, in the person's own Terminal, so it does not wait for the agent.
+    days = FIRST_SYNC_DAYS.get(args.source, 90)
+    print(f"Loading the last {days} days from {provider['label']}…")
+    if cmd_sync(argparse.Namespace(sources=[args.source], days=days), cfg):
+        print(f"Connected, but the first load did not finish. Tell the agent; it runs: python3 -m mealth sync {args.source}")
+    return 0
+
+
+FIRST_SYNC_DAYS = {"oura": 90, "whoop": 90, "withings": 365}
 
 
 def cmd_sync(args, cfg):
-    store = Store(cfg.store_path)
+    store = Store(cfg.store_path, skip=cfg.skipped())
     from .sources.garmin import NeedsKey
     unknown = [name for name in args.sources if name not in SOURCES]
     if unknown:
@@ -92,32 +110,72 @@ def cmd_sync(args, cfg):
         try:
             count = _adapter(name).sync(store, cfg, token_for, days=args.days)
             print(f"{name}: {count} observations")
+            state.record(cfg, name, rows=count)
         except oauth.RefreshDeferred:
             print(f"{name}: the Mac is in a dark wake, will try later")
+            state.record(cfg, name, error="deferred")
         except (oauth.NeedsAuthorization, NeedsKey):
             print(f"{name}: needs authorization. In Terminal: python3 -m mealth connect {name}")
+            state.record(cfg, name, error="needs_key" if name == "garmin" else "needs_authorization")
             status = 2
         except ApiError as error:
             hint = {403: "missing permission or expired membership", 429: "rate limited, try later"}.get(error.status, "")
             print(f"{name}: {error} {hint}".strip())
+            kind = {403: "scope", 429: "rate_limit", 0: "network"}.get(error.status, "other")
+            state.record(cfg, name, error=kind, detail=str(error))
             status = 1
         except ProvenanceError as error:
             print(f"{name}: refused a row without provenance: {error}")
+            state.record(cfg, name, error="other", detail=str(error))
+            status = 1
+        except SystemExit as error:  # Garmin without a field mapping
+            print(f"{name}: {error}")
+            state.record(cfg, name, error="no_map" if name == "garmin" else "other")
             status = 1
     return status
 
 
+# AirDrop puts files in Downloads; the iPhone's "Save to Files → iCloud Drive" puts them at its top level.
+EXPORT_PLACES = ("~/Downloads", "~/Library/Mobile Documents/com~apple~CloudDocs")
+
+
 def cmd_import_apple(args, cfg):
     from .sources import apple_health
+    if args.find or not args.path:
+        found = apple_health.find_exports(EXPORT_PLACES)
+        print(json.dumps({"looked_in": list(EXPORT_PLACES), "found": found}, ensure_ascii=False, indent=1))
+        return 0 if found else 3
     path = Path(args.path).expanduser()
+    if not path.is_file():
+        state.record(cfg, "apple_health", error="not_an_export", detail="file not found")
+        print(f"No file at {path}", file=sys.stderr)
+        return 1
+    if apple_health.in_icloud_only(path):
+        print("The file is still in iCloud. Downloading it to this Mac…", file=sys.stderr, flush=True)
+        if not apple_health.download_from_icloud(path):
+            state.record(cfg, "apple_health", error="icloud")
+            print("Still not downloaded. In Finder, open iCloud Drive and click the cloud icon next to the file.",
+                  file=sys.stderr)
+            return 1
     stamp_file = cfg.data_dir / "apple-import.json"
     info = path.stat()
     signature = {"name": path.name, "size": info.st_size, "mtime_ns": info.st_mtime_ns}
-    if args.if_changed and stamp_file.is_file() and json.loads(stamp_file.read_text()) == signature:
+    if args.if_changed and stamp_file.is_file() and json.loads(stamp_file.read_text()).get("size") == info.st_size \
+            and json.loads(stamp_file.read_text()).get("mtime_ns") == info.st_mtime_ns:
         return 0
-    result = apple_health.import_export(Store(cfg.store_path), cfg, path)
-    stamp_file.write_text(json.dumps(signature))
+    print(f"Reading {info.st_size / 1e6:.0f} MB; a big export takes a few minutes…", file=sys.stderr, flush=True)
+    started = time.monotonic()
+    try:
+        result = apple_health.import_export(Store(cfg.store_path, skip=cfg.skipped()), cfg, path,
+                                            progress=lambda n: print(f"  {n:,} records…", file=sys.stderr, flush=True))
+    except (ValueError, OSError) as error:
+        state.record(cfg, "apple_health", error="not_an_export", detail=str(error))
+        raise
+    result["seconds"] = round(time.monotonic() - started)
+    stamp_file.write_text(json.dumps({**signature, "exported_at": result["exported_at"]}))
     os.chmod(stamp_file, 0o600)
+    state.record(cfg, "apple_health", rows=result["rows"],
+                 extra={"exported_at": result["exported_at"], "sources": result.get("sources", [])})
     print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 
@@ -125,7 +183,7 @@ def cmd_import_apple(args, cfg):
 def cmd_food(args, cfg):
     values = {key: getattr(args, key) for key in food_log.LIMITS}
     rows = food_log.entries(args.day, values, args.source, cfg.tz, reported_at=args.reported_at, final=args.final)
-    Store(cfg.store_path).add(rows)
+    Store(cfg.store_path, skip=cfg.skipped()).add(rows)
     print(f"Saved {len(rows)} values for {args.day} from «{args.source}»" + (" (final)" if rows[0]["note"] == "final" else ""))
 
 
@@ -143,6 +201,17 @@ def cmd_garmin(args, cfg):
         print("  " + line)
 
 
+def cmd_guide(args, cfg):
+    if args.source and args.source not in guide.ORDER:
+        raise ValueError("unknown source: " + args.source + " (" + ", ".join(guide.ORDER) + ")")
+    if args.json:
+        print(json.dumps(guide.for_page(cfg, args.lang or cfg.language).get(args.source) if args.source
+                         else guide.for_page(cfg, args.lang or cfg.language), ensure_ascii=False, indent=1))
+    else:
+        print(guide.describe(cfg, args.source, args.lang))
+    return 0
+
+
 def cmd_energy(args, cfg):
     print(json.dumps(energy.summary(Store(cfg.store_path), cfg), ensure_ascii=False, indent=1))
 
@@ -150,7 +219,9 @@ def cmd_energy(args, cfg):
 def cmd_demo(args, cfg):
     from . import demo
     store = Store(cfg.data_dir / "demo.sqlite3")
-    print(f"Demo store: {store.add(demo.rows(cfg.tz, language=cfg.language))} labelled sample rows. Run: python3 -m mealth serve --demo")
+    plan = cfg.data.get("plan") or []
+    rows = demo.rows(cfg.tz, language=cfg.language, food=not plan or "food" in plan)
+    print(f"Demo store: {store.add(rows)} labelled sample rows in {store.path}. Run: python3 -m mealth serve --demo")
 
 
 def cmd_serve(args, cfg):
@@ -191,18 +262,21 @@ def main(argv=None):
     p = sub.add_parser("init")
     p.add_argument("--timezone")
     p.add_argument("--language", choices=("ru", "en"))
-    sub.add_parser("status")
+    p = sub.add_parser("status")
+    p.add_argument("--demo", action="store_true", help="the demo store instead of the real one")
     p = sub.add_parser("connect")
     p.add_argument("source", choices=SOURCES)
     p.add_argument("--paste", action="store_true", help="paste the redirected address instead of a local listener")
     p.add_argument("--redirect", help="with --paste: the exact redirect address registered with the vendor")
     p.add_argument("--port", type=int)
+    p.add_argument("--no-sync", action="store_true", help="connect only, without the first load")
     p = sub.add_parser("sync")
     p.add_argument("sources", nargs="*", metavar="source", help="oura, whoop, withings, garmin")
     p.add_argument("--days", type=int, default=30)
     p = sub.add_parser("import-apple")
-    p.add_argument("path")
+    p.add_argument("path", nargs="?")
     p.add_argument("--if-changed", action="store_true")
+    p.add_argument("--find", action="store_true", help="list exports in Downloads and the top of iCloud Drive")
     p = sub.add_parser("food")
     food_sub = p.add_subparsers(dest="action", required=True)
     f = food_sub.add_parser("add")
@@ -217,6 +291,10 @@ def main(argv=None):
     g = p.add_subparsers(dest="action", required=True).add_parser("inspect")
     g.add_argument("endpoint")
     g.add_argument("--days", type=int, default=2)
+    p = sub.add_parser("guide")
+    p.add_argument("source", nargs="?")
+    p.add_argument("--lang", choices=("ru", "en"))
+    p.add_argument("--json", action="store_true")
     sub.add_parser("energy")
     sub.add_parser("demo")
     p = sub.add_parser("serve")
@@ -230,7 +308,7 @@ def main(argv=None):
         parser.error("--days must be positive")
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
-               "import-apple": cmd_import_apple, "food": cmd_food, "garmin": cmd_garmin, "energy": cmd_energy,
+               "import-apple": cmd_import_apple, "food": cmd_food, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
                "demo": cmd_demo, "serve": cmd_serve, "services": cmd_services}[args.command]
     try:
         return handler(args, cfg) or 0

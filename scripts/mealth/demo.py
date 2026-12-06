@@ -14,7 +14,8 @@ from .timeutil import iso
 VIA = {"en": "MEALTH demo data, not a measurement", "ru": "демо-данные MEALTH (demo), не измерение"}
 
 
-def rows(tz, days: int = 42, today: date | None = None, language: str = "en") -> list:
+def rows(tz, days: int = 42, today: date | None = None, language: str = "en", food: bool = True) -> list:
+    """food=False leaves the diary out, for a person whose plan has none."""
     today = today or datetime.now(tz).date()
     rng = random.Random(7)
     out = []
@@ -48,7 +49,9 @@ def rows(tz, days: int = 42, today: date | None = None, language: str = "en") ->
                 "Renpho", time(7, rng.randint(30, 59)))
             add("body_fat", round(23.5 - (days - n) * 0.03 + rng.uniform(-0.4, 0.4), 1), "%", day,
                 "Renpho", time(7, rng.randint(30, 59)))
-        if n <= 30 and n > 0:
+        if food and 0 < n <= 30:
             add("eaten_kcal", 1900 + rng.randint(-250, 300), "kcal", day, "Food diary", time(21, 30),
                 kind="reported", note="final")
+        if food and n == 0:  # today: a running total, not final yet
+            add("eaten_kcal", 1240, "kcal", day, "Food diary", time(14, 30), kind="reported")
     return out

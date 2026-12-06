@@ -98,8 +98,9 @@ def validate(row: dict, today: date | None = None) -> dict:
 
 
 class Store:
-    def __init__(self, path: Path | str):
+    def __init__(self, path: Path | str, skip=()):
         self.path = Path(path)
+        self.skip = set(skip)  # metrics the person asked not to collect: never written
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with closing(self._connect()) as db:
             columns = [row[1] for row in db.execute("PRAGMA table_info(observations)")]
@@ -126,7 +127,7 @@ class Store:
 
     def add(self, rows, today: date | None = None) -> int:
         """Insert or refresh rows. All of them are checked first; one bad row stops the whole batch."""
-        checked = [validate(row, today) for row in rows]
+        checked = [validate(row, today) for row in rows if row.get("metric") not in self.skip]
         with closing(self._connect()) as db, db:
             db.executemany(
                 """INSERT INTO observations (metric, value, unit, day, time, time_key, source, via, route, kind, note,

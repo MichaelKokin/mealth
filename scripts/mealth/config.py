@@ -4,6 +4,7 @@ The project folder holds the code (mealth/), the settings (mealth.json) and the 
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ DEFAULTS = {
     "sources": {},
     "prefer": {},
     "hide": [],
+    "skip": [],
 }
 
 
@@ -42,12 +44,36 @@ class Config:
     def __init__(self, root: Path | str | None = None):
         self.root = Path(root) if root else project_root()
         self.path = self.root / "mealth.json"
-        stored = {}
-        if self.path.is_file():
-            stored = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(stored, dict):
-                raise ValueError("mealth.json must hold an object")
-        self.data = {**DEFAULTS, **stored}
+        self._stamp = self._mtime()
+        self.data = {**copy.deepcopy(DEFAULTS), **self._read()}
+
+    def _mtime(self):
+        try:
+            return self.path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def _read(self) -> dict:
+        if not self.path.is_file():
+            return {}
+        stored = json.loads(self.path.read_text(encoding="utf-8"))
+        if not isinstance(stored, dict):
+            raise ValueError("mealth.json must hold an object")
+        return stored
+
+    def refresh(self) -> bool:
+        """Re-read mealth.json if it changed on disk (the page keeps running while the agent edits it).
+        A half-written or broken file keeps the last good settings. Ports apply only after a restart."""
+        stamp = self._mtime()
+        if stamp == self._stamp:
+            return False
+        try:
+            stored = self._read()
+        except (OSError, ValueError):
+            return False
+        self._stamp = stamp
+        self.data = {**copy.deepcopy(DEFAULTS), **stored}
+        return True
 
     @property
     def timezone_name(self) -> str:
@@ -92,9 +118,15 @@ class Config:
         value = self.data.get("hide") or []
         return {item for item in value if isinstance(item, str)} if isinstance(value, list) else set()
 
+    def skipped(self) -> set:
+        """Metrics the person asked not to collect at all: importers and syncs drop them before the store."""
+        value = self.data.get("skip") or []
+        return {item for item in value if isinstance(item, str)} if isinstance(value, list) else set()
+
     def save(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         text = json.dumps(self.data, ensure_ascii=False, indent=2) + "\n"
         temporary = self.path.with_suffix(".json.tmp")
         temporary.write_text(text, encoding="utf-8")
         os.replace(temporary, self.path)
+        self._stamp = self._mtime()

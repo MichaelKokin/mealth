@@ -66,3 +66,15 @@ def delete(service: str, account: str, run=subprocess.run) -> bool:
     result = run([SECURITY, "delete-generic-password", "-s", service, "-a", account],
                  capture_output=True, timeout=30)
     return result.returncode == 0
+
+
+def exists(service: str, account: str, run=subprocess.run) -> bool:
+    """Whether the item is there, without reading the secret (no -w: only the item's attributes come back)."""
+    _checked(service, account)
+    _real(run)
+    result = run([SECURITY, "find-generic-password", "-s", service, "-a", account], capture_output=True, timeout=30)
+    if result.returncode == 44:
+        return False
+    if result.returncode:
+        raise KeychainError("Could not read the Keychain (is it unlocked?)")
+    return True

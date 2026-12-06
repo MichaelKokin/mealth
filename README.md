@@ -25,12 +25,13 @@ Then in Claude Code: *"Set up MEALTH for me"*.
 **Codex**
 
 ```bash
-git clone <repository-url> ~/.codex/skills/mealth
+git clone <repository-url> ~/.agents/skills/mealth
 ```
 
-Then in Codex: *"Set up MEALTH for me"*.
+Then in Codex: `$mealth` or *"Set up MEALTH for me"*. Codex also finds skills in a project's `.agents/skills/`.
 
-**Any other agent:** clone the repository anywhere and say *"Read SKILL.md in this folder and follow it."*
+**Without installing, any agent:** open Claude Code or Codex in the downloaded folder and say *"Read SKILL.md in this
+folder and set up MEALTH for me."*
 
 The agent installs the dashboard into a folder of your choice (it suggests `~/MEALTH`), not into the skill folder.
 
@@ -51,6 +52,12 @@ Details, verified against the vendors' documentation, are in [`references/`](ref
 agent checks the vendor's current official docs; if there is no official API, it says so and uses Apple Health.
 
 ## What you do and what the agent does
+
+**Your time is the measure.** The first real numbers reach the page after about 15 minutes of your actions; the
+whole main setup takes under an hour. The agent leads one step at a time: before each it says "Step 2 of 6 · ~3 min"
+and why, after it checks the result itself. It starts with the Apple Health export: years of history, no keys, no
+developer sites. It adds an API only when it gives something Health lacks. The Connect page shows each source's
+status, buttons to the vendor pages and a «Copy» button for every value a form asks for.
 
 You answer a few questions, sign in to vendor sites, export from the iPhone, type secrets into **your own
 Terminal** (never into the chat) and press "Allow". The agent does the rest: installs, configures, syncs, and shows

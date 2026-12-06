@@ -1,5 +1,7 @@
 # Oura Ring — Oura API v2
 
+**Leading the person:** `python3 -m mealth guide oura` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Connect page (`/#connect`) shows the same with «Copy» buttons.
+
 Checked 2026-12-06 against the official OpenAPI spec (`cloud.ouraring.com/v2/static/json/openapi-1.43.json`, the
 spec behind https://cloud.ouraring.com/v2/docs) and https://cloud.ouraring.com/docs/authentication.
 
@@ -29,7 +31,7 @@ spec behind https://cloud.ouraring.com/v2/docs) and https://cloud.ouraring.com/d
    page after Allow, and the person copies that page's address into Terminal.
 3. In Terminal: `cd <project> && python3 -m mealth connect oura`, type Client ID and Client Secret (hidden), press
    Allow in the browser. Tokens go to the Keychain item «MEALTH Oura».
-4. Agent: `python3 -m mealth sync oura --days 90`, then `status`.
+4. `connect` loads the last 90 days itself. Agent: `status`; if the first load failed, `python3 -m mealth sync oura --days 90`.
 
 Revoke: Oura account → connected apps, or delete the application; delete «MEALTH Oura» in Keychain Access.
 
@@ -53,5 +55,7 @@ Other documented collections, not mapped yet: `daily_stress`, `daily_resilience`
 
 ## Through Apple Health instead
 
-The Oura app can share data with Apple Health (Oura app settings). Which types it writes is not verified here;
-after an export, the importer shows every Oura row with source "Oura".
+The Oura app can share data with Apple Health: ☰ → Settings → Data sharing: Apple Health → Connect to Health. Oura's
+support page lists what it writes: sleep with stages, heart rate, steps, active energy, respiratory rate, weight,
+workouts. Readiness, sleep score, night HRV and resting heart rate do not go there; they need the API. After an
+export, the importer shows every Oura row with source "Oura".

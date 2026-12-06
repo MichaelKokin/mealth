@@ -6,10 +6,10 @@ page again and adjust if it changed. "Not verified" means we did not find it sta
 | Device | Best path | Fallback | Reference |
 | --- | --- | --- | --- |
 | Apple Watch, iPhone | Apple Health export (no Mac API exists) | — | [apple-health.md](apple-health.md) |
-| Oura Ring | Oura API v2, OAuth 2.0 (personal tokens deprecated Dec 2025) | Apple Health | [oura.md](oura.md) |
+| Oura Ring | Oura API v2, OAuth 2.0 (personal tokens deprecated Dec 2025) | Apple Health (sleep, heart rate, steps; no readiness or HRV) | [oura.md](oura.md) |
 | Garmin watches, Garmin Index scale | Garmin Connect Personal API (personal key) | Apple Health | [garmin.md](garmin.md) |
 | WHOOP | WHOOP Developer API v2, OAuth 2.0; live pulse over Bluetooth | Apple Health | [whoop.md](whoop.md) |
-| Withings scales | Withings Public API, OAuth 2.0 | Apple Health | [withings.md](withings.md) |
+| Withings scales | Withings Public API, OAuth 2.0 | Apple Health (Withings+ for accounts created after 13 Oct 2026) | [withings.md](withings.md) |
 | Renpho, Xiaomi / Zepp Life, Eufy and other scales | Apple Health (no official personal API found) | the vendor's own data export | [other-scales.md](other-scales.md) |
 | Polar, Garmin straps, WHOOP broadcast, other HR straps | Bluetooth Heart Rate service 0x180D, live on the Mac | — | [bluetooth-heart-rate.md](bluetooth-heart-rate.md) |
 | Food diary (app, AI chat, notes) | Apple Health (apps) or `mealth food add` | — | [food-diary.md](food-diary.md) |

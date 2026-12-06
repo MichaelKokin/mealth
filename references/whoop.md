@@ -1,5 +1,7 @@
 # WHOOP — WHOOP Developer API v2
 
+**Leading the person:** `python3 -m mealth guide whoop` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Connect page (`/#connect`) shows the same with «Copy» buttons.
+
 From a dashboard that ran on this API daily for weeks (late 2026), and https://developer.whoop.com/api/.
 
 ## Facts
@@ -24,7 +26,7 @@ From a dashboard that ran on this API daily for weeks (late 2026), and https://d
 1. WHOOP Developer Platform (https://developer.whoop.com) → create an app with the scopes above and the redirect URL
    `http://localhost:8781/callback`.
 2. In Terminal: `python3 -m mealth connect whoop` → Client ID, Client Secret (hidden), Allow.
-3. Agent: `python3 -m mealth sync whoop --days 90`.
+3. `connect` loads the last 90 days itself. Agent: `status`; if the first load failed, `python3 -m mealth sync whoop --days 90`.
 
 ## Day rules
 

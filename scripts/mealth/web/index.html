@@ -2,28 +2,30 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>MEALTH</title>
-<link rel="icon" href="/icon.svg">
+<link rel="icon" href="/heart.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body data-view="today">
 <header class="top">
-  <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span>MEALTH</span></div>
-  <p class="motto" id="motto"></p>
-  <div class="pulse" id="pulse" hidden><span class="beat"></span><b id="pulse-bpm"></b><small id="pulse-src"></small></div>
+  <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true"></span><span>MEALTH</span></a>
+  <nav id="nav"><a href="#today" id="nav-today"></a><a href="#connect" id="nav-connect"></a></nav>
+  <a class="pulse-chip" id="pulse-chip" href="#today" hidden><span class="chip-heart" id="chip-heart" aria-hidden="true"></span><b id="chip-bpm"></b><small id="chip-unit"></small></a>
 </header>
 <div class="demo" id="demo" hidden></div>
-<main id="groups"></main>
-<section class="detail" id="detail" hidden>
-  <div class="detail-head"><h2 id="detail-title"></h2><button id="detail-close" type="button">×</button></div>
-  <div id="detail-body"></div>
-</section>
-<footer>
+<main class="wrap" id="view-today"></main>
+<main class="wrap" id="view-connect" hidden></main>
+<footer class="wrap sources">
   <h3 id="sources-title"></h3>
   <ul id="sources"></ul>
   <p class="fine" id="fine"></p>
 </footer>
+<dialog id="detail">
+  <div class="detail-head"><h2 id="detail-title"></h2><button id="detail-close" type="button" class="ghost">×</button></div>
+  <div id="detail-body"></div>
+</dialog>
 <script src="/app.js"></script>
 </body>
 </html>

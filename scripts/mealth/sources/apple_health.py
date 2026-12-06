@@ -10,11 +10,14 @@ across sources: steps from the iPhone and from a watch stay two rows, and the pa
 from __future__ import annotations
 
 import math
+import os
+import subprocess
+import time
 from collections import defaultdict
 from datetime import timedelta
 from pathlib import Path
 from xml.etree import ElementTree
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from ..timeutil import day_end, iso, parse_time
 
@@ -64,7 +67,77 @@ def asleep_minutes(intervals, tz) -> dict:
     return {day: round(total / 60) for day, total in days.items()}
 
 
-def read_export(path: Path, tz) -> dict:
+# A file in iCloud Drive that the Mac has not downloaded yet: it exists, has a size, but no data on disk.
+SF_DATALESS = 0x40000000
+
+
+def in_icloud_only(path: Path) -> bool:
+    try:
+        return bool(getattr(os.stat(path), "st_flags", 0) & SF_DATALESS)
+    except OSError:
+        return False
+
+
+def download_from_icloud(path: Path, wait: float = 600, run=subprocess.run, sleep=time.sleep, check=in_icloud_only) -> bool:
+    """Ask iCloud Drive to download the file (`brctl download`) and wait until its data is on the Mac."""
+    if not check(path):
+        return True
+    run(["/usr/bin/brctl", "download", str(path)], capture_output=True, timeout=30)
+    waited = 0.0
+    while check(path) and waited < wait:
+        sleep(2)
+        waited += 2
+    return not check(path)
+
+
+def health_xml(archive: ZipFile) -> str:
+    """The main XML of the export. iPhones in other languages name it differently ("export.xml",
+    "Export.xml", "экспорт.xml", "exportar.xml"…), so it is found by its root element, not by its name."""
+    candidates = []
+    for info in archive.infolist():
+        name = info.filename
+        if not name.lower().endswith(".xml") or "/workout-routes/" in name or "/electrocardiograms/" in name:
+            continue
+        with archive.open(info) as data:
+            head = data.read(4096)
+        if b"<HealthData" in head:
+            candidates.append((info.file_size, name))
+    if not candidates:
+        raise ValueError("No Apple Health data in this zip (expected apple_health_export/<export>.xml)")
+    return max(candidates)[1]
+
+
+def looks_like_export(path: Path) -> bool:
+    try:
+        with ZipFile(path) as archive:
+            return any(name.startswith("apple_health_export/") for name in archive.namelist()[:50])
+    except (OSError, BadZipFile):
+        return False
+
+
+def find_exports(places, days: int = 14, now: float | None = None) -> list:
+    """Zip files with an Apple Health export in exactly these folders (not their subfolders), newest first."""
+    now = now or time.time()
+    found = []
+    for place in places:
+        place = Path(place).expanduser()
+        if not place.is_dir():
+            continue
+        for path in place.glob("*.zip"):
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            if now - info.st_mtime > days * 86400:
+                continue
+            icloud = in_icloud_only(path)
+            if icloud or looks_like_export(path):
+                found.append({"path": str(path), "size_mb": round(info.st_size / 1e6, 1), "modified": info.st_mtime,
+                              "in_icloud_only": icloud})
+    return sorted(found, key=lambda item: -item["modified"])
+
+
+def read_export(path: Path, tz, progress=None) -> dict:
     """Observations from export.zip, plus counts of what was read, skipped and why."""
     sums = defaultdict(float)
     means = defaultdict(lambda: [0.0, 0])
@@ -72,11 +145,11 @@ def read_export(path: Path, tz) -> dict:
     sleep = defaultdict(list)
     counts = defaultdict(int)
     exported = None
+    if in_icloud_only(path):
+        raise ValueError("The file is still in iCloud, not on this Mac yet: run import-apple again to download it")
+    seen = 0
     with ZipFile(path) as archive:
-        members = [name for name in archive.namelist() if name.rsplit("/", 1)[-1] == "export.xml"]
-        if len(members) != 1:
-            raise ValueError("Expected exactly one export.xml in the Apple Health zip")
-        with archive.open(members[0]) as data:
+        with archive.open(health_xml(archive)) as data:
             events = ElementTree.iterparse(data, events=("start", "end"))
             _, root = next(events)
             if root.tag != "HealthData":
@@ -95,6 +168,9 @@ def read_export(path: Path, tz) -> dict:
                         exported = parse_time(fields["value"])
                     elif element.tag == "Record":
                         _record(fields, tz, sums, means, samples, sleep, counts)
+                        seen += 1
+                        if progress and seen % 500000 == 0:
+                            progress(seen)
                 except (KeyError, ValueError, OverflowError):
                     counts["unusable"] += 1
                 root.clear()
@@ -155,7 +231,9 @@ def _record(fields, tz, sums, means, samples, sleep, counts):
         samples[(metric, start, source)] = (unit, value)
 
 
-def import_export(store, config, path) -> dict:
-    result = read_export(Path(path), config.tz)
+def import_export(store, config, path, progress=None) -> dict:
+    result = read_export(Path(path), config.tz, progress)
     store.add(result["rows"])
-    return {"rows": len(result["rows"]), "counts": result["counts"], "exported_at": result["exported_at"]}
+    sources = sorted({row["source"] for row in result["rows"]})
+    return {"rows": len(result["rows"]), "sources": sources, "counts": result["counts"],
+            "exported_at": result["exported_at"]}

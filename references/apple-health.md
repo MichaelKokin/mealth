@@ -3,12 +3,21 @@
 There is no official way to read Apple Health from a Mac: HealthKit runs on iPhone, iPad, Apple Watch and Apple
 Vision Pro (developer.apple.com/healthkit, checked 2026-12-06). The general path is the export file.
 
-## Export (the person does this on the iPhone)
+## Export (the person does this on the iPhone, ~5 minutes)
 
-1. Health app → profile picture (top right) → **Export All Health Data** → Export. It can take minutes. On an
-   iPhone in another language the labels are translated; the button is the last item of the profile page.
-2. Save `export.zip` to iCloud Drive or AirDrop it to the Mac.
-3. On the Mac, iCloud Drive is `~/Library/Mobile Documents/com~apple~CloudDocs/`.
+`python3 -m mealth guide apple_health` prints these steps with minutes and pitfalls; the Connect page shows them too.
+
+1. Health → profile picture → Apps → each device's app → turn its data on (otherwise the export lacks it).
+2. Health → profile picture → **Export All Health Data** (the last button of the profile page; labels are translated
+   on an iPhone in another language) → Export. The iPhone prepares the file for 1–10 minutes, 100 MB – 2 GB.
+3. In the Share sheet: AirDrop → the Mac. The file lands in `~/Downloads`. If AirDrop does not see the Mac: on the
+   Mac, Control Center → AirDrop → Everyone for 10 minutes. Fallback: Save to Files → iCloud Drive
+   (`~/Library/Mobile Documents/com~apple~CloudDocs/` on the Mac).
+
+`python3 -m mealth import-apple --find` lists `.zip` files from the last 14 days in exactly those two places (no
+wider search), with size, date and whether the file is still only in iCloud. The import recognises the export by its
+content (`<HealthData`), not by file names, which are localized. A file that is only an iCloud placeholder is
+downloaded first (`brctl download`); if it does not arrive, the Connect page says what to click.
 
 Then: `python3 -m mealth import-apple "<path>/export.zip"`. Re-importing the same or a newer file is safe: rows are
 keyed by metric, day, time and source, so nothing doubles.

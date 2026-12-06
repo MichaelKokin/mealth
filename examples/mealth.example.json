@@ -3,6 +3,7 @@
   "timezone": "Europe/Berlin",
   "port": 8780,
   "callback_port": 8781,
+  "plan": ["apple_health", "oura"],
   "sources": {
     "oura": {"enabled": true},
     "apple_health": {"export_path": "/absolute/path/to/export.zip"}
