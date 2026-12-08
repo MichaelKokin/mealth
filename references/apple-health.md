@@ -56,18 +56,29 @@ counted under `unknown_unit:…` in the result and skipped, never guessed.
 ## Every day: Health Auto Export (`apple_live`)
 
 Apple gives no way to read Health from a Mac every day. The iPhone app Health Auto Export can: an automation writes
-the day's data as JSON to iCloud Drive (files named like `HealthAutoExport-2026-12-05.json`). Its automations are a
-paid feature, and the files pass through iCloud, so offer it when the person wants Apple data fresh without exports,
-and only with their consent. `python3 -m mealth guide apple_live` prints the steps.
+the day's data as JSON to iCloud Drive (files named like `HealthAutoExport-2026-12-05.json`). Automations need its
+Premium plan ($6.99 a year or $24.99 once, US prices; Basic has none), and the files pass through iCloud, so offer it
+when the person wants Apple data fresh without exports, and only with their consent. `python3 -m mealth guide
+apple_live` prints the steps with the app's own labels (Export → Automated → New Automation; Automation Type iCloud
+Drive, Data Type Health Metrics, Export Format JSON, Export Version 2, Summarize Data on, Date Range Day), checked
+against help.healthyapps.dev on 2026-12-08.
+
+**Why files come late.** Apple lets no app read Health while the iPhone is locked, so the app exports only while the
+iPhone is unlocked and iOS gives it background time ("a desired background cadence, not a guaranteed schedule").
+Its help asks for Background App Refresh on, Low Power Mode off and the app left open (not swiped away). For a
+reliable daily run: Enable Reminders → Every Day (the notification's Open & Sync runs it in one tap), or a Shortcuts
+Time of Day automation with Run Automation, which still needs the iPhone unlocked at that moment. Missed days:
+Export Existing Data → Manual Upload → Begin Export.
 
 - **Where MEALTH reads:** the app's own iCloud folder, one subfolder per automation
-  (`~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/<automation>/`), and nothing else.
+  (`~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/<automation>/`, shown as iCloud Drive →
+  Auto Export), and nothing else.
   Other folders: `"sources": {"apple_live": {"folders": ["~/…"]}}`. `"enabled": false` turns it off.
 - **When:** `python3 -m mealth sync` reads it whenever that folder exists (also `sync apple_live` alone); the `sync`
   service does it every 15 minutes. Each file is read once per version (its time and size are kept in
   `data/apple-live.json`), so iCloud may move old files off the Mac. A new file that is still only in iCloud is
   asked for (`brctl download`) and read on the next run.
-- **Devices merged by the app:** with aggregation on, the app adds up devices minute by minute without counting twice
+- **Devices merged by the app:** with Summarize Data on, the app adds up devices minute by minute without counting twice
   and names a shared minute "Apple Watch|iPhone". Such a metric becomes one stream, source `Apple Health`, with the
   devices in its note. Without aggregation each device keeps its own row, as in the export.
 - **Unfinished days:** a file written before its day ended marks that day `day not over`; the next file of that day
@@ -78,5 +89,4 @@ and only with their consent. `python3 -m mealth guide apple_live` prints the ste
   (every reading with its time); `sleep_analysis` (the nightly summary: hours asleep, on the day of waking). Other
   metrics are ignored; an unknown unit is counted, never guessed. `via` is "Health Auto Export YYYY-MM-DD", the day
   the file was written.
-- The Agent page shows when the last file came and warns after two days without one: iOS runs automations when it
-  chooses, so files may come late or several at once.
+- The Agent page shows when the last file came and warns after two days without one.

@@ -77,7 +77,7 @@ def sources(config) -> dict:
                 {"who": "person", "minutes": 2, "url": "https://apps.apple.com/app/id1115567069",
                  "do": _t("apple_live.steps.0.do"),
                  "why": _t("apple_live.steps.0.why")},
-                {"who": "person", "minutes": 3,
+                {"who": "person", "minutes": 4, "url": "https://help.healthyapps.dev/en/health-auto-export/automations/icloud-drive",
                  "do": _t("apple_live.steps.1.do"),
                  "why": _t("apple_live.steps.1.why")},
                 {"who": "agent", "minutes": 1,
@@ -90,6 +90,8 @@ def sources(config) -> dict:
                 _t("apple_live.pitfalls.2"),
                 _t("apple_live.pitfalls.3"),
                 _t("apple_live.pitfalls.4"),
+                _t("apple_live.pitfalls.5"),
+                _t("apple_live.pitfalls.6"),
             ],
         },
         "oura": {

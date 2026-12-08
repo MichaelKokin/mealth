@@ -728,26 +728,28 @@
    "name": "Apple Health every day",
    "devices": "The same as Apple Health: iPhone, Apple Watch and everything that writes to Health",
    "adds": "Yesterday's and today's steps, sleep, heart and weight without a new export. The iPhone puts a file in iCloud by itself; MEALTH picks it up by itself.",
-   "needs": "An iPhone and the Health Auto Export app; its automations are a paid feature.",
+   "needs": "An iPhone and Health Auto Export with Premium: automations are not in its cheaper plans.",
    "steps": [
     {
      "do": "On the iPhone install Health Auto Export and let it read Health: turn on all categories.",
      "why": "Health is read by an app on the iPhone; MEALTH cannot reach it."
     },
     {
-     "do": "In the app: Automations → new automation → iCloud Drive. Format JSON, data Health Metrics (all), aggregation on; turn the automation on. Any name will do.",
-     "why": "Every day the app puts a file in its iCloud folder, and MEALTH finds it on this Mac by itself: nothing to copy or paste."
+     "do": "In the app: Export → Automated → New Automation. Automation Type iCloud Drive, Data Type Health Metrics, Export Format JSON, Export Version Version 2, Summarize Data on, Date Range Day, Sync Frequency 15 Minutes. Turn on Enabled and tap Update. Then load the last days once: Export Existing Data → Manual Upload → Begin Export.",
+     "why": "Each file lands in iCloud Drive → Auto Export → <automation name>, and MEALTH finds it on this Mac by itself: nothing to copy or paste."
     },
     {
      "do": "Agent: sync apple_live; checks the last file, the days and the sources. With the services on, this then runs every 15 minutes by itself."
     }
    ],
    "pitfalls": [
-    "Automations are the app's paid part. Without them only its manual export is left, and then the full Health export is simpler.",
-    "iOS runs automations when it chooses: files may come late or several at once. The Agent page shows when the last one came.",
+    "Automations are Premium only: $6.99 a year or $24.99 once (US App Store prices, 8 December 2026). Basic ($2.99) has no automations.",
+    "Apple lets no app read Health while the iPhone is locked, so exports run only while it is unlocked and iOS gives the app time: turn on Background App Refresh for Health Auto Export, turn off Low Power Mode, and do not swipe the app away — its help says automations run while it stays open.",
+    "Not to depend on iOS: Enable Reminders → Every Day gives a notification whose Open & Sync runs the export with one tap. Or Shortcuts → Automation → Time of Day → Run Automation; that too works only if the iPhone is unlocked at that moment.",
+    "Missed days are filled by hand: in the automation, Export Existing Data → Manual Upload → Begin Export.",
     "The files pass through iCloud (Apple's servers): only with the person's consent.",
     "iCloud may move old files off the Mac. MEALTH reads each file once and keeps its numbers; a new file still in iCloud is downloaded by itself.",
-    "With aggregation the app merges devices minute by minute without counting twice: such steps are signed «Apple Health», with the devices in the note."
+    "With Summarize Data on, the app merges devices minute by minute without counting twice: such steps are signed «Apple Health», with the devices in the note."
    ]
   },
   "oura": {

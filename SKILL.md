@@ -153,9 +153,10 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 
 ## Step 5 — Optional parts
 
-- **Apple Health every day** → `python3 -m mealth guide apple_live`, `references/apple-health.md`. The paid iPhone app
-  Health Auto Export writes each day to iCloud; `sync` reads those files by itself, so the page stays fresh without
-  exports. Offer it when the person wants that; the files pass through iCloud, so only with their consent.
+- **Apple Health every day** → `python3 -m mealth guide apple_live`, `references/apple-health.md`. The iPhone app
+  Health Auto Export (Premium) writes each day to iCloud; `sync` reads those files by itself, so the page stays fresh
+  without exports. Offer it when the person wants that; the files pass through iCloud, so only with their consent.
+  Say up front that iOS lets it read Health only while the iPhone is unlocked, so files come when iOS allows.
 - **Food diary** → `references/food-diary.md`. Without an app that writes to Apple Health, the page's food field takes
   the day's calories or a pasted «ДНЕВНИК …» line from a chat; show it to the person once.
 - **Calories spent by energy balance** → `references/energy-balance.md` (≥7 complete diary days and ≥6 weigh-in days

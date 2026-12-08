@@ -1,14 +1,16 @@
 """Apple Health every day, through the iPhone app Health Auto Export (a paid automation writes JSON files to iCloud).
 
 A full Apple Health export is a snapshot: it is old the day after it is made. Health Auto Export can write the day's
-data to iCloud Drive on its own, as files named like HealthAutoExport-2026-12-05.json. This module reads those files
-from the Mac's copy of iCloud and adds them to the store, so the page stays fresh with no export by hand.
+data to iCloud Drive on its own (on the iPhone: iCloud Drive → Auto Export → <automation>), as files named like
+HealthAutoExport-2026-12-05.json. This module reads those files from the Mac's copy of iCloud and adds them to the
+store, so the page stays fresh with no export by hand. iOS lets the app read Health only while the iPhone is unlocked
+(help.healthyapps.dev, Automations, checked 2026-12-08), so files come when iOS allows, not on a clock.
 
     Where:  the app's own iCloud folder, one subfolder per automation
             (~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/<automation>/),
             or folders named in mealth.json: "sources": {"apple_live": {"folders": ["~/…"]}}.
     What:   steps, energy, heart, HRV, breathing, SpO2, weight and body composition, sleep.
-    Rules:  every row keeps the device that measured it. With "aggregate" on, the app merges devices minute by minute
+    Rules:  every row keeps the device that measured it. With Summarize Data on, the app merges devices minute by minute
             and names a minute "Apple Watch|iPhone"; such a metric is kept as one stream, source "Apple Health", with
             the devices in its note, because the app has already removed the double counting.
             A file written before its day ended marks that day "day not over".
