@@ -110,7 +110,7 @@ class WhoopTests(unittest.TestCase):
                       "score": {"recovery_score": 66, "resting_heart_rate": 53, "hrv_rmssd_milli": 61.2,
                                 "spo2_percentage": 96.4, "skin_temp_celsius": 33.7}}],
         "cycles": [{"id": 7, "start": "2026-11-30T22:00:00Z", "end": "2026-12-01T22:30:00Z", "score_state": "SCORED",
-                    "score": {"strain": 11.2, "kilojoule": 10460}},
+                    "score": {"strain": 11.2, "kilojoule": 10460}, "step_count": 11241},
                    {"id": 8, "start": "2026-12-01T22:30:00Z", "score_state": "SCORED", "score": {"strain": 3.1,
                                                                                                "kilojoule": 2000}}],
         "workouts": [],
@@ -125,6 +125,17 @@ class WhoopTests(unittest.TestCase):
     def test_only_finished_scored_cycles_give_energy(self):
         rows = [r for r in whoop.observations(self.RAW, BERLIN) if r["metric"] == "total_kcal"]
         self.assertEqual([(r["day"], r["value"]) for r in rows], [("2026-12-01", 2500)])
+
+    def test_steps_come_with_the_cycle_and_a_running_one_is_not_over(self):
+        raw = {**self.RAW, "sleep": self.RAW["sleep"] + [
+            {"id": "s2", "cycle_id": 8, "nap": False, "end": "2026-12-02T06:40:00.000Z", "score_state": "SCORED",
+             "score": {}}]}
+        raw["cycles"] = [self.RAW["cycles"][0], {**self.RAW["cycles"][1], "step_count": 7547},
+                         {"id": 6, "start": "2026-11-29T22:00:00Z", "end": "2026-11-30T22:00:00Z", "score_state": "SCORED",
+                          "score": {"strain": 5.0}}]  # a cycle from before WHOOP counted steps
+        steps = [(r["day"], r["value"], r["note"]) for r in whoop.observations(raw, BERLIN) if r["metric"] == "steps"]
+        self.assertEqual(steps, [("2026-12-01", 11241, "WHOOP: from waking to the next sleep"),
+                                 ("2026-12-02", 7547, "WHOOP: from waking to the next sleep; day not over")])
 
     def test_pagination_uses_next_token(self):
         api = FakeApi([{"records": [1], "next_token": "x"}, {"records": [2]}])

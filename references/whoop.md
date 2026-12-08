@@ -15,6 +15,10 @@ From a dashboard that ran on this API daily for weeks (late 2026), and https://d
   `limit=25` and paging by `nextToken`.
 - The API gives summaries, not continuous heart rate. WHOOP documents Heart Rate Broadcast over Bluetooth for live
   pulse ([bluetooth-heart-rate.md](bluetooth-heart-rate.md)).
+- Cycles carry `step_count` since 23 September 2026 under the same `read:cycles` scope
+  ([WHOOP's announcement](https://www.community.whoop.com/t/step-count-now-available-in-the-whoop-developer-api/16424),
+  checked 2026-12-08). The count runs from waking to the next sleep, so it differs from midnight-to-midnight counts
+  in other apps; the running cycle's count is still growing and is marked `day not over`.
 - `user/measurement/body` returns the profile weight without a measurement time. MEALTH does not show it as a
   weigh-in.
 - A `http://localhost:8781/...` redirect URL is accepted by WHOOP (used in practice).

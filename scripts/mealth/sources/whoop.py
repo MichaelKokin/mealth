@@ -2,7 +2,9 @@
 
 Day rules (from a dashboard that ran on this for months): recovery and sleep belong to the day you woke up; a
 cycle (sleep to sleep) belongs to the day its night ended, and its energy counts only when the cycle is finished
-and scored. The API gives summaries, not continuous heart rate; for live pulse use the Bluetooth receiver.
+and scored. Steps come with the cycle too (step_count, in the API since 23 September 2026): they run from waking to
+the next sleep, not midnight to midnight, and a running cycle's count is still growing ("day not over").
+The API gives summaries, not continuous heart rate; for live pulse use the Bluetooth receiver.
 """
 from __future__ import annotations
 
@@ -113,6 +115,8 @@ def observations(raw: dict, tz) -> list:
             # strain. It gets its day once the night is scored.
             continue
         add("strain", score.get("strain"), "strain", day)
+        add("steps", row.get("step_count"), "steps", day, None,
+            "WHOOP: from waking to the next sleep" + ("" if row.get("end") else "; day not over"))
         if row.get("end") and row.get("score_state") == "SCORED" and _number(score.get("kilojoule")):
             add("total_kcal", round(score["kilojoule"] / KJ_PER_KCAL), "kcal", day, row["end"],
                 "WHOOP: finished cycle, sleep to sleep")
