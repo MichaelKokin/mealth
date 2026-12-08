@@ -69,3 +69,22 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
         if food and n == 0:  # today: a running total, not final yet
             add("eaten_kcal", 1240, "kcal", day, "Food diary", time(14, 30), kind="reported")
     return out
+
+
+def journal(rows: list, today: date, days: int = 75) -> dict:
+    """A made-up day journal to go with `rows`: about one day in five is never kept (unknown, not «no habit»), and a
+    late dinner tends to come before a lower readiness, so the demo has one clear row to show. It is still made up."""
+    rng = random.Random(11)
+    score = {row["day"]: row["value"] for row in rows if row["metric"] == "readiness_score"}
+    out = {}
+    for n in range(days, 0, -1):
+        day = today - timedelta(days=n)
+        morning = score.get((day + timedelta(days=1)).isoformat())
+        if n > 1 and rng.random() < 0.2:
+            continue
+        marks = [habit for habit, share in (("screen_in_bed", 0.35), ("late_caffeine", 0.2), ("nap", 0.15),
+                                             ("alcohol", 0.12), ("sauna", 0.06), ("stress", 0.1)) if rng.random() < share]
+        if n == 1 or (morning is not None and rng.random() < (0.75 if morning < 72 else 0.15)):
+            marks.append("late_meal")
+        out[day.isoformat()] = {"marks": marks, "none": not marks}
+    return out

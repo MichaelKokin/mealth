@@ -10,7 +10,7 @@
     python3 -m mealth food add --day YYYY-MM-DD --kcal N [--protein G ...] --source "..." [--final]
     python3 -m mealth garmin inspect daily-summaries [--days 3]
     python3 -m mealth energy
-    python3 -m mealth demo                       (fills data/demo.sqlite3 with labelled sample data)
+    python3 -m mealth demo                       (fills data/demo.sqlite3 and data/demo-journal.json with labelled sample data)
     python3 -m mealth serve [--demo]             (http://127.0.0.1:8780/)
     python3 -m mealth services print|install --yes|uninstall
 """
@@ -221,7 +221,13 @@ def cmd_demo(args, cfg):
     store = Store(cfg.data_dir / "demo.sqlite3")
     plan = cfg.data.get("plan") or []
     rows = demo.rows(cfg.tz, language=cfg.language, food=not plan or "food" in plan)
-    print(f"Demo store: {store.add(rows)} labelled sample rows in {store.path}. Run: python3 -m mealth serve --demo")
+    print(f"Demo store: {store.add(rows)} labelled sample rows in {store.path}.")
+    from datetime import datetime
+
+    from . import journal
+    path = journal.path_for(cfg, demo=True)
+    journal.save(path, {"days": demo.journal(rows, datetime.now(cfg.tz).date())})
+    print(f"Demo journal: {path}. Run: python3 -m mealth serve --demo")
 
 
 def cmd_serve(args, cfg):

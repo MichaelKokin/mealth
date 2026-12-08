@@ -8,6 +8,9 @@ Every figure here is MEALTH's own calculation (kind `computed`) and names its in
 only with their own past days: ranks among recent days and differences between groups of days. A difference between
 groups is an association, not a proven cause, and none of this is medical advice.
 
+The day journal (journal.py) adds the person's own habits as factors: a habit marked on day D goes with morning D + 1,
+and only days on which something was marked count.
+
 Day labels: the score, sleep, sleep need, bedtime and the training before the night belong to the morning they end
 on; the day's load (WHOOP strain, or active calories) belongs to its own day. So the day before morning D is D − 1,
 and only days before today count as finished.
@@ -19,6 +22,7 @@ from datetime import date, datetime, timedelta
 from statistics import mean, median, variance
 
 from .energy import T95
+from .journal import HABITS, marked
 from .timeutil import parse_time
 
 # The morning scores MEALTH knows. `bands` are the vendor's own published ranges, highest first; None means none
@@ -238,14 +242,19 @@ def compare(with_factor, without_factor):
     return {**result, "diff": shown, "low": low, "high": high, "digits": digits, "verdict": verdict, "spread": bool(se)}
 
 
-def influences(series, food, today, digits=1):
+def influences(series, food, today, digits=1, journal_days=None):
     """The score on mornings after a factor against mornings without it, over the last 365 calendar dates.
-    A factor the source cannot give at all is not tested; `skipped` says which and why."""
+    A factor the source cannot give at all is not tested; `skipped` says which and why.
+
+    Habits come from the day journal and count only on kept days: a habit of day D goes with the morning of D + 1,
+    and a habit nobody marked in the period is left out. `today` on a factor says whether this morning is one of the
+    mornings after it (None: unknown). `journal_days`: mornings whose evening before was kept in the journal."""
     score = series.get("score", {})
+    journal_days = journal_days or {}
     first = shift(today, -(INFLUENCE_DAYS - 1))
     days = sorted(day for day in score if first <= day <= today and number(score[day]))
     if not days:
-        return {"since": None, "until": None, "days": 0, "factors": []}
+        return {"since": None, "until": None, "days": 0, "factors": [], "journal_days": 0}
     rows = mornings(series)
     has_need = bool(series.get("sleep_need"))
     loads = [rows[day]["load_before"] for day in days if "load_before" in rows[day]]
@@ -278,7 +287,8 @@ def influences(series, food, today, digits=1):
         ("late_bed", lambda row, day: row["bedtime"] >= usual_bed + LATE_BED if "bedtime" in row else None,
          {"usual": None if usual_bed is None else round(usual_bed, 2), "hours": LATE_BED}, bool(bedtimes)),
         ("ate_over", lambda row, day: ate_over(day), {"basis": basis}, bool(basis)),
-    ]
+    ] + [("habit", lambda row, day, key=key: marked(journal_days, shift(day, -1), key), {"habit": key}, True)
+         for key in HABITS]
     results, skipped = [], []
     for key, test, rule, possible in tests:
         if not possible:
@@ -289,8 +299,13 @@ def influences(series, food, today, digits=1):
             flag = test(rows[day], day)
             if flag is not None:
                 groups[flag].append(score[day])
-        results.append({"key": key, "rule": rule, **compare(groups[True], groups[False])})
-    return {"since": days[0], "until": days[-1], "days": len(days), "factors": results, "skipped": skipped}
+        if key == "habit" and not groups[True]:
+            continue
+        now = test(rows[today], today) if today in rows and number(score.get(today)) else None
+        results.append({"key": key, "rule": rule, "today": now, **compare(groups[True], groups[False])})
+    kept = sum(marked(journal_days, shift(day, -1), HABITS[0]) is not None for day in days)
+    return {"since": days[0], "until": days[-1], "days": len(days), "factors": results, "skipped": skipped,
+            "journal_days": kept}
 
 
 # ——— From the store to the series ———
@@ -406,7 +421,7 @@ def _food(store, config, energy_days):
     return {"basis": basis if days else None, "days": days}
 
 
-def summary(store, config, today, energy_days=None):
+def summary(store, config, today, energy_days=None, journal_days=None):
     found = collect(store, config, today)
     if not found:
         return {"available": False, "day": today, "reason": "no_score"}
@@ -422,7 +437,7 @@ def summary(store, config, today, energy_days=None):
         "inputs": found["inputs"], "has_need": bool(series.get("sleep_need")), "food_basis": food["basis"],
         "charge": charge(series, today, profile["bands"], profile["load_max"], digits),
         "why": why_today(series, today),
-        "influences": influences(series, food, today, digits),
+        "influences": influences(series, food, today, digits, journal_days),
     }
     skipped = result["influences"].get("skipped", [])
     result["skipped"] = [{"key": key, "reason": ("no_intensity" if key == "late_workout" and not profile.get("training")

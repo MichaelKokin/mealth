@@ -75,6 +75,23 @@ settings, deleting, publishing.
 - For APIs: a free developer app or personal key at the vendor (the agent tells you what to click).
 - For live pulse: Xcode Command Line Tools (`swiftc`) and a device that broadcasts standard Bluetooth heart rate.
 
+## Day journal and food
+
+Under the day's tiles on «Today» sits the day journal: eight habits (alcohol, dinner after 21:00, coffee after
+14:00, screen in bed, daytime nap, sauna, high stress, feeling ill). One tap marks a habit for yesterday or today, a
+second tap clears it; days up to two weeks back can be marked. If none of them happened, tap «None of these»: an
+unmarked day does not count. Once there are at least 10 days with a habit and 10 without, «What goes with …» shows
+the device's morning score after such days and without them, and «From your own data» under the tiles names those
+that came before this morning. An association in your own days, not a cause and not advice. Without a morning score
+(WHOOP, Oura, Garmin) the marks are kept but there is nothing to compare them with.
+
+The same card has a food field, for people whose food is counted by an AI chat or a notebook rather than an app.
+Type the chosen day's calories (`1900`) or paste the chat's line whole:
+`DIARY 05.12.2026: eaten 1850 kcal, target 1900 kcal, protein 92 g, fat 61 g, fiber 24 g` (the Russian
+`ДНЕВНИК … съедено …` works too). The line names its own day, and there may be several. These are the same records
+`python3 -m mealth food add` writes; the latest one for a day counts. The journal is `data/journal.json`, food goes
+into the store, all of it only on this Mac.
+
 ## Try the page without any devices
 
 ```bash

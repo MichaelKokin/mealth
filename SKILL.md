@@ -141,7 +141,8 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 
 ## Step 5 — Optional parts
 
-- **Food diary** → `references/food-diary.md`.
+- **Food diary** → `references/food-diary.md`. Without an app that writes to Apple Health, the page's food field takes
+  the day's calories or a pasted «ДНЕВНИК …» line from a chat; show it to the person once.
 - **Calories spent by energy balance** → `references/energy-balance.md` (≥7 complete diary days and ≥6 weigh-in days
   with body fat in 28 days). The page explains the calculation under the calorie card.
 - **Live pulse** → `references/bluetooth-heart-rate.md`. macOS asks for Bluetooth once; only the person can allow it.
@@ -156,6 +157,8 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 - With a morning score (WHOOP recovery, Oura readiness, Garmin Body Battery) the page also shows «Charge», «What is
   different today» and «What goes with …» (`references/insights.md`): what each source gives, what is skipped and
   why. Apple Health alone has no morning score, so these cards stay hidden; say so instead of promising them.
+- Show the day journal under the tiles once: one tap per habit for yesterday or today, «none of these» when nothing
+  happened, since an unmarked day does not count. The marks are the person's own; never mark them yourself.
 - Tell the person where the data is, the Keychain item names, how to revoke each vendor app, how to remove services,
   and that deleting the project folder removes everything local. Leave a short `README.md` in their folder with the
   commands they will use again.

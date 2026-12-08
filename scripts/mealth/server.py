@@ -1,7 +1,11 @@
-"""The dashboard: a small read-only web server on 127.0.0.1, for this Mac only.
+"""The dashboard: a small web server on 127.0.0.1, for this Mac only.
 
 It answers only to localhost addresses (a guard against DNS rebinding), sends no data anywhere, and shows a
 number only together with its source and date: rows without them never got into the store.
+
+It reads, with two small exceptions the page itself writes: a tap in the day journal (POST /api/journal) and the
+day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`). Both accept only
+JSON from the page's own origin, and only a little of it.
 """
 from __future__ import annotations
 
@@ -12,7 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import connect, energy, insights, metrics, pulse
+from . import connect, energy, food_log, insights, journal, metrics, pulse
+from .demo import VIA as DEMO_VIA
 from .store import Store
 from .timeutil import iso, utc_now
 
@@ -21,6 +26,8 @@ STATIC = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/i
           "/heart.svg": "heart.svg", "/decor/grain.svg": "decor/grain.svg",
           **{f"/decor/{name}.webp": f"decor/{name}.webp" for name in ("pulse", "ribbon", "pearls")}}
 SPARK_DAYS = 30
+WRITES = {"/api/journal": 1024, "/api/food": 8192}  # the page's only writes and their largest body in bytes
+FOOD_SOURCE = {"ru": "Дневник на странице MEALTH", "en": "Diary on the MEALTH page"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
@@ -43,9 +50,30 @@ def summary(store: Store, config) -> dict:
     catalog = list(metrics.CATALOG)
     cards.sort(key=lambda card: (order.get(card["group"], 99),
                                  catalog.index(card["metric"]) if card["metric"] in catalog else 999))
+    plan = config.data.get("plan") or []
     return {"language": language, "timezone": config.timezone_name, "generated_at": iso(utc_now()), "today": today.isoformat(),
             "groups": [{"key": key, "label": labels[language]} for key, labels in metrics.GROUPS],
-            "cards": cards, "sources": store.sources(), "demo": getattr(config, "demo", False)}
+            "cards": cards, "sources": store.sources(), "demo": getattr(config, "demo", False),
+            "food_field": (not plan or "food" in plan) and "eaten_kcal" not in config.skipped() | hidden}
+
+
+def journal_path(config):
+    return journal.path_for(config, getattr(config, "demo", False))
+
+
+def save_food(store: Store, config, values: dict) -> dict:
+    """The food field: a bare number for the chosen day, or diary lines that name their own days."""
+    demo = getattr(config, "demo", False)
+    source = FOOD_SOURCE[config.language] + (" (demo)" if demo else "")
+    rows = food_log.from_page(values.get("text"), values.get("day"), config.tz, source,
+                              via=DEMO_VIA[config.language] if demo else "food diary")
+    rows = [row for row in rows if row["metric"] not in config.skipped()]  # «skip»: never collected, as with food add
+    store.add(rows)
+    saved = {}
+    for row in rows:
+        entry = saved.setdefault(row["day"], {"day": row["day"], "final": row["note"] == "final"})
+        entry[{"eaten_kcal": "kcal", "target_kcal": "target"}.get(row["metric"], row["metric"])] = row["value"]
+    return {"saved": list(saved.values()), "source": source}
 
 
 def series(store: Store, config, metric: str, days: int) -> dict:
@@ -67,13 +95,13 @@ def demo_pulse() -> dict:
 PRIVACY = {
     "ru": ("MEALTH — конфиденциальность", "Что MEALTH делает с данными",
            ["MEALTH — личная страница здоровья, которая работает только на этом Маке, по адресу 127.0.0.1.",
-            "Данные, полученные от производителей устройств, хранятся в папке data/ на этом Маке и никуда не отправляются.",
+            "Данные, полученные от производителей устройств, и то, что пользователь вносит на странице (журнал дня, еда), хранятся в папке data/ на этом Маке и никуда не отправляются.",
             "Ключи доступа хранятся в Связке ключей macOS. Их не видят ни страница, ни ИИ-агент.",
             "У MEALTH нет сервера, аналитики, рекламы и третьих лиц. Пользователь — единственный, кто видит данные.",
             "Чтобы всё удалить: отключи приложение в аккаунте производителя, удали записи «MEALTH …» из Связки ключей и папку MEALTH."]),
     "en": ("MEALTH — privacy", "What MEALTH does with data",
            ["MEALTH is a personal health page that runs only on this Mac, at 127.0.0.1.",
-            "Data received from device makers is stored in the data/ folder on this Mac and is not sent anywhere.",
+            "Data received from device makers and what the user enters on the page (the day journal, food) is stored in the data/ folder on this Mac and is not sent anywhere.",
             "Access keys are kept in the macOS Keychain. Neither the page nor the AI agent sees them.",
             "MEALTH has no server, no analytics, no ads and no third parties. The user is the only one who sees the data.",
             "To remove everything: disconnect the app in the vendor account, delete the “MEALTH …” Keychain items and the MEALTH folder."]),
@@ -119,7 +147,10 @@ def make_handler(store: Store, config, port: int):
                     self.send_json(energy.summary(store, config))
                 elif route.path == "/api/insights":
                     today = datetime.now(config.tz).date().isoformat()
-                    self.send_json(insights.summary(store, config, today, energy.summary(store, config).get("days")))
+                    self.send_json(insights.summary(store, config, today, energy.summary(store, config).get("days"),
+                                                    journal.journal(journal_path(config))))
+                elif route.path == "/api/journal":
+                    self.send_json(journal.summary(journal_path(config), datetime.now(config.tz).date()))
                 elif route.path == "/api/pulse":
                     demo_live = getattr(config, "demo", False) and (not config.data.get("plan") or "pulse" in config.data["plan"])
                     self.send_json(demo_pulse() if demo_live else pulse.latest(config.pulse_path))
@@ -132,6 +163,48 @@ def make_handler(store: Store, config, port: int):
                     self.send_json({"error": "not found"}, 404)
             except ValueError:
                 self.send_json({"error": "bad request"}, 400)
+
+        def do_POST(self):
+            """The page's two writes. Same origin only (the Origin header must be this page's own address), JSON only,
+            and a small body: a page on another site cannot write here, and nothing large is read."""
+            path = urlsplit(self.path).path
+            host = self.headers.get("Host")
+            if path not in WRITES:
+                self.send_json({"error": "not found"}, 404)
+                return
+            if host not in hosts or self.headers.get("Origin") != "http://" + host:
+                self.send_json({"error": "forbidden"}, 403)
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.send_json({"error": "expected JSON"}, 415)
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if not 0 < length <= WRITES[path]:
+                self.send_json({"error": "too large" if length > WRITES[path] else "empty"}, 413 if length > 0 else 400)
+                return
+            try:
+                values = json.loads(self.rfile.read(length))
+                if not isinstance(values, dict):
+                    raise ValueError("Expected an object")
+                config.refresh()
+                if path == "/api/journal":
+                    reply = journal.mark(journal_path(config), config.tz, values.get("day"), values.get("habit"),
+                                         values.get("value", True), values.get("none"))
+                else:
+                    reply = save_food(store, config, values)
+            except food_log.LineError as error:
+                self.send_json({"error": "bad request", "reason": error.reason}, 400)
+                return
+            except (ValueError, TypeError):
+                self.send_json({"error": "bad request"}, 400)
+                return
+            except OSError:
+                self.send_json({"error": "not saved"}, 500)
+                return
+            self.send_json(reply)
 
         def send_json(self, payload, status=200):
             body = json.dumps(payload, ensure_ascii=False).encode()

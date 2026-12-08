@@ -1,9 +1,9 @@
 # Charge, what is different today, what goes with the morning score
 
-Three cards under the day's tiles. They need a **morning score from the device itself**. Without one they are not
-shown at all; the rest of the page does not change. The calculation is `scripts/mealth/insights.py`, served at
-`/api/insights`. Every figure is MEALTH's own calculation (`kind: computed`): it names its inputs and dates, and
-compares the person only with their own past days.
+Three cards under the day's tiles and the day journal. They need a **morning score from the device itself**.
+Without one they are not shown at all; the rest of the page does not change. The calculation is
+`scripts/mealth/insights.py`, served at `/api/insights`. Every figure is MEALTH's own calculation (`kind: computed`):
+it names its inputs and dates, and compares the person only with their own past days.
 
 ## Which source gives what
 
@@ -48,8 +48,10 @@ training are skipped, and the page says so.
   | Heavy / active day before | load in the top quarter of the period | no load |
   | Late bedtime | at least an hour after the median bedtime | no bedtime |
   | Ate over | the day before: eaten above the person's `target_kcal`, or, without one, above the calories spent by the energy balance; complete diary days only | no complete diary days |
+  | A habit from the day journal (one row each) | marked on the day before in «Журнал дня»; only kept days count | never marked in the period: no row |
 
-  The page lists every skipped factor and why.
+  The page lists every skipped factor and why. Each factor also carries `today`: whether this morning comes after it
+  (true / false, or null when it is not known yet).
 
 ## The day's tiles above them
 
@@ -60,6 +62,25 @@ value is from an earlier day), the tick is the food target. Everything is drawn 
 food over its target takes the flag colour. Vendor zones are named in words only («WHOOP green zone», «“good” on the
 Oura scale»), never as traffic-light colours, and the tiles give no advice about the day. «Charge» follows the same
 rule: the battery and the load line are in the accent, the zone is a word.
+
+## The day journal and «From your own data»
+
+«Журнал дня» sits under the day's tiles: eight habits (`alcohol`, `late_meal` after 21:00, `late_caffeine` after
+14:00, `screen_in_bed`, `nap`, `sauna`, `stress`, `ill`), one tap each, for yesterday or today; until 15:00 in the
+person's time zone it opens on yesterday. Days up to 14 back can be marked. `scripts/mealth/journal.py` keeps them
+in `data/journal.json` (0600, written atomically under a lock; the demo uses `data/demo-journal.json`), served at
+`GET/POST /api/journal`.
+
+- **A day counts only once something is marked**, «none of these» included. A day with nothing marked is unknown,
+  never «no habit», and stays out of both groups.
+- A habit of day D goes with the score of the morning D + 1, by the same Welch comparison and the same 10/10 minimum
+  as the other factors. A habit never marked in the period gets no row. Until a single evening is kept, the card says
+  that habits appear once the person starts marking them.
+- **«From your own data»** under the day's line on «Сегодня» lists only factors with `today: true` and a clear
+  difference (lower or higher), as facts about the person's own days: «Вчера: ужин после 21:00 — после таких дней
+  твоя готовность в среднем на 4,6 балла ниже (68,0 против 72,6)». Unclear and too-small comparisons say nothing
+  there, and nothing tells the person what to do.
+- The marks are the person's own report. The agent never marks the journal for them.
 
 ## Rules that keep it honest
 

@@ -5,7 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -120,6 +120,64 @@ class ServerTests(unittest.TestCase):
 
     def test_server_listens_on_loopback_only(self):
         self.assertEqual(self.httpd.server_address[0], "127.0.0.1")
+
+    def post(self, path, payload, origin="own", host=None, kind="application/json", raw=None):
+        host = host or f"127.0.0.1:{self.port}"
+        headers = {"Host": host, "Content-Type": kind}
+        if origin:
+            headers["Origin"] = "http://" + host if origin == "own" else origin
+        connection = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        connection.request("POST", path, body=raw if raw is not None else json.dumps(payload).encode(), headers=headers)
+        response = connection.getresponse()
+        body = response.read()
+        connection.close()
+        return response.status, json.loads(body or b"null")
+
+    def test_the_journal_is_written_by_a_tap_and_read_back(self):
+        today = self.today()
+        status, reply = self.post("/api/journal", {"day": today, "habit": "nap", "value": True})
+        self.assertEqual((status, reply), (200, {"day": today, "marks": ["nap"], "none": False}))
+        _, body = self.get("/api/journal")
+        self.assertEqual(json.loads(body)["days"][today], {"marks": ["nap"], "none": False})
+        self.assertEqual((self.config.data_dir / "journal.json").stat().st_mode & 0o777, 0o600)
+        status, reply = self.post("/api/journal", {"day": today, "habit": "nap", "value": False})
+        self.assertEqual((status, reply["marks"]), (200, []))
+        self.assertNotIn(today, json.loads(self.get("/api/journal")[1])["days"])
+        self.assertEqual(self.post("/api/journal", {"day": today, "habit": "coffee"})[0], 400)
+        self.assertEqual(self.post("/api/journal", ["nap"])[0], 400)
+
+    def test_the_food_field_writes_the_rows_of_food_add(self):
+        today = self.today()
+        status, reply = self.post("/api/food", {"text": "1 240 ккал", "day": today})
+        self.assertEqual(status, 200)
+        self.assertEqual(reply["saved"], [{"day": today, "final": False, "kcal": 1240}])
+        yesterday = (date.fromisoformat(today) - timedelta(days=1))
+        line = f"Итог: ДНЕВНИК {yesterday:%d.%m.%Y}: съедено 1850 ккал, ориентир 1900 ккал, белок 92 г"
+        status, reply = self.post("/api/food", {"text": line, "day": today})
+        self.assertEqual(reply["saved"], [{"day": yesterday.isoformat(), "final": True, "kcal": 1850, "target": 1900, "protein_g": 92}])
+        rows = [row for row in self.store.rows("eaten_kcal") if row["source"] == "Дневник на странице MEALTH"]
+        self.assertEqual({(row["day"], row["value"], row["kind"], row["via"]) for row in rows},
+                         {(today, 1240, "reported", "food diary"), (yesterday.isoformat(), 1850, "reported", "food diary")})
+        status, reply = self.post("/api/food", {"text": "съел много", "day": today})
+        self.assertEqual((status, reply["reason"]), (400, "unknown"))
+        self.assertTrue(json.loads(self.get("/api/summary")[1])["food_field"])
+
+    def test_writes_come_only_from_the_page_itself_as_small_json(self):
+        today = self.today()
+        before = self.store.rows("eaten_kcal")
+        for kwargs, expected in [({"origin": None}, 403), ({"origin": "http://evil.example"}, 403),
+                                 ({"origin": "null"}, 403), ({"host": "evil.example:80"}, 403),
+                                 ({"kind": "text/plain"}, 415), ({"kind": "application/x-www-form-urlencoded"}, 415),
+                                 ({"raw": b"x" * 9000}, 413), ({"raw": b"{not json"}, 400)]:
+            status, _ = self.post("/api/food", {"text": "1900", "day": today}, **kwargs)
+            self.assertEqual(status, expected, kwargs)
+        self.assertEqual(self.post("/api/journal", {"day": today, "habit": "nap"}, raw=b" " * 2000)[0], 413)
+        self.assertEqual(self.post("/api/summary", {})[0], 404)
+        self.assertEqual(self.store.rows("eaten_kcal"), before)
+        self.assertNotIn(today, json.loads(self.get("/api/journal")[1])["days"])
+
+    def today(self):
+        return datetime.now(self.config.tz).date().isoformat()
 
 
 class PulseTests(unittest.TestCase):

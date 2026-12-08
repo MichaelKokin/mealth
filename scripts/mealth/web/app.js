@@ -1,4 +1,5 @@
-// MEALTH page. Two views: «Сегодня» (four tiles for the day, the live pulse, calories with their explanation, every metric)
+// MEALTH page. Two views: «Сегодня» (four tiles for the day, the day journal with the food field, the live pulse, calories
+// with their explanation, every metric)
 // and «Подключение» (where each source stands, what the person does next, values to copy into vendor forms).
 // The rule of the page: a number without its source and date is never drawn.
 "use strict";
@@ -52,6 +53,26 @@ const TEXT = {
     tileNote: (target) => "Полоса — твоя обычная середина за 4 недели, точка — сегодня" + (target ? ", штрих — ориентир по еде." : "."),
     eatenOf: (target, why) => `из ${kcal(target)}${why ? " " + why : ""}`, eatenOnly: "ккал съедено", byFormula: "расхода",
     noFoodToday: "сегодня ещё нет итога",
+    journalTitle: "Журнал дня",
+    journalSource: (title) => "твои отметки · одно нажатие · " + (title ? `идут в «${title}»` : "сравнение появится с утренней оценкой WHOOP, Oura или Garmin"),
+    journalDay: "День", journalYesterday: "Вчера", journalToday: "Сегодня",
+    journalAsk: (isToday, day) => (isToday ? "Что было сегодня?" : `Что было вчера, ${day}?`),
+    habits: { alcohol: "Алкоголь", late_meal: "Ужин после 21:00", late_caffeine: "Кофе после 14:00", screen_in_bed: "Экран в кровати",
+      nap: "Дневной сон", sauna: "Сауна или баня", stress: "Сильный стресс", ill: "Болею" },
+    noneOfThese: "Ничего из этого",
+    journalStatus: (recent) => (recent ? `Отмечено ${plural(recent, "день", "дня", "дней")} из последних 30.` : "Пока ни одного отмеченного дня.") +
+      ` Неотмеченный день не считается: если ничего из этого не было, нажми «Ничего из этого». Сравнение появится, когда наберётся хотя бы ${NEED_DAYS} дней с привычкой и ${NEED_DAYS} без неё.`,
+    notSaved: "Не сохранилось: страница не достучалась до MEALTH на этом Маке. Попробуй ещё раз.",
+    foodHead: (day) => `Еда за ${day}`,
+    foodNow: (eaten, final) => `Записано ${kcal(eaten)}${final ? "." : " — день не закончен."}`,
+    foodNone: "Итога за этот день пока нет.",
+    foodPlaceholder: "1900 или ДНЕВНИК", foodLabel: "Калории за день или строка ДНЕВНИК из чата", foodSave: "Сохранить",
+    foodHelp: "Число — калории за выбранный день. Строку из чата «ДНЕВНИК 05.12.2026: съедено …, ориентир …, белок …» можно вставить целиком: день она называет сама, строк может быть несколько. Для дня засчитывается последняя запись.",
+    foodSaved: (list) => "Сохранено: " + list.map((d) => `${dayMonth(d.day)} — ${kcal(d.kcal)}${d.target != null ? `, ориентир ${kcal(d.target)}` : ""}${d.final ? "" : " (день не закончен)"}`).join("; ") + ".",
+    foodError: { empty: "Поле пустое.", unknown: "Не понял: нужно число калорий или строка «ДНЕВНИК ДД.ММ.ГГГГ: съедено N ккал, …».",
+      no_kcal: "В строке ДНЕВНИК нет «съедено N ккал».", date: "В строке ДНЕВНИК неверная дата.",
+      window: "Еду можно записать за последние 14 дней, не на будущее.",
+      limit: "Не похоже на итог дня: до 15 000 ккал, белка и жиров до 1000 г, клетчатки до 500 г." },
     lineSleep: (v, gap) => `Сон ${hoursText(v)}` + (gap == null ? "." : Math.abs(gap) < 20 ? " — как обычно." : ` — на ${gapText(Math.abs(gap))} ${gap > 0 ? "больше" : "меньше"} обычного.`),
     lineSteps: (v, usual) => `Шагов пока ${whole(v)}` + (usual ? ` при обычных ${whole(usual)}.` : "."),
     lineFood: (eaten, target) => (eaten <= target ? `До ориентира по еде ${kcal(target - eaten)}.` : `Ориентир по еде превышен на ${kcal(eaten - target)}.`),
@@ -133,6 +154,26 @@ const TEXT = {
     tileNote: (target) => "The band is your usual middle over 4 weeks, the dot is today" + (target ? ", the tick is the food target." : "."),
     eatenOf: (target, why) => `of ${kcal(target)}${why ? " " + why : ""}`, eatenOnly: "kcal eaten", byFormula: "spent",
     noFoodToday: "no total for today yet",
+    journalTitle: "Day journal",
+    journalSource: (title) => "your marks · one tap each · " + (title ? `they go into “${title}”` : "the comparison appears with a WHOOP, Oura or Garmin morning score"),
+    journalDay: "Day", journalYesterday: "Yesterday", journalToday: "Today",
+    journalAsk: (isToday, day) => (isToday ? "What happened today?" : `What happened yesterday, ${day}?`),
+    habits: { alcohol: "Alcohol", late_meal: "Dinner after 21:00", late_caffeine: "Coffee after 14:00", screen_in_bed: "Screen in bed",
+      nap: "Daytime nap", sauna: "Sauna", stress: "High stress", ill: "Feeling ill" },
+    noneOfThese: "None of these",
+    journalStatus: (recent) => (recent ? `${plural(recent, "day", "days")} of the last 30 marked.` : "No day marked yet.") +
+      ` An unmarked day does not count: if none of these happened, tap “None of these”. The comparison appears once there are at least ${NEED_DAYS} days with a habit and ${NEED_DAYS} without it.`,
+    notSaved: "Not saved: the page could not reach MEALTH on this Mac. Try again.",
+    foodHead: (day) => `Food on ${day}`,
+    foodNow: (eaten, final) => `Recorded ${kcal(eaten)}${final ? "." : " — the day is not over."}`,
+    foodNone: "No total for this day yet.",
+    foodPlaceholder: "1900 or a DIARY line", foodLabel: "The day's calories or a DIARY line from a chat", foodSave: "Save",
+    foodHelp: "A number is the chosen day's calories. A chat line «DIARY 05.12.2026: eaten …, target …, protein …» can be pasted whole (the Russian «ДНЕВНИК» works too): it names its own day, and there may be several. The latest entry for a day counts.",
+    foodSaved: (list) => "Saved: " + list.map((d) => `${dayMonth(d.day)} — ${kcal(d.kcal)}${d.target != null ? `, target ${kcal(d.target)}` : ""}${d.final ? "" : " (day not over)"}`).join("; ") + ".",
+    foodError: { empty: "The field is empty.", unknown: "Not understood: type the day's calories or paste a line «DIARY DD.MM.YYYY: eaten N kcal, …».",
+      no_kcal: "The DIARY line has no «eaten N kcal».", date: "The DIARY line has an invalid date.",
+      window: "Food can be written for the last 14 days, not for the future.",
+      limit: "That does not look like a day's total: up to 15,000 kcal, 1,000 g of protein or fat, 500 g of fiber." },
     lineSleep: (v, gap) => `Sleep ${hoursText(v)}` + (gap == null ? "." : Math.abs(gap) < 20 ? ", as usual." : `, ${gapText(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than usual.`),
     lineSteps: (v, usual) => `${whole(v)} steps so far` + (usual ? `, usually ${whole(usual)}.` : "."),
     lineFood: (eaten, target) => (eaten <= target ? `${kcal(target - eaten)} left to the food target.` : `Food target passed by ${kcal(eaten - target)}.`),
@@ -205,6 +246,9 @@ const dayMs = 86400000;
 const addDays = (day, n) => new Date(Date.parse(day) + n * dayMs).toISOString().slice(0, 10);
 function shortDay(day) {
   return day ? new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(Date.parse(day)) : "";
+}
+function dayMonth(day) {
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", timeZone: "UTC" }).format(Date.parse(day));
 }
 function longDay(day) {
   return new Intl.DateTimeFormat(locale(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(Date.parse(day));
@@ -374,13 +418,139 @@ function tile(item) {
   return node;
 }
 
-function todayCard(model) {
+// `notes`: «Из твоих данных», what this morning had and how such mornings went before (morningNotes, below).
+function todayCard(model, notes = []) {
   if (!model.tiles.length) return null;
   const node = el("article", "card today-card", el("div", "card-head", el("h2", null, t().todayCard), el("p", "card-source", longDay(today))));
   node.append(el("div", "today-tiles", ...model.tiles.map(tile)));
   if (model.line) node.append(el("p", "today-line", model.line));
+  if (notes.length) node.append(el("div", "today-facts", el("span", "today-name", INS[lang].facts),
+    el("ul", "insight-list", ...notes.map((line) => el("li", null, line)))));
   node.append(el("p", "insight-note", t().tileNote(model.tiles.some((item) => item.target))));
   return node;
+}
+
+// ——— «Журнал дня» and the food field. A tap goes to /api/journal (journal.py) and from there into «С чем связано …».
+// A day is kept once anything is marked, «Ничего из этого» included; an empty day is unknown, not «no habit». The food
+// field writes the same rows as `food add` (POST /api/food): the chosen day's calories, or diary lines from a chat.
+const NEED_DAYS = 10;
+let journalData = null, journalDay = null, focusKey = null, foodDraft = "", foodStatus = null;
+
+// Mornings are for the evening before: until 15:00 in the person's own time zone the journal opens on yesterday.
+function defaultDay(day, hour) {
+  return hour < 15 ? addDays(day, -1) : day;
+}
+const hourNow = () => Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(new Date()));
+
+function journalModel(journal, day) {
+  const days = (journal && journal.days) || {}, now = journal && journal.today;
+  const entry = days[day] || { marks: [], none: false };
+  const since = now ? addDays(now, -29) : null;
+  const recent = Object.keys(days).filter((key) => since && key >= since && key <= now).length;
+  return { day, today: now, yesterday: now ? addDays(now, -1) : null, none: Boolean(entry.none),
+    habits: ((journal && journal.habits) || []).map((key) => ({ key, on: entry.marks.includes(key) })),
+    kept: Boolean(entry.none) || entry.marks.length > 0, recent };
+}
+
+async function postJSON(path, body) {
+  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(`${path} ${response.status}`), { reason: reply.reason });
+  return reply;
+}
+const readJSON = (path) => fetch(path).then((r) => { if (!r.ok) throw new Error(path); return r.json(); });
+
+// After a tap only the journal and the readouts that use it are read again; the page is then drawn in place.
+async function journalSaved() {
+  const [journal, insights] = await Promise.allSettled([readJSON("/api/journal"), readJSON("/api/insights")]);
+  if (journal.status === "fulfilled") journalData = journal.value;
+  if (insights.status === "fulfilled") insightData = insights.value;
+  renderToday();
+}
+
+function journalCard(insights) {
+  const T = t(), journal = journalData;
+  if (!journal || !journal.today) return null;
+  if (journalDay !== journal.today && journalDay !== addDays(journal.today, -1)) journalDay = defaultDay(journal.today, hourNow());
+  const model = journalModel(journal, journalDay);
+  const switcher = el("div", "journal-days");
+  switcher.setAttribute("role", "group");
+  switcher.setAttribute("aria-label", T.journalDay);
+  for (const [key, name] of [[model.yesterday, T.journalYesterday], [model.today, T.journalToday]]) {
+    const button = el("button", null, name);
+    button.type = "button";
+    button.dataset.focus = `day:${key === model.today ? "today" : "yesterday"}`;
+    button.setAttribute("aria-pressed", String(key === model.day));
+    button.addEventListener("click", () => { journalDay = key; foodStatus = null; focusKey = button.dataset.focus; renderToday(); });
+    switcher.append(button);
+  }
+  const title = insights && insights.available ? INS[lang].influence[insights.score.metric] : null;
+  const node = el("article", "card journal-card", el("div", "journal-head", el("h2", null, T.journalTitle), switcher),
+    el("p", "card-source", T.journalSource(title)),
+    el("p", "journal-ask", T.journalAsk(model.day === model.today, dayMonth(model.day))));
+  const chips = el("div", "journal-chips");
+  const status = el("p", "insight-note", T.journalStatus(model.recent));
+  status.setAttribute("role", "status");
+  const chip = (label, on, values, key) => {
+    const button = el("button", on ? "journal-chip on" : "journal-chip", label);
+    button.type = "button";
+    button.dataset.focus = key;
+    button.setAttribute("aria-pressed", String(on));
+    button.addEventListener("click", async () => {
+      chips.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+      try {
+        await postJSON("/api/journal", { day: model.day, ...values });
+        focusKey = key;
+        await journalSaved();
+      } catch (_) {
+        chips.querySelectorAll("button").forEach((item) => { item.disabled = false; });
+        status.textContent = T.notSaved;
+        button.focus();
+      }
+    });
+    return button;
+  };
+  for (const habit of model.habits) chips.append(chip(T.habits[habit.key] || habit.key, habit.on, { habit: habit.key, value: !habit.on }, `habit:${habit.key}`));
+  chips.append(chip(T.noneOfThese, model.none, { none: !model.none }, "none"));
+  node.append(chips, status);
+  if (summaryData && summaryData.food_field) node.append(foodPart(model));
+  return node;
+}
+
+function foodPart(model) {
+  const T = t(), known = energyData && energyData.days && energyData.days[model.day];
+  const input = el("input", "journal-food-input");
+  Object.assign(input, { type: "text", name: "food", autocomplete: "off", spellcheck: false, placeholder: T.foodPlaceholder, value: foodDraft });
+  input.setAttribute("enterkeyhint", "done");
+  input.setAttribute("aria-label", T.foodLabel);
+  input.dataset.focus = "food";
+  input.addEventListener("input", () => { foodDraft = input.value; });
+  const save = el("button", "journal-food-save", T.foodSave);
+  save.type = "submit";
+  const status = el("p", foodStatus && foodStatus.error ? "insight-note flag" : "insight-note", foodStatus ? foodStatus.text : T.foodHelp);
+  status.setAttribute("role", "status");
+  const form = el("form", "journal-food-form", input, save);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!input.value.trim()) return;
+    input.disabled = save.disabled = true;
+    try {
+      const reply = await postJSON("/api/food", { text: input.value, day: model.day });
+      foodDraft = "";
+      foodStatus = { text: T.foodSaved(reply.saved || []) };
+      focusKey = "food";
+      todayJSON = "";
+      await loadToday();
+    } catch (error) {
+      input.disabled = save.disabled = false;
+      foodStatus = { text: T.foodError[error.reason] || T.notSaved, error: true };
+      status.textContent = foodStatus.text;
+      status.className = "insight-note flag";
+      input.focus();
+    }
+  });
+  return el("section", "journal-food", el("span", "today-name", T.foodHead(dayMonth(model.day))),
+    el("p", "journal-food-now", known && known.eaten != null ? T.foodNow(known.eaten, known.food_final) : T.foodNone), form, status);
 }
 
 // ——— Pulse with a beating heart ———
@@ -514,8 +684,10 @@ function renderToday() {
     go.href = "#connect";
     parts.push(el("article", "card empty", el("span", "heart still"), el("h2", null, T.emptyTitle), el("p", null, T.emptyText), go));
   } else {
-    const tiles = todayCard(todayModel(cards, energyData));
+    const tiles = todayCard(todayModel(cards, energyData), morningNotes(insightData));
     if (tiles) parts.push(tiles);
+    const journal = journalCard(insightData);
+    if (journal) parts.push(journal);
     const pulse = pulseCard(cards), energy = energyCard(energyData);
     if (pulse || energy) parts.push(el("div", pulse && energy ? "hero two" : "hero", pulse, energy));
     const insight = insightCard(insightData), influence = influenceCard(insightData);
@@ -526,7 +698,16 @@ function renderToday() {
       if (list.length) parts.push(el("section", "group", el("h2", null, group.label), el("div", "metrics", ...list)));
     }
   }
+  // A redraw (a tap, a save, the minute refresh) keeps the focus where it was: the same chip or the food field.
+  const active = document.activeElement;
+  const keep = focusKey || (active && view.contains(active) && active.dataset.focus) || null;
+  focusKey = null;
   view.replaceChildren(...parts);
+  const target = keep && view.querySelector(`[data-focus="${keep}"]`);
+  if (target) {
+    target.focus({ preventScroll: true });
+    if (target.tagName === "INPUT") target.setSelectionRange(target.value.length, target.value.length);
+  }
   $("sources").replaceChildren(...data.sources.map((s) => el("li", null, el("b", null, s.source),
     ` · ${s.via} · ${whole(s.rows)} ${T.rows} · ${T.last} ${shortDay(s.last_day)} · ${T.fetched} ${shortDay(s.fetched_at.slice(0, 10))}`)));
   updatePulse();
@@ -618,14 +799,31 @@ const INS = {
           : `Активный день накануне: ${r.load == null ? "верхняя четверть" : `от ${kcal(r.load)} активных (верхняя четверть)`}`,
         late_bed: () => r.usual == null ? "Отбой на час позже обычного" : `Отбой в ${clock(r.usual + r.hours)} или позже — на час позже обычного ${clock(r.usual)}`,
         ate_over: () => r.basis === "target" ? "Накануне съел больше ориентира (дневник питания)" : "Накануне съел больше, чем потратил по расчёту MEALTH (дневник питания)",
+        habit: () => `Накануне: ${(TEXT.ru.habits[r.habit] || r.habit).toLowerCase()} (журнал)`,
       }[f.key]();
     },
+    // «Из твоих данных» on «Сегодня»: what this morning had, as a fact about the person's own days, never advice.
+    facts: "Из твоих данных",
+    poss: { recovery_score: "твоё восстановление", readiness_score: "твоя готовность", body_battery: "твой Body Battery" },
+    morning(f, inputs, vendor) {
+      const r = f.rule;
+      return {
+        short_sleep: () => r.basis === "need" ? `Ночью сон короче нужного по ${vendor} на ${span(r.minutes)} или больше` : `Ночью сон на ${span(r.minutes)} или больше короче обычного`,
+        late_workout: () => `Вчера тренировка закончилась в ${clock(r.hour)} или позже`,
+        heavy_day: () => inputs.load === "strain" ? "Вчера был тяжёлый день по нагрузке" : "Вчера был активный день",
+        late_bed: () => `Отбой был на ${span(r.hours * 60)} или больше позже обычного`,
+        ate_over: () => r.basis === "target" ? "Вчера съедено больше ориентира" : "Вчера съедено больше, чем потрачено по расчёту MEALTH",
+        habit: () => `Вчера: ${(TEXT.ru.habits[r.habit] || r.habit).toLowerCase()}`,
+      }[f.key]();
+    },
+    note: (head, poss, value, pp, side, a, b) => `${head} — после таких дней ${poss} в среднем на ${value}\u00a0${pp} ${side === "lower" ? "ниже" : "выше"} (${a} против ${b}).`,
+    journalNone: "Привычки из «Журнала дня» появятся здесь, когда ты начнёшь их отмечать.",
     few: (a, b) => `Мало данных: ${a} с этим и ${b} без, нужно хотя бы по 10.`,
-    pp: (percent) => (percent ? "п. п." : "балла"),
+    pp: (percent) => (percent ? "п.\u00a0п." : "балла"),
     noSpread: "внутри групп нет разброса",
     range: (low, high, unclear) => `интервал от ${low} до ${high}${unclear ? " включает ноль" : ""}`,
     unclear: "Разницы не видно",
-    diff: (value, pp, side) => `В среднем на ${value} ${pp} ${side === "lower" ? "ниже" : "выше"}`,
+    diff: (value, pp, side) => `В среднем на ${value}\u00a0${pp} ${side === "lower" ? "ниже" : "выше"}`,
     row: (head, a, b, range, da, db) => `${head}: ${a} против ${b} (${range}). Дней с этим ${da}, без — ${db}.`,
     influenceSource: (source, food, period) => `расчёт MEALTH · ${source}${food ? " и дневник питания" : ""}${period ? ` · ${period}` : ""}`,
     period: (since, until, days) => `${yearDay(since)} — ${yearDay(until)}, ${plural(days, "день", "дня", "дней")} с оценкой`,
@@ -705,8 +903,24 @@ const INS = {
           : `Active day before: ${r.load == null ? "top quarter" : `${kcal(r.load)} active or more (top quarter)`}`,
         late_bed: () => r.usual == null ? "Bedtime an hour later than usual" : `Bedtime at ${clock(r.usual + r.hours)} or later — an hour after your usual ${clock(r.usual)}`,
         ate_over: () => r.basis === "target" ? "Ate more than the target the day before (food diary)" : "Ate more than MEALTH's estimate of what was spent the day before (food diary)",
+        habit: () => `The day before: ${(TEXT.en.habits[r.habit] || r.habit).toLowerCase()} (journal)`,
       }[f.key]();
     },
+    facts: "From your own data",
+    poss: { recovery_score: "your recovery", readiness_score: "your readiness", body_battery: "your Body Battery" },
+    morning(f, inputs, vendor) {
+      const r = f.rule;
+      return {
+        short_sleep: () => r.basis === "need" ? `Last night's sleep was ${span(r.minutes)} or more short of the ${vendor} need` : `Last night's sleep was ${span(r.minutes)} or more below your usual`,
+        late_workout: () => `Yesterday's training ended at ${clock(r.hour)} or later`,
+        heavy_day: () => inputs.load === "strain" ? "Yesterday was a heavy day by strain" : "Yesterday was an active day",
+        late_bed: () => `Bedtime was ${span(r.hours * 60)} or more later than usual`,
+        ate_over: () => r.basis === "target" ? "Yesterday you ate more than the target" : "Yesterday you ate more than MEALTH's estimate of what was spent",
+        habit: () => `Yesterday: ${(TEXT.en.habits[r.habit] || r.habit).toLowerCase()}`,
+      }[f.key]();
+    },
+    note: (head, poss, value, pp, side, a, b) => `${head} — after such days ${poss} is on average ${value} ${pp} ${side === "lower" ? "lower" : "higher"} (${a} against ${b}).`,
+    journalNone: "Habits from the day journal appear here once you start marking them.",
     few: (a, b) => `Too little data: ${a} with this and ${b} without; at least 10 of each are needed.`,
     pp: (percent) => (percent ? "percentage points" : "points"),
     noSpread: "no spread within the groups",
@@ -733,6 +947,19 @@ function insightNames(data) {
   const source = data.score.source, vendor = data.score.vendor, unit = data.load.unit;
   return { T, metric, source, vendor, unit, percent: data.score.unit === "%", value: (v) => `${whole(v)}${data.score.unit}`,
     load: (v) => (unit === "strain" ? num(v, 1) : kcal(v)), bare: (v) => (unit === "strain" ? num(v, 1) : whole(v)) };
+}
+
+// «Из твоих данных»: the factors this morning comes after, only where the person's own comparison shows a clear
+// difference, said as facts about their own days. An unclear or too-small comparison says nothing here.
+function morningNotes(data) {
+  if (!data || !data.available || !data.influences) return [];
+  const n = insightNames(data), T = n.T, unit = n.percent ? "%" : "";
+  return (data.influences.factors || []).filter((f) => f.today === true && (f.verdict === "lower" || f.verdict === "higher"))
+    .map((f) => {
+      const digits = f.digits || 1;
+      return T.note(T.morning(f, data.inputs, n.vendor), T.poss[n.metric], fixed(f.diff, digits), T.pp(n.percent), f.verdict,
+        fixed(f.with.mean, digits) + unit, fixed(f.without.mean, digits) + unit);
+    });
 }
 
 // The battery and the load line are drawn in the page accent; the vendor zone is named only in words.
@@ -831,8 +1058,9 @@ function influenceCard(data) {
   const scale = Math.ceil(spread / 5) * 5;
   node.append(el("div", "influence-list", ...rows.map((row) => el("div", "influence-row",
     el("div", "influence-words", el("strong", null, row.label), el("span", "influence-text", row.text)), forest(row.f, scale)))),
-  el("div", "influence-axis", el("span", null, `−${scale}`), el("span", null, T.axis), el("span", null, `+${scale}`)),
-  el("p", "insight-note", T.influenceNote(T.score[n.metric], n.vendor, n.percent)));
+  el("div", "influence-axis", el("span", null, `−${scale}`), el("span", null, T.axis), el("span", null, `+${scale}`)));
+  if (!(inf.journal_days > 0)) node.append(el("p", "insight-note", T.journalNone));
+  node.append(el("p", "insight-note", T.influenceNote(T.score[n.metric], n.vendor, n.percent)));
   for (const skip of data.skipped || []) node.append(el("p", "insight-note", T.skipped(skip.key, skip.reason)));
   return node;
 }
@@ -975,14 +1203,16 @@ function applyLanguage(language) {
 }
 
 async function loadToday() {
-  const [data, energy, insights] = await Promise.all([fetch("/api/summary").then((r) => r.json()),
-    fetch("/api/energy").then((r) => r.json()).catch(() => null), fetch("/api/insights").then((r) => r.json()).catch(() => null)]);
-  const text = JSON.stringify([data.cards, data.sources, data.today, energy, insights]);
+  const [data, energy, insights, journal] = await Promise.all([fetch("/api/summary").then((r) => r.json()),
+    fetch("/api/energy").then((r) => r.json()).catch(() => null), fetch("/api/insights").then((r) => r.json()).catch(() => null),
+    fetch("/api/journal").then((r) => r.json()).catch(() => null)]);
+  const text = JSON.stringify([data.cards, data.sources, data.today, data.food_field, energy, insights, journal]);
   if (text === todayJSON) return;
   todayJSON = text;
   summaryData = data;
   energyData = energy;
   insightData = insights;
+  journalData = journal;
   zone = data.timezone || undefined;
   today = data.today || today;
   applyLanguage(data.language);

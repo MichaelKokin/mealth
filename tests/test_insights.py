@@ -204,7 +204,7 @@ class InfluenceTests(unittest.TestCase):
     def test_the_year_is_365_dates_with_today_and_empty_data_gives_no_factors(self):
         series = {"score": {back(364): 50, back(365): 50, TODAY: 60}}
         self.assertEqual(insights.influences(series, {}, TODAY)["since"], back(364))
-        self.assertEqual(insights.influences({}, {}, TODAY), {"since": None, "until": None, "days": 0, "factors": []})
+        self.assertEqual(insights.influences({}, {}, TODAY), {"since": None, "until": None, "days": 0, "factors": [], "journal_days": 0})
 
     def test_training_is_unknown_before_workouts_are_recorded_or_without_the_night(self):
         series = {"score": history(5, 60), "bedtime": {back(1): 23, back(3): 23, back(4): 23},
