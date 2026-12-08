@@ -60,6 +60,12 @@ page and FAQ on developer.garmin.com, and Garmin's own client https://github.com
 
 4. `python3 -m mealth sync garmin --days 30`; compare three values with the Garmin Connect app.
 
+For the morning cards ([insights.md](insights.md)), map, if the person wants them: Body Battery at waking →
+`body_battery` (unit `score`), the night's HRV → `hrv_night` (ms), resting heart rate → `resting_hr`, active
+calories → `active_kcal`, sleep → `sleep_minutes`. Garmin's Body Battery ranges are not verified, so the charge
+compares with all days. Bedtime is not available: the field map scales numbers but cannot turn a sleep-start
+timestamp into a clock time, so late bedtime is skipped. Temperature and late training are not counted either.
+
 Items whose mapped field is missing or not a number are counted and skipped. Paths use dots; a number picks a list
 element (`scores.0.value`).
 

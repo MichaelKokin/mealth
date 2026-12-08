@@ -91,6 +91,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["rows"][0]["source"], "Withings")
         response, body = self.get("/api/energy")
         self.assertFalse(json.loads(body)["formula"]["ready"])
+        _, body = self.get("/api/insights")  # steps and weight only: no morning score, so no readouts
+        self.assertEqual((json.loads(body)["available"], json.loads(body)["reason"]), (False, "no_score"))
         _, body = self.get("/api/pulse")
         self.assertFalse(json.loads(body)["live"])
         response, _ = self.get("/api/series?metric=weight&days=x")

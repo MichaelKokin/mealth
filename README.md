@@ -9,6 +9,8 @@ source through its official path, and shows every number with where it came from
 - Oura instead of WHOOP? Garmin instead of Apple Watch? A Renpho scale? The agent adapts to what you have.
 - Every number on the page says its source (the device or app), the path it came by, and its date.
 - Your data and keys stay on your Mac: the page runs at `127.0.0.1`, secrets go to the macOS Keychain.
+- With WHOOP, Oura or Garmin the page also compares this morning with your own past days: the charge, what is
+  different today, and what goes with your recovery. These are associations, not causes.
 
 ![The demo page with synthetic data](examples/demo.png)
 
@@ -87,7 +89,7 @@ Open `http://127.0.0.1:8780/`. Every demo number is labelled "demo".
 ```
 SKILL.md              the instructions your agent follows
 references/           one file per source: official API, auth, fields; plus the rules
-scripts/mealth/       the dashboard: store, importers, API clients, energy balance, local page
+scripts/mealth/       the dashboard: store, importers, API clients, energy balance, morning readouts, local page
 scripts/pulse/        Bluetooth heart-rate receiver for macOS (Swift) and its installer
 tests/                python3 -m unittest discover -s tests
 examples/             a sample mealth.json

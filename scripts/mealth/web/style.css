@@ -237,6 +237,45 @@ td:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap}
 .mac{margin-top:34px}
 .offscreen{position:fixed;left:-9999px}
 
+/* «Заряд», «Что сегодня отличается», «С чем связано …» */
+.insight-card,.influence-card{margin-top:16px}
+.insight-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px 0}
+.insight-part{display:grid;align-content:start;gap:9px;min-width:0}
+.insight-part:first-child{padding-right:28px}
+.insight-part+.insight-part{padding-left:28px;border-left:1px solid var(--line)}
+.charge-meter{display:flex;align-items:center;gap:16px;margin-top:4px}
+.charge-battery{width:132px;height:60px;flex:none}
+.charge-shell{fill:none;stroke:var(--quiet);stroke-opacity:.45;stroke-width:2.5}
+.charge-nub{fill:var(--quiet);fill-opacity:.45}
+.charge-figure{display:grid;gap:1px}
+.charge-value{font:300 40px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.charge-scale{display:grid;gap:2px;max-width:380px}
+.charge-strain{width:100%;height:22px}
+.charge-track{fill:var(--track)}
+.charge-usual{fill:var(--move);fill-opacity:.28}
+.charge-mid{stroke:var(--move);stroke-width:2}
+.charge-now{fill:var(--move);stroke:var(--page);stroke-width:2}
+.insight-line,.insight-headline{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+.insight-headline{font-weight:600}
+.insight-list{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:var(--ink)}
+.insight-note{margin:0;font-size:12px;line-height:1.45;color:var(--quiet)}
+.influence-card{display:grid;gap:12px}
+.influence-list{display:grid}
+.influence-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(140px,1fr);align-items:center;gap:18px;padding:10px 0;border-top:1px solid var(--line)}
+.influence-words{display:grid;gap:3px;min-width:0}
+.influence-words strong{font-size:14px;font-weight:600;color:var(--ink)}
+.influence-text{font-size:13px;line-height:1.45;color:var(--soft)}
+.influence-plot{width:100%;height:20px}
+.influence-zero{stroke:var(--quiet);stroke-width:1;stroke-dasharray:2 2}
+.influence-axis{display:grid;grid-template-columns:auto 1fr auto;margin-left:calc(61.5% + 11px);font-size:11px;color:var(--quiet);text-align:center;font-variant-numeric:tabular-nums}
+@media (max-width:760px){
+  .insight-card{grid-template-columns:1fr}
+  .insight-part:first-child{padding-right:0}
+  .insight-part+.insight-part{padding:16px 0 0;border-left:0;border-top:1px solid var(--line)}
+  .influence-row{grid-template-columns:1fr;gap:6px}
+  .influence-axis{margin-left:0}
+}
+
 /* Footer */
 footer.sources{margin-top:48px;padding:22px 0 40px;border-top:1px solid var(--line);color:var(--quiet);font-size:12.5px}
 footer.sources h3{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}

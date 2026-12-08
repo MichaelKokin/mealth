@@ -37,11 +37,11 @@ const TEXT = {
     todayCard: "Главное за день",
     ringSleep: "Сон", ringSteps: "Шаги", ringFood: "Еда",
     sleepScore: "оценка сна", usual: "обычно", of8: "из 8 ч", steps: "шагов",
-    zone: { good: "оптимально", ok: "хорошо", low: "стоит поберечься", green: "зелёная зона", yellow: "жёлтая зона", red: "красная зона" },
+    zone: { optimal: "оптимально", good: "хорошо", fair: "удовлетворительно", attention: "стоит обратить внимание", green: "зелёная зона", yellow: "жёлтая зона", red: "красная зона" },
     eatenOf: (target, why) => `из ${kcal(target)}${why ? " " + why : ""}`, eatenOnly: "ккал съедено", byFormula: "расхода",
     noFoodToday: "сегодня ещё нет итога",
     lineSleep: (v, gap) => `Сон ${hoursText(v)}` + (gap == null ? "." : Math.abs(gap) < 20 ? " — как обычно." : ` — на ${gapText(Math.abs(gap))} ${gap > 0 ? "больше" : "меньше"} обычного.`),
-    lineReady: (name, v, zoneName, source) => `${name} ${whole(v)} — по ${source} «${zoneName}».`,
+    lineReady: (name, v, zoneName, source) => `${name} ${whole(v)}${zoneName ? ` — по ${source} «${zoneName}»` : ` по ${source}`}.`,
     lineSteps: (v, usual) => `Шагов пока ${whole(v)}` + (usual ? ` при обычных ${whole(usual)}.` : "."),
     lineFood: (eaten, target) => (eaten <= target ? `До ориентира по еде ${kcal(target - eaten)}.` : `Ориентир по еде превышен на ${kcal(eaten - target)}.`),
     lineFoodSpent: (eaten, spent) => `Съедено пока ${kcal(eaten)} при расходе по формуле около ${kcal(spent)} в день.`,
@@ -107,11 +107,11 @@ const TEXT = {
     todayCard: "The day at a glance",
     ringSleep: "Sleep", ringSteps: "Steps", ringFood: "Food",
     sleepScore: "sleep score", usual: "usually", of8: "of 8 h", steps: "steps",
-    zone: { good: "optimal", ok: "good", low: "take it easy", green: "green zone", yellow: "yellow zone", red: "red zone" },
+    zone: { optimal: "optimal", good: "good", fair: "fair", attention: "pay attention", green: "green zone", yellow: "yellow zone", red: "red zone" },
     eatenOf: (target, why) => `of ${kcal(target)}${why ? " " + why : ""}`, eatenOnly: "kcal eaten", byFormula: "spent",
     noFoodToday: "no total for today yet",
     lineSleep: (v, gap) => `Sleep ${hoursText(v)}` + (gap == null ? "." : Math.abs(gap) < 20 ? ", as usual." : `, ${gapText(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than usual.`),
-    lineReady: (name, v, zoneName, source) => `${name} ${whole(v)}: “${zoneName}” by ${source}.`,
+    lineReady: (name, v, zoneName, source) => `${name} ${whole(v)}${zoneName ? `: “${zoneName}” by ${source}` : ` by ${source}`}.`,
     lineSteps: (v, usual) => `${whole(v)} steps so far` + (usual ? `, usually ${whole(usual)}.` : "."),
     lineFood: (eaten, target) => (eaten <= target ? `${kcal(target - eaten)} left to the food target.` : `Food target passed by ${kcal(eaten - target)}.`),
     lineFoodSpent: (eaten, spent) => `${kcal(eaten)} eaten so far; the formula puts spending at about ${kcal(spent)} a day.`,
@@ -198,7 +198,8 @@ function relDay(day) {
 }
 
 function fmtValue(card, value) {
-  if (card.metric === "sleep_minutes") return [hoursText(value), ""];
+  if (card.metric === "sleep_minutes" || card.metric === "sleep_need") return [hoursText(value), ""];
+  if (card.unit === "clock") return [clock(value), ""];
   const unit = ["score", "steps", "strain"].includes(card.unit) ? "" : card.unit;
   return [num(value, card.decimals), lang === "ru" ? (UNIT_RU[unit] || unit) : unit];
 }
@@ -219,7 +220,9 @@ function spark(points) {
 
 function provenance(row) {
   if (!row.source || !row.day) return null;
-  const when = relDay(row.day) + (row.time ? ", " + fmtTime(row.time) : "");
+  // A bedtime belongs to the morning it ends on, but its clock time is the evening before: name the time's own date.
+  const at = row.time ? new Date(row.time).toLocaleDateString("en-CA", { timeZone: zone }) : row.day;
+  const when = relDay(at === row.day ? row.day : at) + (row.time ? ", " + fmtTime(row.time) : "");
   const line = el("p", "prov", el("b", null, row.source), ` · ${when}`);
   if (row.via && row.via !== row.source) line.append(` · ${t().via} ${row.via}`);
   return line;
@@ -238,7 +241,8 @@ function usualOf(card, day) {
 const fresh = (card, days = 3) => card && card.day >= addDays(today, -days);
 
 const ZONES = {
-  readiness_score: [[85, "#2f9e44", "good"], [70, "#4c9a2a", "ok"], [0, "#e8590c", "low"]],
+  readiness_score: [[85, "#2f9e44", "optimal"], [70, "#66a80f", "good"], [60, "#f59f00", "fair"], [0, "#e8590c", "attention"]], // Oura's own bands
+  body_battery: [[0, "#5d8df6", null]], // Garmin's own bands were not verified: no zone is named
   recovery_score: [[67, "#2f9e44", "green"], [34, "#f59f00", "yellow"], [0, "#e03131", "red"]],
 };
 
@@ -257,13 +261,13 @@ function todayModel(cards, energy) {
     const usual = usualOf(minutes, minutes.day);
     lines.push(T.lineSleep(minutes.value, usual == null ? null : minutes.value - usual));
   }
-  const ready = fresh(cards.readiness_score) ? cards.readiness_score : fresh(cards.recovery_score) ? cards.recovery_score : null;
+  const ready = ["recovery_score", "readiness_score", "body_battery"].map((key) => cards[key]).find((card) => fresh(card));
   if (ready) {
     const [, color, key] = ZONES[ready.metric].find(([from]) => ready.value >= from);
     const device = ready.source.replace(/ \(demo\)$/, "");
     rings.push({ name: ready.label, value: whole(ready.value) + (ready.unit === "%" ? "%" : ""), fraction: ready.value / 100, color,
-      detail: T.zone[key], row: ready });
-    lines.push(T.lineReady(ready.label, ready.value, T.zone[key], device));
+      detail: key ? T.zone[key] : device, row: ready });
+    lines.push(T.lineReady(ready.label, ready.value, key ? T.zone[key] : null, device));
   }
   const steps = cards.steps;
   if (fresh(steps)) {
@@ -433,7 +437,7 @@ async function openDetail(item) {
 }
 
 // ——— Render «Сегодня» ———
-let summaryData = null, energyData = null, todayJSON = "";
+let summaryData = null, energyData = null, insightData = null, todayJSON = "";
 
 function renderToday() {
   const T = t(), data = summaryData, view = $("view-today");
@@ -450,6 +454,9 @@ function renderToday() {
     if (rings) parts.push(rings);
     const pulse = pulseCard(cards), energy = energyCard(energyData);
     if (pulse || energy) parts.push(el("div", pulse && energy ? "hero two" : "hero", pulse, energy));
+    const insight = insightCard(insightData), influence = influenceCard(insightData);
+    if (insight) parts.push(insight);
+    if (influence) parts.push(influence);
     for (const group of data.groups) {
       const list = data.cards.filter((c) => c.group === group.key).map(metricCard).filter(Boolean);
       if (list.length) parts.push(el("section", "group", el("h2", null, group.label), el("div", "metrics", ...list)));
@@ -459,6 +466,313 @@ function renderToday() {
   $("sources").replaceChildren(...data.sources.map((s) => el("li", null, el("b", null, s.source),
     ` · ${s.via} · ${whole(s.rows)} ${T.rows} · ${T.last} ${shortDay(s.last_day)} · ${T.fetched} ${shortDay(s.fetched_at.slice(0, 10))}`)));
   updatePulse();
+}
+
+// ——— «Заряд», «Что сегодня отличается», «С чем связано …». The numbers come from /api/insights (insights.py); here
+// they only become sentences and pictures. Every line names its source and dates, calculations say they are ours,
+// and nothing claims a cause.
+const clock = (hours) => {
+  const total = Math.round(hours * 60) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
+const span = (minutes) => {
+  const total = Math.round(Math.abs(minutes)), h = Math.floor(total / 60), m = total % 60;
+  if (lang === "en") return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+  return h ? `${h} ч${m ? ` ${String(m).padStart(2, "0")} мин` : ""}` : `${m} мин`;
+};
+const fixed = (value, digits) => num(Math.abs(value), digits);
+const signed = (value, digits) => (value > 0 ? "+" : value < 0 ? "−" : "") + fixed(value, digits);
+const yearDay = (day) => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(Date.parse(day));
+// «из 21 дня», «из 28 дней»: after «из» a number ending in one takes the singular.
+const fromOf = (count, one, many) => (count % 10 === 1 && count % 100 !== 11 ? one : many);
+const BAND_COLOR = { green: "#2f9e44", yellow: "#f59f00", red: "#e03131", optimal: "#2f9e44", good: "#66a80f", fair: "#f59f00", attention: "#e8590c" };
+const VERDICT_COLOR = { lower: "#e03131", higher: "#2f9e44", unclear: "#868e96" };
+const NIGHTLY = new Set(["bedtime", "respiratory_rate", "temp", "sleep_gap", "sleep"]);
+
+const INS = {
+  ru: {
+    charge: "Заряд", why: "Что сегодня отличается", morning: "утром",
+    influence: { recovery_score: "С чем связано восстановление", readiness_score: "С чем связана готовность", body_battery: "С чем связан Body Battery" },
+    score: { recovery_score: "восстановление", readiness_score: "готовность", body_battery: "Body Battery" },
+    Score: { recovery_score: "Восстановление", readiness_score: "Готовность", body_battery: "Body Battery" },
+    band: { green: "зелёная", yellow: "жёлтая", red: "красная", optimal: "оптимально", good: "хорошо", fair: "удовлетворительно", attention: "стоит обратить внимание" },
+    load: { strain: "нагрузка", kcal: "активные калории" }, Load: { strain: "Нагрузка", kcal: "Активные калории" },
+    loadAcc: { strain: "нагрузку", kcal: "активные калории" },
+    outOf: (count, of, nights) => `в ${count} из ${of} ${nights ? fromOf(of, "ночи", "ночей") : fromOf(of, "дня", "дней")}`,
+    chargeSource: (score, load, source) => `${score} и ${load} — ${source} · сравнение — расчёт MEALTH`,
+    chargeWait: (vendor) => `Заряд появится, когда ${vendor} оценит сегодняшнее утро.`,
+    chargeMorning: (value, name, vendor, band) => `Утром ${value} — ${name} ${vendor}${band ? `, зона «${band}»` : ""}.`,
+    chargeFew: "Для сравнения нужно хотя бы 10 завершённых дней за последние 90.",
+    chargeNoLoad: (vendor, what) => `За сегодня ${vendor} пока не прислал ${what}.`,
+    among: (days, matched) => `${days} ${fromOf(days, "дня", "дней")}${matched ? " той же зоны" : ""}`,
+    chargeNow: (Load, now, passed, days, among, since, until) => `${Load} пока ${now} — ${passed === 0 ? `меньше итога любого из ${among}`
+      : passed === days ? `больше итога всех ${among}` : `уже больше итога ${passed} из ${among}`} (с ${since} по ${until}).`,
+    chargeTypical: (matched, range, mid, why) => `${matched ? "В дни той же зоны" : "Обычно"} итог дня ${range}, в середине ${mid}${why ? ` (${why})` : ""}.`,
+    noMatch: "дней той же зоны меньше 10, поэтому сравнение со всеми днями",
+    noBands: (vendor) => `у ${vendor} нет проверенных зон, поэтому сравнение со всеми днями`,
+    scale: (unit, max) => (unit === "strain" ? `нагрузка из ${max}` : `шкала до ${kcal(max)}`) + " · полоса — обычный итог · точка — сейчас",
+    whySource: (source) => `${source} · сравнение с твоими прошлыми 28 днями`,
+    whyNeed: (need, days, vendor) => `Для сравнения нужно хотя бы ${need} прошлых дней с оценкой ${vendor}, сейчас ${days}.`,
+    whyWait: (vendor) => `Появится, когда ${vendor} оценит сегодняшнее утро.`,
+    whyHead: (Score, value, usual, side, out, median, since, until) => `${Score} ${value} — ${usual ? "как обычно"
+      : `${side === "lower" ? "ниже" : "выше"}, чем ${out}`} (медиана ${median} с ${since} по ${until}).`,
+    noCompared: "Сравнить не с чем: за эти дни нет замеров сна, пульса и HRV.",
+    moreUnusual: (n) => `Всего необычных показателей ${n}, здесь самые заметные.`,
+    usual: (rest, list) => `${rest ? "Остальное" : "Всё"} в обычных пределах: ${list}.`,
+    whyNote: "Необычное — то, что за пределами хотя бы ¾ этих дней. Сравнение с твоими же днями, а не медицинская оценка.",
+    names: (inputs) => ({ hrv: "HRV", resting: inputs.resting === "lowest_hr_night" ? "минимальный пульс ночью" : "пульс покоя",
+      sleep_gap: "сон относительно нужного", sleep: "сон", load_before: inputs.load === "strain" ? "нагрузка накануне" : "активные калории накануне",
+      bedtime: "отбой", respiratory_rate: "дыхание во сне", temp: inputs.temp === "skin_temp_deviation" ? "отклонение температуры" : "температура кожи",
+      late_workout: "поздняя тренировка" }),
+    factor(f, inputs, vendor) {
+      const out = this.outOf(f.count, f.of, NIGHTLY.has(f.key)), tail = `, чем ${out}.`, up = f.side === "lower" ? "ниже" : "выше";
+      const more = f.side === "lower" ? "меньше" : "больше";
+      if (f.key === "late_workout") {
+        const late = f.of - f.count;
+        return `Накануне тренировка закончилась в ${clock(f.value)}; в 20:00 или позже — ${late ? `${this.outOf(late, f.of)} до этого` : `ни разу за ${plural(f.of, "день", "дня", "дней")} до этого`}.`;
+      }
+      if (f.key === "sleep_gap") {
+        const head = `Сон ${span(f.sleep)} при нужных по ${vendor} ${span(f.need)}: `;
+        if (!Math.round(f.value)) return `${head}ровно по потребности — ${more} обычного запаса, чем ${this.outOf(f.count, f.of, true)}.`;
+        const bigger = f.value < 0 ? f.side === "lower" : f.side === "higher";
+        return `${head}${f.value < 0 ? "недобор" : "сверх нужного"} ${span(f.value)} — ${bigger ? "больше" : "меньше"}${tail}`;
+      }
+      return {
+        sleep: () => `Сон ${span(f.value)} — ${more}${tail}`,
+        hrv: () => `HRV ${whole(f.value)} мс — ${up}${tail}`,
+        resting: () => `${inputs.resting === "lowest_hr_night" ? "Минимальный пульс ночью" : "Пульс покоя"} ${whole(f.value)} уд/мин — ${up}${tail}`,
+        load_before: () => inputs.load === "strain" ? `Нагрузка накануне ${num(f.value, 1)} — ${up}${tail}` : `Активные калории накануне ${kcal(f.value)} — ${more}${tail}`,
+        bedtime: () => `Отбой в ${clock(f.value)} — ${f.side === "lower" ? "раньше" : "позже"}${tail}`,
+        respiratory_rate: () => `Дыхание во сне ${num(f.value, 1)} в минуту — ${f.side === "lower" ? "реже" : "чаще"}${tail}`,
+        temp: () => inputs.temp === "skin_temp_deviation" ? `Отклонение температуры ${signed(f.value, 2)} °C — ${up}${tail}` : `Температура кожи ${num(f.value, 1)} °C — ${up}${tail}`,
+      }[f.key]();
+    },
+    rule(f, inputs, vendor) {
+      const r = f.rule;
+      return {
+        short_sleep: () => r.basis === "need" ? `Недосып по ${vendor} хотя бы ${span(r.minutes)}` : `Сон на ${span(r.minutes)} короче обычного${r.usual ? ` (медиана ${span(r.usual)})` : ""}`,
+        late_workout: () => `Тренировка накануне (нагрузка ${vendor} от 8) закончилась в ${clock(r.hour)} или позже`,
+        heavy_day: () => inputs.load === "strain" ? `Тяжёлый день накануне: ${r.load == null ? "нагрузка в верхней четверти" : `нагрузка ${num(r.load, 1)} или больше (верхняя четверть)`}`
+          : `Активный день накануне: ${r.load == null ? "верхняя четверть" : `от ${kcal(r.load)} активных (верхняя четверть)`}`,
+        late_bed: () => r.usual == null ? "Отбой на час позже обычного" : `Отбой в ${clock(r.usual + r.hours)} или позже — на час позже обычного ${clock(r.usual)}`,
+        ate_over: () => r.basis === "target" ? "Накануне съел больше ориентира (дневник питания)" : "Накануне съел больше, чем потратил по расчёту MEALTH (дневник питания)",
+      }[f.key]();
+    },
+    few: (a, b) => `Мало данных: ${a} с этим и ${b} без, нужно хотя бы по 10.`,
+    pp: (percent) => (percent ? "п. п." : "балла"),
+    noSpread: "внутри групп нет разброса",
+    range: (low, high, unclear) => `интервал от ${low} до ${high}${unclear ? " включает ноль" : ""}`,
+    unclear: "Разницы не видно",
+    diff: (value, pp, side) => `В среднем на ${value} ${pp} ${side === "lower" ? "ниже" : "выше"}`,
+    row: (head, a, b, range, da, db) => `${head}: ${a} против ${b} (${range}). Дней с этим ${da}, без — ${db}.`,
+    influenceSource: (source, food, period) => `расчёт MEALTH · ${source}${food ? " и дневник питания" : ""}${period ? ` · ${period}` : ""}`,
+    period: (since, until, days) => `${yearDay(since)} — ${yearDay(until)}, ${plural(days, "день", "дня", "дней")} с оценкой`,
+    noMornings: (vendor) => `Пока нет утр с оценкой ${vendor}.`,
+    axis: "ниже ← 0 → выше",
+    influenceNote: (score, vendor, percent) => `Среднее «${score}» ${vendor} по утрам после фактора и без него, разница в ${percent ? "процентных пунктах" : "баллах"} и её 95% интервал Уэлча. ` +
+      "Это связь, а не доказанная причина: факторы часто идут вместе, соседние дни похожи, а сравнений несколько, поэтому интервалы ориентировочные.",
+    skipped: (key, reason) => ({
+      late_workout: reason === "no_intensity" ? "Поздняя тренировка не считается: интенсивность тренировки MEALTH берёт только из WHOOP (нагрузка тренировки от 8)." : "Поздняя тренировка: тренировок пока нет.",
+      short_sleep: "Недосып: пока нет данных о сне.", heavy_day: "Тяжёлый день: пока нет данных о нагрузке.",
+      late_bed: "Поздний отбой не считается: источник не даёт время отбоя.", ate_over: "Еда сверх ориентира или расхода: нет полных дней дневника питания.",
+    }[key]),
+  },
+  en: {
+    charge: "Charge", why: "What is different today", morning: "this morning",
+    influence: { recovery_score: "What goes with recovery", readiness_score: "What goes with readiness", body_battery: "What goes with Body Battery" },
+    score: { recovery_score: "recovery", readiness_score: "readiness", body_battery: "Body Battery" },
+    Score: { recovery_score: "Recovery", readiness_score: "Readiness", body_battery: "Body Battery" },
+    band: { green: "green", yellow: "yellow", red: "red", optimal: "optimal", good: "good", fair: "fair", attention: "pay attention" },
+    load: { strain: "strain", kcal: "active calories" }, Load: { strain: "Strain", kcal: "Active calories" },
+    loadAcc: { strain: "strain", kcal: "active calories" },
+    outOf: (count, of, nights) => `on ${count} of ${of} ${nights ? "nights" : "days"}`,
+    chargeSource: (score, load, source) => `${score} and ${load} — ${source} · comparison — MEALTH calculation`,
+    chargeWait: (vendor) => `The charge appears once ${vendor} scores this morning.`,
+    chargeMorning: (value, name, vendor, band) => `This morning ${value} — ${vendor} ${name}${band ? `, “${band}” zone` : ""}.`,
+    chargeFew: "To compare, at least 10 finished days of the last 90 are needed.",
+    chargeNoLoad: (vendor, what) => `${vendor} has not sent today's ${what} yet.`,
+    among: (days, matched) => `${days} days${matched ? " in the same zone" : ""}`,
+    chargeNow: (Load, now, passed, days, among, since, until) => `${Load} so far ${now} — ${passed === 0 ? `less than the total of any of ${among}`
+      : passed === days ? `more than the total of all ${among}` : `already more than the total of ${passed} of ${among}`} (${since} – ${until}).`,
+    chargeTypical: (matched, range, mid, why) => `${matched ? "On days in the same zone" : "Usually"} the day ends at ${range}, middle ${mid}${why ? ` (${why})` : ""}.`,
+    noMatch: "fewer than 10 days in the same zone, so all days are compared",
+    noBands: (vendor) => `${vendor} has no verified zones, so all days are compared`,
+    scale: (unit, max) => (unit === "strain" ? `strain out of ${max}` : `scale up to ${kcal(max)}`) + " · band — the usual total · dot — now",
+    whySource: (source) => `${source} · compared with your past 28 days`,
+    whyNeed: (need, days, vendor) => `Needs at least ${need} past days with a ${vendor} score; now ${days}.`,
+    whyWait: (vendor) => `Appears once ${vendor} scores this morning.`,
+    whyHead: (Score, value, usual, side, out, median, since, until) => `${Score} ${value} — ${usual ? "as usual"
+      : `${side === "lower" ? "lower" : "higher"} than ${out}`} (median ${median}, ${since} – ${until}).`,
+    noCompared: "Nothing to compare: no sleep, pulse or HRV readings for these days.",
+    moreUnusual: (n) => `${n} readings were unusual in all; here are the most striking.`,
+    usual: (rest, list) => `${rest ? "The rest" : "Everything"} within the usual range: ${list}.`,
+    whyNote: "Unusual means beyond at least ¾ of these days. A comparison with your own days, not a medical assessment.",
+    names: (inputs) => ({ hrv: "HRV", resting: inputs.resting === "lowest_hr_night" ? "lowest heart rate at night" : "resting heart rate",
+      sleep_gap: "sleep against the need", sleep: "sleep", load_before: inputs.load === "strain" ? "yesterday's strain" : "yesterday's active calories",
+      bedtime: "bedtime", respiratory_rate: "breathing in sleep", temp: inputs.temp === "skin_temp_deviation" ? "temperature deviation" : "skin temperature",
+      late_workout: "late training" }),
+    factor(f, inputs, vendor) {
+      const out = this.outOf(f.count, f.of, NIGHTLY.has(f.key)), tail = ` than ${out}.`, up = f.side === "lower" ? "lower" : "higher";
+      const more = f.side === "lower" ? "less" : "more";
+      if (f.key === "late_workout") {
+        const late = f.of - f.count;
+        return `Yesterday's training ended at ${clock(f.value)}; at 20:00 or later ${late ? `${this.outOf(late, f.of)} before` : `never in the ${f.of} days before`}.`;
+      }
+      if (f.key === "sleep_gap") {
+        const head = `Slept ${span(f.sleep)} with ${span(f.need)} needed by ${vendor}: `;
+        if (!Math.round(f.value)) return `${head}exactly the need — ${more} margin than ${this.outOf(f.count, f.of, true)}.`;
+        const bigger = f.value < 0 ? f.side === "lower" : f.side === "higher";
+        return `${head}${f.value < 0 ? "short by" : "over by"} ${span(f.value)} — ${bigger ? "more" : "less"}${tail}`;
+      }
+      return {
+        sleep: () => `Slept ${span(f.value)} — ${more}${tail}`,
+        hrv: () => `HRV ${whole(f.value)} ms — ${up}${tail}`,
+        resting: () => `${inputs.resting === "lowest_hr_night" ? "Lowest heart rate at night" : "Resting heart rate"} ${whole(f.value)} bpm — ${up}${tail}`,
+        load_before: () => inputs.load === "strain" ? `Yesterday's strain ${num(f.value, 1)} — ${up}${tail}` : `Yesterday's active calories ${kcal(f.value)} — ${f.side === "lower" ? "fewer" : "more"}${tail}`,
+        bedtime: () => `Bedtime ${clock(f.value)} — ${f.side === "lower" ? "earlier" : "later"}${tail}`,
+        respiratory_rate: () => `Breathing in sleep ${num(f.value, 1)}/min — ${f.side === "lower" ? "slower" : "faster"}${tail}`,
+        temp: () => inputs.temp === "skin_temp_deviation" ? `Temperature deviation ${signed(f.value, 2)} °C — ${up}${tail}` : `Skin temperature ${num(f.value, 1)} °C — ${up}${tail}`,
+      }[f.key]();
+    },
+    rule(f, inputs, vendor) {
+      const r = f.rule;
+      return {
+        short_sleep: () => r.basis === "need" ? `Short of the ${vendor} sleep need by ${span(r.minutes)} or more` : `Slept ${span(r.minutes)} or more below your usual${r.usual ? ` (median ${span(r.usual)})` : ""}`,
+        late_workout: () => `Yesterday's training (${vendor} strain 8+) ended at ${clock(r.hour)} or later`,
+        heavy_day: () => inputs.load === "strain" ? `Heavy day before: ${r.load == null ? "strain in the top quarter" : `strain ${num(r.load, 1)} or more (top quarter)`}`
+          : `Active day before: ${r.load == null ? "top quarter" : `${kcal(r.load)} active or more (top quarter)`}`,
+        late_bed: () => r.usual == null ? "Bedtime an hour later than usual" : `Bedtime at ${clock(r.usual + r.hours)} or later — an hour after your usual ${clock(r.usual)}`,
+        ate_over: () => r.basis === "target" ? "Ate more than the target the day before (food diary)" : "Ate more than MEALTH's estimate of what was spent the day before (food diary)",
+      }[f.key]();
+    },
+    few: (a, b) => `Too little data: ${a} with this and ${b} without; at least 10 of each are needed.`,
+    pp: (percent) => (percent ? "percentage points" : "points"),
+    noSpread: "no spread within the groups",
+    range: (low, high, unclear) => `interval ${low} to ${high}${unclear ? ", includes zero" : ""}`,
+    unclear: "No difference visible",
+    diff: (value, pp, side) => `On average ${value} ${pp} ${side === "lower" ? "lower" : "higher"}`,
+    row: (head, a, b, range, da, db) => `${head}: ${a} against ${b} (${range}). Days with it ${da}, without ${db}.`,
+    influenceSource: (source, food, period) => `MEALTH calculation · ${source}${food ? " and the food diary" : ""}${period ? ` · ${period}` : ""}`,
+    period: (since, until, days) => `${yearDay(since)} – ${yearDay(until)}, ${days} days with a score`,
+    noMornings: (vendor) => `No mornings with a ${vendor} score yet.`,
+    axis: "lower ← 0 → higher",
+    influenceNote: (score, vendor, percent) => `Mean ${vendor} ${score} on mornings after a factor and without it, the difference in ${percent ? "percentage points" : "points"} and its Welch 95% interval. ` +
+      "An association, not a proven cause: factors often come together, neighbouring days are alike and there are several comparisons, so the intervals are approximate.",
+    skipped: (key, reason) => ({
+      late_workout: reason === "no_intensity" ? "Late training is not counted: MEALTH takes a training's intensity only from WHOOP (workout strain 8+)." : "Late training: no trainings yet.",
+      short_sleep: "Short sleep: no sleep data yet.", heavy_day: "Heavy day: no load data yet.",
+      late_bed: "Late bedtime is not counted: the source gives no bedtime.", ate_over: "Eating over the target or what was spent: no complete food diary days.",
+    }[key]),
+  },
+};
+
+function insightNames(data) {
+  const T = INS[lang], metric = data.score.metric;
+  const source = data.score.source, vendor = data.score.vendor, unit = data.load.unit;
+  return { T, metric, source, vendor, unit, percent: data.score.unit === "%", value: (v) => `${whole(v)}${data.score.unit}`,
+    load: (v) => (unit === "strain" ? num(v, 1) : kcal(v)), bare: (v) => (unit === "strain" ? num(v, 1) : whole(v)) };
+}
+
+function battery(value, color) {
+  const box = svg("svg", { viewBox: "0 0 132 60", class: "charge-battery", "aria-hidden": "true" });
+  const width = Math.max(0, Math.min(value, 100)) / 100 * 112;
+  box.append(svg("rect", { x: 2, y: 2, width: 120, height: 56, rx: 13, class: "charge-shell" }),
+    svg("rect", { x: 124, y: 20, width: 6, height: 20, rx: 3, class: "charge-nub" }),
+    svg("rect", { x: 6, y: 6, width: width.toFixed(1), height: 48, rx: 9, fill: color }));
+  return box;
+}
+
+// Today's load over the usual final load of comparable days (the middle half, a tick at the median).
+function loadBar(charge) {
+  const box = svg("svg", { viewBox: "0 0 210 22", class: "charge-strain", "aria-hidden": "true", preserveAspectRatio: "none" });
+  const x = (value) => Math.max(0, Math.min(value, charge.scale)) / charge.scale * 196 + 7;
+  box.append(svg("rect", { x: 2, y: 8, width: 206, height: 6, rx: 3, class: "charge-track" }));
+  if (charge.typical) {
+    box.append(svg("rect", { x: x(charge.typical.low).toFixed(1), y: 5, width: Math.max(1, x(charge.typical.high) - x(charge.typical.low)).toFixed(1),
+      height: 12, rx: 6, class: "charge-usual" }),
+    svg("line", { x1: x(charge.typical.mid).toFixed(1), x2: x(charge.typical.mid).toFixed(1), y1: 3, y2: 19, class: "charge-mid" }));
+  }
+  if (charge.load != null) box.append(svg("circle", { cx: x(charge.load).toFixed(1), cy: 11, r: 6, class: "charge-now" }));
+  return box;
+}
+
+function insightCard(data) {
+  if (!data || !data.available) return null;
+  const n = insightNames(data), T = n.T, c = data.charge, w = data.why;
+  const left = el("section", "insight-part", el("div", "card-head", el("h2", null, T.charge), el("span", "tag", t().computed)),
+    el("p", "card-source", T.chargeSource(T.score[n.metric], T.load[n.unit], n.source)));
+  if (!c.ready) left.append(el("p", "insight-line", T.chargeWait(n.vendor)));
+  else {
+    const color = BAND_COLOR[c.zone] || "#5d8df6";
+    left.append(el("div", "charge-meter", battery(c.morning, color),
+      el("div", "charge-figure", el("strong", "charge-value", n.value(c.morning)), el("span", "card-detail", T.morning))));
+    if (c.scale && (c.typical || c.load != null)) left.append(el("div", "charge-scale", loadBar(c), el("span", "card-detail", T.scale(n.unit, c.scale))));
+    const lines = [T.chargeMorning(n.value(c.morning), T.score[n.metric], n.vendor, c.zone ? T.band[c.zone] : null)];
+    if (!c.typical) lines.push(T.chargeFew);
+    else {
+      const among = T.among(c.days, c.matched);
+      lines.push(c.load == null ? T.chargeNoLoad(n.vendor, T.loadAcc[n.unit])
+        : T.chargeNow(T.Load[n.unit], n.load(c.load), c.passed, c.days, among, shortDay(c.since), shortDay(c.until)));
+      lines.push(T.chargeTypical(c.matched, `${n.bare(c.typical.low)}–${n.load(c.typical.high)}`, n.load(c.typical.mid),
+        c.matched ? null : data.score.bands ? T.noMatch : T.noBands(n.vendor)));
+    }
+    left.append(...lines.map((line) => el("p", "insight-line", line)));
+  }
+
+  const right = el("section", "insight-part", el("div", "card-head", el("h2", null, T.why), el("span", "tag", t().computed)),
+    el("p", "card-source", T.whySource(n.source)));
+  if (!w.ready) right.append(el("p", "insight-line", w.need_days ? T.whyNeed(w.need_days, w.days, n.vendor) : T.whyWait(n.vendor)));
+  else {
+    right.append(el("p", "insight-headline", T.whyHead(T.Score[n.metric], n.value(w.score), w.count / w.of < 0.6, w.side,
+      T.outOf(w.count, w.of), n.value(w.median), shortDay(w.since), shortDay(w.until))));
+    const lines = w.factors.map((f) => T.factor(f, data.inputs, n.vendor));
+    const names = T.names(data.inputs);
+    const usual = w.compared.filter((key) => !w.factors.some((f) => f.key === key)).map((key) => names[key]);
+    if (!w.compared.length) lines.push(T.noCompared);
+    else if (w.unusual > w.factors.length) lines.push(T.moreUnusual(w.unusual));
+    else if (usual.length) lines.push(T.usual(w.factors.length > 0, usual.join(", ")));
+    right.append(el("ul", "insight-list", ...lines.map((line) => el("li", null, line))), el("p", "insight-note", T.whyNote));
+  }
+  return el("article", "card insight-card", left, right);
+}
+
+function forest(row, scale) {
+  const box = svg("svg", { viewBox: "0 0 200 20", class: "influence-plot", "aria-hidden": "true", preserveAspectRatio: "none" });
+  const x = (value) => (100 + value / scale * 94).toFixed(1);
+  box.append(svg("line", { x1: 100, x2: 100, y1: 1, y2: 19, class: "influence-zero" }));
+  if (row.verdict !== "few") {
+    box.append(svg("line", { x1: x(row.low), x2: x(row.high), y1: 10, y2: 10, stroke: VERDICT_COLOR[row.verdict], "stroke-width": 3, "stroke-linecap": "round" }),
+      svg("circle", { cx: x(row.diff), cy: 10, r: 4.5, fill: VERDICT_COLOR[row.verdict] }));
+  }
+  return box;
+}
+
+function influenceCard(data) {
+  if (!data || !data.available) return null;
+  const n = insightNames(data), T = n.T, inf = data.influences;
+  const period = inf.since ? T.period(inf.since, inf.until, inf.days) : null;
+  const node = el("article", "card influence-card", el("div", "card-head", el("h2", null, T.influence[n.metric]), el("span", "tag", t().computed)),
+    el("p", "card-source", T.influenceSource(n.source, Boolean(data.food_basis), period)));
+  if (!inf.factors.length) {
+    node.append(el("p", "insight-line", T.noMornings(n.vendor)));
+    return node;
+  }
+  const rows = inf.factors.map((f) => {
+    const label = T.rule(f, data.inputs, n.vendor);
+    if (f.verdict === "few") return { f, label, text: T.few(f.with.days, f.without.days) };
+    const digits = f.digits || 1, unit = n.percent ? "%" : "";
+    const range = f.spread ? T.range(signed(f.low, digits), signed(f.high, digits), f.verdict === "unclear") : T.noSpread;
+    const head = f.verdict === "unclear" ? T.unclear : T.diff(fixed(f.diff, digits), T.pp(n.percent), f.verdict);
+    return { f, label, text: T.row(head, fixed(f.with.mean, digits) + unit, fixed(f.without.mean, digits) + unit, range, f.with.days, f.without.days) };
+  });
+  const spread = Math.max(10, ...rows.filter((row) => row.f.verdict !== "few").flatMap((row) => [Math.abs(row.f.low), Math.abs(row.f.high)]));
+  const scale = Math.ceil(spread / 5) * 5;
+  node.append(el("div", "influence-list", ...rows.map((row) => el("div", "influence-row",
+    el("div", "influence-words", el("strong", null, row.label), el("span", "influence-text", row.text)), forest(row.f, scale)))),
+  el("div", "influence-axis", el("span", null, `−${scale}`), el("span", null, T.axis), el("span", null, `+${scale}`)),
+  el("p", "insight-note", T.influenceNote(T.score[n.metric], n.vendor, n.percent)));
+  for (const skip of data.skipped || []) node.append(el("p", "insight-note", T.skipped(skip.key, skip.reason)));
+  return node;
 }
 
 // ——— «Подключение» ———
@@ -599,12 +913,14 @@ function applyLanguage(language) {
 }
 
 async function loadToday() {
-  const [data, energy] = await Promise.all([fetch("/api/summary").then((r) => r.json()), fetch("/api/energy").then((r) => r.json()).catch(() => null)]);
-  const text = JSON.stringify([data.cards, data.sources, data.today, energy]);
+  const [data, energy, insights] = await Promise.all([fetch("/api/summary").then((r) => r.json()),
+    fetch("/api/energy").then((r) => r.json()).catch(() => null), fetch("/api/insights").then((r) => r.json()).catch(() => null)]);
+  const text = JSON.stringify([data.cards, data.sources, data.today, energy, insights]);
   if (text === todayJSON) return;
   todayJSON = text;
   summaryData = data;
   energyData = energy;
+  insightData = insights;
   zone = data.timezone || undefined;
   today = data.today || today;
   applyLanguage(data.language);

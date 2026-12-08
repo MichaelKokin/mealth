@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import connect, energy, metrics, pulse
+from . import connect, energy, insights, metrics, pulse
 from .store import Store
 from .timeutil import iso, utc_now
 
@@ -116,6 +116,9 @@ def make_handler(store: Store, config, port: int):
                     self.send_json(series(store, config, query.get("metric", [""])[0], days))
                 elif route.path == "/api/energy":
                     self.send_json(energy.summary(store, config))
+                elif route.path == "/api/insights":
+                    today = datetime.now(config.tz).date().isoformat()
+                    self.send_json(insights.summary(store, config, today, energy.summary(store, config).get("days")))
                 elif route.path == "/api/pulse":
                     demo_live = getattr(config, "demo", False) and (not config.data.get("plan") or "pulse" in config.data["plan"])
                     self.send_json(demo_pulse() if demo_live else pulse.latest(config.pulse_path))

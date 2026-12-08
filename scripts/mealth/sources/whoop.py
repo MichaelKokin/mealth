@@ -87,19 +87,40 @@ def observations(raw: dict, tz) -> list:
             add("sleep_minutes", round(sum(parts) / 60000), "min", day, row["end"])
         add("respiratory_rate", score.get("respiratory_rate"), "/min", day, row["end"])
         add("sleep_performance", score.get("sleep_performance_percentage"), "%", day, row["end"])
+        # WHOOP's sleep need for this night: baseline plus sleep debt and recent strain, minus recent naps.
+        need = score.get("sleep_needed") or {}
+        parts = [need.get(field) for field in ("baseline_milli", "need_from_sleep_debt_milli",
+                                                "need_from_recent_strain_milli", "need_from_recent_nap_milli")]
+        if all(_number(part) for part in parts):
+            add("sleep_need", round(sum(parts) / 60000), "min", day, row["end"],
+                "WHOOP: baseline + sleep debt + recent strain − recent naps")
+        # Bedtime in hours on the local clock, after midnight 24+ (23:30 is 23.5, 00:30 is 24.5), so later is larger;
+        # the row's time is the sleep onset itself.
+        if row.get("start"):
+            onset = parse_time(row["start"]).astimezone(tz)
+            hour = onset.hour + onset.minute / 60
+            add("bedtime", round(hour + 24 if hour < 12 else hour, 2), "clock", day, row["start"])
     for row in raw.get("cycles", []):
         score = row.get("score") or {}
         night = nights.get(row["id"], {}).get("end")
         if night:
             day = day_of(night)
-        else:
-            start = parse_time(row["start"])
-            end = parse_time(row["end"]) if row.get("end") else start
+        elif row.get("end"):
+            start, end = parse_time(row["start"]), parse_time(row["end"])
             day = (start + (end - start) / 2).astimezone(tz).date().isoformat()
+        else:
+            # A running cycle before its night has ended: labelled by its start it would overwrite yesterday's final
+            # strain. It gets its day once the night is scored.
+            continue
         add("strain", score.get("strain"), "strain", day)
         if row.get("end") and row.get("score_state") == "SCORED" and _number(score.get("kilojoule")):
             add("total_kcal", round(score["kilojoule"] / KJ_PER_KCAL), "kcal", day, row["end"],
                 "WHOOP: finished cycle, sleep to sleep")
+    # Every scored workout with its strain, at its end; from strain 8 the readouts count it as training, not a walk.
+    for row in raw.get("workouts", []):
+        if row.get("end") and row.get("score_state") in (None, "SCORED"):
+            add("workout_strain", (row.get("score") or {}).get("strain"), "strain", day_of(row["end"]), row["end"],
+                "WHOOP workout" + (": " + str(row["sport_name"])[:60] if row.get("sport_name") else ""))
     return out
 
 

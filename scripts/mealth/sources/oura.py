@@ -76,6 +76,11 @@ def observations(raw: dict, tz) -> list:
         out.append(_row("lowest_hr_night", doc.get("lowest_heart_rate"), "bpm", day, time=end))
         out.append(_row("hr_night_avg", doc.get("average_heart_rate"), "bpm", day, time=end))
         out.append(_row("respiratory_rate", doc.get("average_breath"), "/min", day, time=end))
+        if doc.get("bedtime_start"):  # hours on the local clock, after midnight 24+; the row's time is the onset
+            onset = parse_time(doc["bedtime_start"])
+            local = onset.astimezone(tz)
+            hour = local.hour + local.minute / 60
+            out.append(_row("bedtime", round(hour + 24 if hour < 12 else hour, 2), "clock", day, time=iso(onset)))
     for doc in raw.get("daily_readiness", []):
         out.append(_row("readiness_score", doc.get("score"), "score", doc["day"]))
         out.append(_row("skin_temp_deviation", doc.get("temperature_deviation"), "°C", doc["day"],

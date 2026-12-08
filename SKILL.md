@@ -152,6 +152,9 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 
 - Open `http://127.0.0.1:<port>/`. Check: rings for today, every card with source and date, partial days marked,
   calculations marked, the Connect page all green or with an honest error and its fix.
+- With a morning score (WHOOP recovery, Oura readiness, Garmin Body Battery) the page also shows «Charge», «What is
+  different today» and «What goes with …» (`references/insights.md`): what each source gives, what is skipped and
+  why. Apple Health alone has no morning score, so these cards stay hidden; say so instead of promising them.
 - Tell the person where the data is, the Keychain item names, how to revoke each vendor app, how to remove services,
   and that deleting the project folder removes everything local. Leave a short `README.md` in their folder with the
   commands they will use again.

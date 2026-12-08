@@ -40,7 +40,7 @@ Revoke: Oura account → connected apps, or delete the application; delete «MEA
 | Collection | Field → metric |
 | --- | --- |
 | `daily_sleep` | `score` → `sleep_score` |
-| `sleep` (main period of the day: `type` `long_sleep`, else the longest; `deleted` and `rest` skipped) | `total_sleep_duration` s → `sleep_minutes`; `average_hrv` → `hrv_night`; `lowest_heart_rate` → `lowest_hr_night`; `average_heart_rate` → `hr_night_avg`; `average_breath` → `respiratory_rate`; time = `bedtime_end` |
+| `sleep` (main period of the day: `type` `long_sleep`, else the longest; `deleted` and `rest` skipped) | `total_sleep_duration` s → `sleep_minutes`; `average_hrv` → `hrv_night`; `lowest_heart_rate` → `lowest_hr_night`; `average_heart_rate` → `hr_night_avg`; `average_breath` → `respiratory_rate`; time = `bedtime_end`; `bedtime_start` → `bedtime` (local clock in hours, 24+ after midnight, time = the onset) |
 | `daily_readiness` | `score` → `readiness_score`; `temperature_deviation` °C → `skin_temp_deviation` |
 | `daily_activity` | `steps`; `active_calories` → `active_kcal`; `total_calories` → `total_kcal`; `score` → `activity_score` |
 | `daily_spo2` | `spo2_percentage.average` → `spo2` |
@@ -48,6 +48,10 @@ Revoke: Oura account → connected apps, or delete the application; delete «MEA
 
 Every collection takes `start_date`/`end_date` (`heartrate` takes `start_datetime`/`end_datetime`) and pages with
 `next_token`. A night belongs to Oura's `day` field, the day you woke up. Values that are `null` are skipped.
+
+The morning cards ([insights.md](insights.md)) use readiness with Oura's own zones, active calories as the day's
+load, and the person's median sleep (Oura's API gives no sleep need). Late training is not counted: MEALTH has no
+training intensity from Oura. Check the `bedtime` card against the Oura app once when connecting.
 
 Other documented collections, not mapped yet: `daily_stress`, `daily_resilience`, `daily_cardiovascular_age`,
 `vO2_max`, `workout`, `session`, `sleep_time`, `tag`, `enhanced_tag`, `rest_mode_period`, `ring_configuration`,
