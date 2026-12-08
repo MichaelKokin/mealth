@@ -16,6 +16,7 @@
   --pill:rgba(255,255,255,.72);--pill-line:rgba(255,255,255,.9);
   --track:rgba(15,30,70,.07);--wash:rgba(44,95,208,.06);
   --good:#2f9e44;--warn:#e8590c;--bad:#e03131;--sleep:#6d5ae6;--move:#f08c00;--food:#2b8a3e;--heart:#e5484d;
+  --grain:.5;
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -25,7 +26,7 @@
     --glass:linear-gradient(rgba(30,41,70,.9),rgba(22,31,56,.86));
     --glass-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 30px rgba(0,0,0,.35);
     --glass-hover:inset 0 1px 0 rgba(255,255,255,.09),0 18px 40px rgba(0,0,0,.5);
-    --page:#0a1020;
+    --page:#0a1020;--grain:.08;
     --sky:linear-gradient(#18275a 0,#111c3c 280px,#0c1529 620px,#0a1020 1000px);
     --ball:radial-gradient(circle at 66% 26%,rgba(90,120,220,.04) 34%,rgba(70,100,220,.32) 78%,rgba(60,90,210,.48));
     --header:rgba(14,22,44,.72);--header-line:rgba(150,180,255,.1);
@@ -38,8 +39,10 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 var(--font);background:var(--page) var(--sky) no-repeat 0 0/100% 1000px}
-body::before{content:"";position:fixed;z-index:-1;pointer-events:none;top:-24vmax;right:-14vmax;width:62vmax;height:62vmax;border-radius:50%;opacity:.75;
+body::before{content:"";position:fixed;z-index:-2;pointer-events:none;top:-24vmax;right:-14vmax;width:62vmax;height:62vmax;border-radius:50%;opacity:.75;
   background:var(--ball);-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+/* Fine grain over the sky */
+body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;opacity:var(--grain);background:url("/decor/grain.svg")}
 a{color:var(--accent)}
 h1,h2,h3,p{margin:0}
 [hidden]{display:none!important}
@@ -68,6 +71,22 @@ nav a[aria-current=page]{color:#fff;background:linear-gradient(var(--accent-hi),
 
 /* Page heads */
 .head{padding:34px 0 20px}
+
+/* One glossy object per page, rendered once with three.js: it rises from behind the first card, beside the heading.
+   It only decorates: no data in it, and it stays still when the Mac asks for reduced motion. */
+.head,.plain .prose{position:relative}
+.head::after,.plain .prose::before{content:"";position:absolute;z-index:-1;right:34px;bottom:-40px;width:210px;height:210px;pointer-events:none;
+  background:url("/decor/pulse.webp") center/contain no-repeat;filter:drop-shadow(0 18px 22px rgba(40,70,170,.2))}
+body[data-view=connect] .head::after{bottom:-56px;right:24px;width:200px;height:200px;background-image:url("/decor/ribbon.webp")}
+/* The privacy page: the pearls stay out of focus in the corner, away from the text */
+.plain .prose::before{position:fixed;top:auto;right:-50px;bottom:-30px;width:280px;height:280px;background-image:url("/decor/pearls.webp");
+  filter:blur(6px);opacity:.75}
+@media (prefers-color-scheme:dark){.head::after{filter:drop-shadow(0 18px 22px rgba(0,0,0,.45)) brightness(.92)}}
+@media (prefers-reduced-motion:no-preference){
+  .head::after,.plain .prose::before{animation:sky-float 10s ease-in-out infinite}
+  @keyframes sky-float{50%{transform:translateY(9px) rotate(2deg)}}
+}
+@media print{body::before,body::after,.head::after,.plain .prose::before{content:none}}
 .kicker{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}
 h1{font:300 clamp(36px,5vw,56px)/1.05 var(--font);letter-spacing:-.02em;margin-top:6px}
 .lede{margin-top:10px;max-width:68ch;color:var(--soft);font-size:15px}
@@ -302,6 +321,8 @@ body[data-view=connect] footer.sources ul,body[data-view=connect] footer.sources
   nav a{flex:1;text-align:center}
   .pulse-chip{margin-left:auto}
   .head{padding:22px 0 14px}
+  .head::after,body[data-view=connect] .head::after{top:4px;bottom:auto;right:-4px;width:62px;height:62px}
+  .plain .prose::before{right:-40px;bottom:-24px;width:150px;height:150px}
   .card{padding:16px;border-radius:22px}
   .rings{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .ring-value{font-size:24px}

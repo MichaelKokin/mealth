@@ -86,6 +86,24 @@ class ServerTests(unittest.TestCase):
         self.assertIn("default-src 'none'", response.getheader("Content-Security-Policy"))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
 
+    def test_decorations_are_served_and_carry_no_metadata(self):
+        import struct
+        response, body = self.get("/decor/grain.svg")
+        self.assertEqual((response.status, response.getheader("Content-Type")), (200, "image/svg+xml"))
+        for name in ("pulse", "ribbon", "pearls"):
+            response, body = self.get(f"/decor/{name}.webp")
+            self.assertEqual((response.status, response.getheader("Content-Type")), (200, "image/webp"))
+            chunks, i = [], 12
+            while i < len(body):
+                size = struct.unpack("<I", body[i + 4:i + 8])[0]
+                chunks.append(body[i:i + 4])
+                i += 8 + size + (size & 1)
+            # Only the picture and its transparency: no colour profile, EXIF or XMP.
+            self.assertEqual(set(chunks) - {b"VP8X", b"ALPH", b"VP8 ", b"VP8L"}, set(), name)
+            self.assertEqual(body[20] & 0x2C, 0, name)
+        response, _ = self.get("/decor/../app.js")
+        self.assertEqual(response.status, 404)
+
     def test_series_energy_and_pulse(self):
         _, body = self.get("/api/series?metric=weight&days=30")
         self.assertEqual(json.loads(body)["rows"][0]["source"], "Withings")

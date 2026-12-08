@@ -18,7 +18,8 @@ from .timeutil import iso, utc_now
 
 WEB = Path(__file__).resolve().parent / "web"
 STATIC = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/icon.svg": "icon.svg",
-          "/heart.svg": "heart.svg"}
+          "/heart.svg": "heart.svg", "/decor/grain.svg": "decor/grain.svg",
+          **{f"/decor/{name}.webp": f"decor/{name}.webp" for name in ("pulse", "ribbon", "pearls")}}
 SPARK_DAYS = 30
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
