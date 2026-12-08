@@ -77,7 +77,8 @@ Export Existing Data → Manual Upload → Begin Export.
 - **When:** `python3 -m mealth sync` reads it whenever that folder exists (also `sync apple_live` alone); the `sync`
   service does it every 15 minutes. Each file is read once per version (its time and size are kept in
   `data/apple-live.json`), so iCloud may move old files off the Mac. A new file that is still only in iCloud is
-  asked for (`brctl download`) and read on the next run.
+  asked for (`brctl download`) and read on the next run. The app writes a day's file again later; the new version
+  replaces what the old one gave, and a row it no longer has (a device since merged into `Apple Health`) is removed.
 - **Devices merged by the app:** with Summarize Data on, the app adds up devices minute by minute without counting twice
   and names a shared minute "Apple Watch|iPhone". Such a metric becomes one stream, source `Apple Health`, with the
   devices in its note. Without aggregation each device keeps its own row, as in the export.

@@ -27,7 +27,7 @@ def metric(name, units, *rows):
     return {"name": name, "units": units, "data": list(rows)}
 
 
-# Two days from the app with "aggregate" on: minutes from one device carry its name, shared minutes "A|B".
+# Two days from the app with Summarize Data on: minutes from one device carry its name, shared minutes "A|B".
 PAYLOAD = {"data": {"metrics": [
     metric("step_count", "count",
            {"date": "2026-12-04 09:00:00 +0100", "qty": 1000, "source": "Watch"},
@@ -130,6 +130,31 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(live.sync(self.store, self.config, [self.exports], icloud_only=lambda p: False)["files"], 1)
         steps = [row for row in self.store.rows("steps") if row["day"] == "2026-12-05"]
         self.assertEqual([(row["value"], "day not over" in (row["note"] or "")) for row in steps], [(1000.0, False)])
+
+    def test_a_file_read_again_drops_rows_its_earlier_version_gave_and_this_one_does_not(self):
+        # Seen on real files: early in the day only the phone had counted, so the file named one device; the same
+        # file written again after midnight had merged the watch in, and the phone's row must not stay behind.
+        morning = {"data": {"metrics": [
+            metric("step_count", "count", {"date": "2026-12-07 08:00:00 +0100", "qty": 74, "source": "iPhone"}),
+            metric("weight_body_mass", "kg", {"date": "2026-12-07 07:40:00 +0100", "qty": 81.6, "source": "Scale"})]}}
+        path = self.write("HealthAutoExport-2026-12-07.json", morning, datetime(2026, 12, 7, 9, 37, tzinfo=BERLIN))
+        self.write("HealthAutoExport-2026-12-06.json", {"data": {"metrics": [  # another file gives the same weighing
+            metric("weight_body_mass", "kg", {"date": "2026-12-07 07:40:00 +0100", "qty": 81.6, "source": "Scale"})]}},
+            datetime(2026, 12, 7, 9, 0, tzinfo=BERLIN))
+        live.sync(self.store, self.config, [self.exports], icloud_only=lambda p: False)
+        night = {"data": {"metrics": [metric("step_count", "count",
+            {"date": "2026-12-07 08:00:00 +0100", "qty": 74, "source": "iPhone|Watch"},
+            {"date": "2026-12-07 17:00:00 +0100", "qty": 9000, "source": "Watch"})]}}
+        self.write(path.name, night, datetime(2026, 12, 8, 22, 31, tzinfo=BERLIN))
+        self.assertEqual(live.sync(self.store, self.config, [self.exports], icloud_only=lambda p: False)["files"], 1)
+        steps = [(row["source"], row["value"], row["note"]) for row in self.store.rows("steps")]
+        self.assertEqual(steps, [("Apple Health", 9074.0, "devices combined by Apple Health: Watch, iPhone")])
+        self.assertEqual([row["value"] for row in self.store.rows("weight")], [81.6])
+        # A file read before rows were remembered keeps working; it is read again once it changes.
+        seen = json.loads(live.seen_path(self.config).read_text())
+        seen[str(path)] = seen[str(path)]["version"]
+        live.seen_path(self.config).write_text(json.dumps(seen))
+        self.assertEqual(live.sync(self.store, self.config, [self.exports], icloud_only=lambda p: False)["files"], 0)
 
     def test_a_file_still_in_icloud_is_asked_for_and_read_next_time(self):
         self.write("HealthAutoExport-2026-12-05.json", PAYLOAD, WRITTEN)

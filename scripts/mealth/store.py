@@ -44,6 +44,15 @@ CREATE INDEX IF NOT EXISTS observations_by_day ON observations(metric, day);
 """
 
 
+UPSERT = """INSERT INTO observations (metric, value, unit, day, time, time_key, source, via, route, kind, note,
+                fetched_at)
+            VALUES (:metric, :value, :unit, :day, :time, coalesce(:time, ''), :source, :via, :route, :kind, :note,
+                :fetched_at)
+            ON CONFLICT (metric, day, time_key, source, route) DO UPDATE SET
+                value = excluded.value, unit = excluded.unit, via = excluded.via, kind = excluded.kind,
+                note = excluded.note, fetched_at = excluded.fetched_at"""
+
+
 def route_of(via: str) -> str:
     """The path without its date: "Apple Health export 2026-12-01" → "Apple Health export". The same device can
     arrive by two routes (Oura API v2 and Oura through Apple Health); they are kept apart, and a newer export of
@@ -129,16 +138,21 @@ class Store:
         """Insert or refresh rows. All of them are checked first; one bad row stops the whole batch."""
         checked = [validate(row, today) for row in rows if row.get("metric") not in self.skip]
         with closing(self._connect()) as db, db:
-            db.executemany(
-                """INSERT INTO observations (metric, value, unit, day, time, time_key, source, via, route, kind, note,
-                       fetched_at)
-                   VALUES (:metric, :value, :unit, :day, :time, coalesce(:time, ''), :source, :via, :route, :kind,
-                       :note, :fetched_at)
-                   ON CONFLICT (metric, day, time_key, source, route) DO UPDATE SET
-                       value = excluded.value, unit = excluded.unit, via = excluded.via, kind = excluded.kind,
-                       note = excluded.note, fetched_at = excluded.fetched_at""",
-                checked)
+            db.executemany(UPSERT, checked)
         return len(checked)
+
+    def replace(self, rows, previous=(), today: date | None = None) -> list:
+        """Add the rows of a file read again, and remove the rows its earlier version gave that this one no longer has
+        (a device the app has since merged into "Apple Health", a day it has since moved). `previous` is what this
+        method returned for the earlier version; the result is the keys of these rows, for next time."""
+        checked = [validate(row, today) for row in rows if row.get("metric") not in self.skip]
+        keys = sorted({(row["metric"], row["day"], row["time"] or "", row["source"], row["route"]) for row in checked})
+        stale = {tuple(key) for key in previous if isinstance(key, (list, tuple)) and len(key) == 5} - set(keys)
+        with closing(self._connect()) as db, db:
+            db.executemany(UPSERT, checked)
+            db.executemany("DELETE FROM observations WHERE metric = ? AND day = ? AND time_key = ? AND source = ? "
+                           "AND route = ?", sorted(stale))
+        return [list(key) for key in keys]
 
     def rows(self, metric: str | None = None, since: str | None = None) -> list:
         query, args = "SELECT * FROM observations WHERE 1=1", []

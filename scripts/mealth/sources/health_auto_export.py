@@ -16,6 +16,8 @@ store, so the page stays fresh with no export by hand. iOS lets the app read Hea
             A file written before its day ended marks that day "day not over".
             A file is read once per version (its time and size are kept in data/apple-live.json), so a file iCloud
             has moved off the Mac is never needed again; a new or changed one still in iCloud is downloaded first.
+            A file read again replaces what its earlier version gave: data/apple-live.json also keeps which rows
+            each file gave, so a row the new version no longer has is removed, unless another file still gives it.
 """
 from __future__ import annotations
 
@@ -241,20 +243,26 @@ def sync(store, config, places=None, run=subprocess.run, icloud_only=in_icloud_o
         written = datetime.fromtimestamp(info.st_mtime, timezone.utc)
         if result["last_file"] is None or iso(written) > result["last_file"]:
             result["last_file"] = iso(written)
-        if seen.get(str(path)) == version:
+        entry = seen.get(str(path))
+        if isinstance(entry, list):  # kept before rows were remembered: the version alone
+            entry = {"version": entry, "keys": []}
+        entry = entry if isinstance(entry, dict) else {}
+        if entry.get("version") == version:
             continue
         if icloud_only(path):
             request_download(path, run)
             result["waiting"] += 1
             continue
+        others = {tuple(key) for name, item in seen.items() if name != str(path) and isinstance(item, dict)
+                  for key in item.get("keys") or []}
         try:
             read = rows_from(json.loads(path.read_bytes()), config.tz, written)
-            store.add(read["rows"])
+            keys = store.replace(read["rows"], [key for key in entry.get("keys") or [] if tuple(key) not in others])
         except (OSError, ValueError) as error:  # ProvenanceError is a ValueError: one bad file stops only itself
             result["bad"] += 1
             result.setdefault("errors", []).append(f"{path.name}: {str(error)[:120]}")
             continue
-        seen[str(path)] = version
+        seen[str(path)] = {"version": version, "keys": keys}
         result["files"] += 1
         result["rows"] += len(read["rows"])
         days = [row["day"] for row in read["rows"]]
