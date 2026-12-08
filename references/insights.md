@@ -1,6 +1,6 @@
 # Charge, what is different today, what goes with the morning score
 
-Three cards under the day's rings. They need a **morning score from the device itself**. Without one they are not
+Three cards under the day's tiles. They need a **morning score from the device itself**. Without one they are not
 shown at all; the rest of the page does not change. The calculation is `scripts/mealth/insights.py`, served at
 `/api/insights`. Every figure is MEALTH's own calculation (`kind: computed`): it names its inputs and dates, and
 compares the person only with their own past days.
@@ -50,6 +50,16 @@ training are skipped, and the page says so.
   | Ate over | the day before: eaten above the person's `target_kcal`, or, without one, above the calories spent by the energy balance; complete diary days only | no complete diary days |
 
   The page lists every skipped factor and why.
+
+## The day's tiles above them
+
+«Сегодня» opens with up to four tiles: the morning score, sleep, load (WHOOP strain on its 0–21 scale; without WHOOP,
+steps, or else active calories) and food. Each is a number over a line: the band is the person's own usual range, the
+25th to 75th percentile of the 28 days before that day (needs 7), the dot is the day's value (hollow when the latest
+value is from an earlier day), the tick is the food target. Everything is drawn in the page's one accent colour; only
+food over its target takes the flag colour. Vendor zones are named in words only («WHOOP green zone», «“good” on the
+Oura scale»), never as traffic-light colours, and the tiles give no advice about the day. «Charge» follows the same
+rule: the battery and the load line are in the accent, the zone is a word.
 
 ## Rules that keep it honest
 

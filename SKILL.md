@@ -150,8 +150,9 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 
 ## Step 6 — Hand over
 
-- Open `http://127.0.0.1:<port>/`. Check: rings for today, every card with source and date, partial days marked,
-  calculations marked, the Connect page all green or with an honest error and its fix.
+- Open `http://127.0.0.1:<port>/`. Check: the day's tiles (morning score, sleep, load, food), each over
+  the person's own usual range, every card with source and date, partial days marked, calculations marked, the
+  Connect page all green or with an honest error and its fix.
 - With a morning score (WHOOP recovery, Oura readiness, Garmin Body Battery) the page also shows «Charge», «What is
   different today» and «What goes with …» (`references/insights.md`): what each source gives, what is skipped and
   why. Apple Health alone has no morning score, so these cards stay hidden; say so instead of promising them.

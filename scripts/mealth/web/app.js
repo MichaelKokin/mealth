@@ -1,4 +1,4 @@
-// MEALTH page. Two views: «Сегодня» (rings for the day, the live pulse, calories with their explanation, every metric)
+// MEALTH page. Two views: «Сегодня» (four tiles for the day, the live pulse, calories with their explanation, every metric)
 // and «Подключение» (where each source stands, what the person does next, values to copy into vendor forms).
 // The rule of the page: a number without its source and date is never drawn.
 "use strict";
@@ -35,13 +35,24 @@ const TEXT = {
     today: "сегодня", yesterday: "вчера", now: "сейчас",
     bpm: "уд/мин",
     todayCard: "Главное за день",
-    ringSleep: "Сон", ringSteps: "Шаги", ringFood: "Еда",
-    sleepScore: "оценка сна", usual: "обычно", of8: "из 8 ч", steps: "шагов",
-    zone: { optimal: "оптимально", good: "хорошо", fair: "удовлетворительно", attention: "стоит обратить внимание", green: "зелёная зона", yellow: "жёлтая зона", red: "красная зона" },
+    tileSleep: "Сон", tileLoad: "Нагрузка", tileSteps: "Шаги", tileFood: "Еда",
+    sleepScore: (v) => `оценка сна ${whole(v)}`, sleepScoreWord: "оценка сна", ofNeed: (share) => `${whole(share)}% от нужного`,
+    usual: "обычно", night: "ночью", of21: "из 21", steps: "шагов",
+    zone: { green: "зелёная зона WHOOP", yellow: "жёлтая зона WHOOP", red: "красная зона WHOOP",
+      optimal: "«оптимально» по шкале Oura", good: "«хорошо» по шкале Oura", fair: "«удовлетворительно» по шкале Oura",
+      attention: "«стоит обратить внимание» по шкале Oura" },
+    lineZone: { green: "Восстановление высокое по шкале WHOOP.", yellow: "Восстановление среднее по шкале WHOOP.",
+      red: "Восстановление низкое по шкале WHOOP.", optimal: "Готовность — «оптимально» по шкале Oura.",
+      good: "Готовность — «хорошо» по шкале Oura.", fair: "Готовность — «удовлетворительно» по шкале Oura.",
+      attention: "Готовность — «стоит обратить внимание» по шкале Oura." },
+    byVendor: (vendor) => `оценка ${vendor}`,
+    lineScore: (name, value, vendor) => `${name} ${value} по ${vendor}.`,
+    lineStrain: (v, usual) => `Нагрузка пока ${v}` + (usual ? ` при обычных ${usual}.` : "."),
+    activeKcal: "ккал активности", lineActive: (v, usual) => `Активных калорий пока ${kcal(v)}` + (usual ? ` при обычных ${kcal(usual)}.` : "."),
+    tileNote: (target) => "Полоса — твоя обычная середина за 4 недели, точка — сегодня" + (target ? ", штрих — ориентир по еде." : "."),
     eatenOf: (target, why) => `из ${kcal(target)}${why ? " " + why : ""}`, eatenOnly: "ккал съедено", byFormula: "расхода",
     noFoodToday: "сегодня ещё нет итога",
     lineSleep: (v, gap) => `Сон ${hoursText(v)}` + (gap == null ? "." : Math.abs(gap) < 20 ? " — как обычно." : ` — на ${gapText(Math.abs(gap))} ${gap > 0 ? "больше" : "меньше"} обычного.`),
-    lineReady: (name, v, zoneName, source) => `${name} ${whole(v)}${zoneName ? ` — по ${source} «${zoneName}»` : ` по ${source}`}.`,
     lineSteps: (v, usual) => `Шагов пока ${whole(v)}` + (usual ? ` при обычных ${whole(usual)}.` : "."),
     lineFood: (eaten, target) => (eaten <= target ? `До ориентира по еде ${kcal(target - eaten)}.` : `Ориентир по еде превышен на ${kcal(eaten - target)}.`),
     lineFoodSpent: (eaten, spent) => `Съедено пока ${kcal(eaten)} при расходе по формуле около ${kcal(spent)} в день.`,
@@ -105,13 +116,24 @@ const TEXT = {
     today: "today", yesterday: "yesterday", now: "now",
     bpm: "bpm",
     todayCard: "The day at a glance",
-    ringSleep: "Sleep", ringSteps: "Steps", ringFood: "Food",
-    sleepScore: "sleep score", usual: "usually", of8: "of 8 h", steps: "steps",
-    zone: { optimal: "optimal", good: "good", fair: "fair", attention: "pay attention", green: "green zone", yellow: "yellow zone", red: "red zone" },
+    tileSleep: "Sleep", tileLoad: "Strain", tileSteps: "Steps", tileFood: "Food",
+    sleepScore: (v) => `sleep score ${whole(v)}`, sleepScoreWord: "sleep score", ofNeed: (share) => `${whole(share)}% of need`,
+    usual: "usually", night: "last night", of21: "of 21", steps: "steps",
+    zone: { green: "WHOOP green zone", yellow: "WHOOP yellow zone", red: "WHOOP red zone",
+      optimal: "“optimal” on the Oura scale", good: "“good” on the Oura scale", fair: "“fair” on the Oura scale",
+      attention: "“pay attention” on the Oura scale" },
+    lineZone: { green: "Recovery is high on the WHOOP scale.", yellow: "Recovery is medium on the WHOOP scale.",
+      red: "Recovery is low on the WHOOP scale.", optimal: "Readiness is “optimal” on the Oura scale.",
+      good: "Readiness is “good” on the Oura scale.", fair: "Readiness is “fair” on the Oura scale.",
+      attention: "Readiness is “pay attention” on the Oura scale." },
+    byVendor: (vendor) => `${vendor} score`,
+    lineScore: (name, value, vendor) => `${name} ${value} by ${vendor}.`,
+    lineStrain: (v, usual) => `Strain so far ${v}` + (usual ? `, usually ${usual}.` : "."),
+    activeKcal: "active kcal", lineActive: (v, usual) => `${kcal(v)} active so far` + (usual ? `, usually ${kcal(usual)}.` : "."),
+    tileNote: (target) => "The band is your usual middle over 4 weeks, the dot is today" + (target ? ", the tick is the food target." : "."),
     eatenOf: (target, why) => `of ${kcal(target)}${why ? " " + why : ""}`, eatenOnly: "kcal eaten", byFormula: "spent",
     noFoodToday: "no total for today yet",
     lineSleep: (v, gap) => `Sleep ${hoursText(v)}` + (gap == null ? "." : Math.abs(gap) < 20 ? ", as usual." : `, ${gapText(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than usual.`),
-    lineReady: (name, v, zoneName, source) => `${name} ${whole(v)}${zoneName ? `: “${zoneName}” by ${source}` : ` by ${source}`}.`,
     lineSteps: (v, usual) => `${whole(v)} steps so far` + (usual ? `, usually ${whole(usual)}.` : "."),
     lineFood: (eaten, target) => (eaten <= target ? `${kcal(target - eaten)} left to the food target.` : `Food target passed by ${kcal(eaten - target)}.`),
     lineFoodSpent: (eaten, spent) => `${kcal(eaten)} eaten so far; the formula puts spending at about ${kcal(spent)} a day.`,
@@ -228,94 +250,136 @@ function provenance(row) {
   return line;
 }
 
-// ——— «Сегодня»: rings ———
-function median(list) {
-  const sorted = list.slice().sort((a, b) => a - b), middle = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
-function usualOf(card, day) {
-  const from = addDays(day, -28);
-  const list = (card && card.spark || []).filter((p) => p.day >= from && p.day < day).map((p) => p.value);
-  return list.length >= 7 ? median(list) : null;
+// ——— «Сегодня»: four tiles ———
+// Each tile is a number over a line of the person's own usual range: the middle half (25th to 75th percentile) of the
+// four weeks before that day, once there are at least seven of them. Everything is drawn in the page's one accent;
+// a vendor's zones are named in words only, and only food over its target takes the flag colour.
+function usualRange(card, day, days = 28) {
+  const from = addDays(day, -days);
+  const list = (card && card.spark || []).filter((p) => p.day >= from && p.day < day && Number.isFinite(p.value))
+    .map((p) => p.value).sort((a, b) => a - b);
+  if (list.length < 7) return null;
+  const at = (share) => {
+    const position = (list.length - 1) * share, low = Math.floor(position), high = Math.min(low + 1, list.length - 1);
+    return list[low] + (list[high] - list[low]) * (position - low);
+  };
+  return { low: at(0.25), mid: at(0.5), high: at(0.75) };
 }
 const fresh = (card, days = 3) => card && card.day >= addDays(today, -days);
+const stale = (card) => card.day !== today;
 
-const ZONES = {
-  readiness_score: [[85, "#2f9e44", "optimal"], [70, "#66a80f", "good"], [60, "#f59f00", "fair"], [0, "#e8590c", "attention"]], // Oura's own bands
-  body_battery: [[0, "#5d8df6", null]], // Garmin's own bands were not verified: no zone is named
-  recovery_score: [[67, "#2f9e44", "green"], [34, "#f59f00", "yellow"], [0, "#e03131", "red"]],
+// Each vendor's own bands for its morning score (Oura: support.ouraring.com «Readiness Score»). Garmin's were not
+// verified, so no zone is named for Body Battery.
+const SCALES = {
+  recovery_score: { vendor: "WHOOP", bands: [[67, "green"], [34, "yellow"], [0, "red"]] },
+  readiness_score: { vendor: "Oura", bands: [[85, "optimal"], [70, "good"], [60, "fair"], [0, "attention"]] },
+  body_battery: { vendor: "Garmin", bands: null },
 };
 
 function todayModel(cards, energy) {
-  const T = t(), rings = [], lines = [];
-  const score = cards.sleep_score, minutes = cards.sleep_minutes;
-  if (fresh(score)) {
-    rings.push({ name: T.ringSleep, value: whole(score.value), fraction: score.value / 100, color: "var(--sleep)",
-      detail: minutes && minutes.day === score.day ? hoursText(minutes.value) : T.sleepScore, row: score });
-  } else if (fresh(minutes)) {
-    const usual = usualOf(minutes, minutes.day);
-    rings.push({ name: T.ringSleep, value: hoursText(minutes.value), fraction: minutes.value / (usual || 480), color: "var(--sleep)",
-      detail: usual ? `${T.usual} ${hoursText(usual)}` : T.of8, row: minutes });
-  }
-  if (fresh(minutes)) {
-    const usual = usualOf(minutes, minutes.day);
-    lines.push(T.lineSleep(minutes.value, usual == null ? null : minutes.value - usual));
-  }
+  const T = t(), tiles = [], lines = [];
   const ready = ["recovery_score", "readiness_score", "body_battery"].map((key) => cards[key]).find((card) => fresh(card));
   if (ready) {
-    const [, color, key] = ZONES[ready.metric].find(([from]) => ready.value >= from);
-    const device = ready.source.replace(/ \(demo\)$/, "");
-    rings.push({ name: ready.label, value: whole(ready.value) + (ready.unit === "%" ? "%" : ""), fraction: ready.value / 100, color,
-      detail: key ? T.zone[key] : device, row: ready });
-    lines.push(T.lineReady(ready.label, ready.value, key ? T.zone[key] : null, device));
+    const scale = SCALES[ready.metric], hit = scale.bands && scale.bands.find(([from]) => ready.value >= from);
+    const band = hit ? hit[1] : null, value = whole(ready.value) + (ready.unit === "%" ? "%" : "");
+    tiles.push({ name: ready.label, value, detail: band ? T.zone[band] : T.byVendor(scale.vendor), row: ready,
+      now: ready.value, max: 100, usual: usualRange(ready, ready.day), old: stale(ready) });
+    if (!stale(ready)) lines.push(band ? T.lineZone[band] : T.lineScore(ready.label, value, scale.vendor));
   }
-  const steps = cards.steps;
-  if (fresh(steps)) {
-    const usual = usualOf(steps, steps.day);
-    rings.push({ name: T.ringSteps, value: whole(steps.value), fraction: usual ? steps.value / usual : 0, color: "var(--move)",
-      detail: usual ? `${T.usual} ${whole(usual)}` : T.steps, row: steps, partial: steps.day === today });
-    if (steps.day === today) lines.push(T.lineSteps(steps.value, usual));
+
+  const minutes = cards.sleep_minutes, score = cards.sleep_score, need = cards.sleep_need;
+  if (fresh(minutes)) {
+    const range = usualRange(minutes, minutes.day);
+    const detail = need && need.day === minutes.day && need.value > 0 ? T.ofNeed(minutes.value / need.value * 100)
+      : score && score.day === minutes.day ? T.sleepScore(score.value) : range ? `${T.usual} ${hoursText(range.mid)}` : T.night;
+    tiles.push({ name: T.tileSleep, value: hoursText(minutes.value), detail, row: minutes, now: minutes.value, usual: range,
+      max: Math.max(600, Math.ceil(Math.max(minutes.value, range ? range.high : 0) * 1.1 / 60) * 60), old: stale(minutes) });
+    lines.push(T.lineSleep(minutes.value, range ? minutes.value - range.mid : null));
+  } else if (fresh(score)) {
+    tiles.push({ name: T.tileSleep, value: whole(score.value), detail: T.sleepScoreWord, row: score, now: score.value, max: 100,
+      usual: usualRange(score, score.day), old: stale(score) });
   }
+
+  // Load: WHOOP strain on its own 0–21 scale; without WHOOP, the steps every phone and watch count, then active calories.
+  const strain = cards.strain, steps = cards.steps;
+  if (fresh(strain)) {
+    const range = usualRange(strain, strain.day);
+    tiles.push({ name: T.tileLoad, value: num(strain.value, 1), detail: range ? `${T.usual} ${num(range.mid, 1)}` : T.of21, row: strain,
+      now: strain.value, max: 21, usual: range, old: stale(strain), partial: strain.day === today });
+    if (strain.day === today) lines.push(T.lineStrain(num(strain.value, 1), range ? num(range.mid, 1) : null));
+  } else if (fresh(steps)) {
+    const range = usualRange(steps, steps.day);
+    tiles.push({ name: T.tileSteps, value: whole(steps.value), detail: range ? `${T.usual} ${whole(range.mid)}` : T.steps, row: steps,
+      now: steps.value, max: Math.max(10000, steps.value, range ? range.high : 0) * 1.15, usual: range, old: stale(steps),
+      partial: steps.day === today });
+    if (steps.day === today) lines.push(T.lineSteps(steps.value, range ? range.mid : null));
+  } else if (fresh(cards.active_kcal)) {
+    const active = cards.active_kcal, range = usualRange(active, active.day);
+    tiles.push({ name: active.label, value: whole(active.value), detail: range ? `${T.usual} ${kcal(range.mid)}` : T.activeKcal, row: active,
+      now: active.value, max: Math.max(800, active.value, range ? range.high : 0) * 1.15, usual: range, old: stale(active),
+      partial: active.day === today });
+    if (active.day === today) lines.push(T.lineActive(active.value, range ? range.mid : null));
+  }
+
   const eaten = cards.eaten_kcal;
   if (fresh(eaten, 7)) {
     const target = fresh(cards.target_kcal, 7) ? { value: cards.target_kcal.value, why: "" }
       : energy && energy.formula && energy.formula.ready ? { value: energy.formula.kcal, why: T.byFormula } : null;
     if (eaten.day === today) {
-      rings.push({ name: T.ringFood, value: whole(eaten.value), row: eaten, partial: eaten.note !== "final",
-        fraction: target ? eaten.value / target.value : 0, color: target && eaten.value > target.value ? "var(--warn)" : "var(--food)",
-        detail: target ? T.eatenOf(target.value, target.why) : T.eatenOnly });
+      tiles.push({ name: T.tileFood, value: whole(eaten.value), row: eaten, partial: eaten.note !== "final",
+        detail: target ? T.eatenOf(target.value, target.why) : T.eatenOnly, now: eaten.value, target: target ? target.value : null,
+        max: Math.max(target ? target.value : 0, eaten.value) * 1.15 || 1, over: Boolean(target) && eaten.value > target.value });
       if (target) lines.push(target.why ? T.lineFoodSpent(eaten.value, target.value) : T.lineFood(eaten.value, target.value));
     } else {
-      rings.push({ name: T.ringFood, value: "—", fraction: 0, detail: T.noFoodToday, row: eaten, last: true });
+      tiles.push({ name: T.tileFood, value: "—", detail: T.noFoodToday, row: eaten, last: true, now: null, max: 1 });
     }
   }
-  return { rings, line: lines.join(" ") };
+  return { tiles, line: lines.join(" ") };
 }
 
-function ring(item, delay) {
-  const box = el("div", "ring");
-  const graph = svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
-  const length = 2 * Math.PI * 42, share = Math.max(0, Math.min(item.fraction || 0, 1));
-  const arc = svg("circle", { cx: 50, cy: 50, r: 42, class: "ring-arc", "stroke-dasharray": `0 ${length.toFixed(1)}` });
-  arc.style.stroke = item.color || "transparent";
-  arc.style.transitionDelay = `${delay * 90}ms`;
-  if (!share) arc.style.strokeLinecap = "butt";
-  graph.append(svg("circle", { cx: 50, cy: 50, r: 42, class: "ring-track" }), arc);
-  // Draw the arc a moment later so it sweeps in (rAF would wait forever in a hidden tab).
-  setTimeout(() => { arc.style.strokeDasharray = `${(length * share).toFixed(1)} ${length.toFixed(1)}`; }, 40);
-  const dial = el("div", "ring-dial", graph, el("strong", item.value.length > 6 ? "ring-value long" : "ring-value", item.value));
+const percent = (value, max) => `${(Math.max(0, Math.min(value / max, 1)) * 100).toFixed(1)}%`;
+
+// The usual range as a soft band, the food target as a tick, the day's value as a dot (hollow for an earlier day).
+// Positions are set through the style object, which the page's Content-Security-Policy allows.
+function rangeLine(item) {
+  const line = el("span", "today-scale");
+  line.setAttribute("aria-hidden", "true");
+  if (item.usual) {
+    const band = el("span", "today-band");
+    band.style.left = percent(item.usual.low, item.max);
+    band.style.width = `calc(${percent(item.usual.high, item.max)} - ${percent(item.usual.low, item.max)})`;
+    line.append(band);
+  }
+  if (item.target) {
+    const tick = el("span", "today-target");
+    tick.style.left = percent(item.target, item.max);
+    line.append(tick);
+  }
+  if (item.now != null) {
+    const dot = el("span", item.over ? "today-dot over" : item.old ? "today-dot old" : "today-dot");
+    dot.style.left = percent(item.now, item.max);
+    line.append(dot);
+  }
+  return line;
+}
+
+function tile(item) {
   const row = item.row;
-  const meta = el("span", "ring-meta", row.source + " · " + (item.last ? shortDay(row.day) : relDay(row.day)) + (item.partial ? ` · ${t().partial}` : ""));
-  box.append(dial, el("span", "ring-name", item.name), el("span", "ring-detail", item.detail), meta);
-  box.setAttribute("aria-label", `${item.name}: ${item.value}, ${item.detail}. ${meta.textContent}`);
-  return box;
+  const meta = el("span", "today-meta", row.source + " · " + (item.last ? shortDay(row.day) : relDay(row.day)) + (item.partial ? ` · ${t().partial}` : ""));
+  const node = el("button", "today-tile", el("span", "today-name", item.name), el("strong", "today-value", item.value),
+    el("span", "today-detail", item.detail), rangeLine(item), meta);
+  node.type = "button";
+  node.setAttribute("aria-label", `${item.name}: ${item.value}, ${item.detail}. ${meta.textContent}`);
+  node.addEventListener("click", () => openDetail(row));
+  return node;
 }
 
 function todayCard(model) {
-  if (!model.rings.length) return null;
+  if (!model.tiles.length) return null;
   const node = el("article", "card today-card", el("div", "card-head", el("h2", null, t().todayCard), el("p", "card-source", longDay(today))));
-  node.append(el("div", "rings", ...model.rings.map(ring)));
+  node.append(el("div", "today-tiles", ...model.tiles.map(tile)));
   if (model.line) node.append(el("p", "today-line", model.line));
+  node.append(el("p", "insight-note", t().tileNote(model.tiles.some((item) => item.target))));
   return node;
 }
 
@@ -450,8 +514,8 @@ function renderToday() {
     go.href = "#connect";
     parts.push(el("article", "card empty", el("span", "heart still"), el("h2", null, T.emptyTitle), el("p", null, T.emptyText), go));
   } else {
-    const rings = todayCard(todayModel(cards, energyData));
-    if (rings) parts.push(rings);
+    const tiles = todayCard(todayModel(cards, energyData));
+    if (tiles) parts.push(tiles);
     const pulse = pulseCard(cards), energy = energyCard(energyData);
     if (pulse || energy) parts.push(el("div", pulse && energy ? "hero two" : "hero", pulse, energy));
     const insight = insightCard(insightData), influence = influenceCard(insightData);
@@ -485,8 +549,6 @@ const signed = (value, digits) => (value > 0 ? "+" : value < 0 ? "−" : "") + f
 const yearDay = (day) => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(Date.parse(day));
 // «из 21 дня», «из 28 дней»: after «из» a number ending in one takes the singular.
 const fromOf = (count, one, many) => (count % 10 === 1 && count % 100 !== 11 ? one : many);
-const BAND_COLOR = { green: "#2f9e44", yellow: "#f59f00", red: "#e03131", optimal: "#2f9e44", good: "#66a80f", fair: "#f59f00", attention: "#e8590c" };
-const VERDICT_COLOR = { lower: "#e03131", higher: "#2f9e44", unclear: "#868e96" };
 const NIGHTLY = new Set(["bedtime", "respiratory_rate", "temp", "sleep_gap", "sleep"]);
 
 const INS = {
@@ -495,13 +557,13 @@ const INS = {
     influence: { recovery_score: "С чем связано восстановление", readiness_score: "С чем связана готовность", body_battery: "С чем связан Body Battery" },
     score: { recovery_score: "восстановление", readiness_score: "готовность", body_battery: "Body Battery" },
     Score: { recovery_score: "Восстановление", readiness_score: "Готовность", body_battery: "Body Battery" },
-    band: { green: "зелёная", yellow: "жёлтая", red: "красная", optimal: "оптимально", good: "хорошо", fair: "удовлетворительно", attention: "стоит обратить внимание" },
+    band: { green: "зелёная зона", yellow: "жёлтая зона", red: "красная зона", optimal: "«оптимально»", good: "«хорошо»", fair: "«удовлетворительно»", attention: "«стоит обратить внимание»" },
     load: { strain: "нагрузка", kcal: "активные калории" }, Load: { strain: "Нагрузка", kcal: "Активные калории" },
     loadAcc: { strain: "нагрузку", kcal: "активные калории" },
     outOf: (count, of, nights) => `в ${count} из ${of} ${nights ? fromOf(of, "ночи", "ночей") : fromOf(of, "дня", "дней")}`,
     chargeSource: (score, load, source) => `${score} и ${load} — ${source} · сравнение — расчёт MEALTH`,
     chargeWait: (vendor) => `Заряд появится, когда ${vendor} оценит сегодняшнее утро.`,
-    chargeMorning: (value, name, vendor, band) => `Утром ${value} — ${name} ${vendor}${band ? `, зона «${band}»` : ""}.`,
+    chargeMorning: (value, name, vendor, band) => `Утром ${value} — ${name} ${vendor}${band ? `, ${band}` : ""}.`,
     chargeFew: "Для сравнения нужно хотя бы 10 завершённых дней за последние 90.",
     chargeNoLoad: (vendor, what) => `За сегодня ${vendor} пока не прислал ${what}.`,
     among: (days, matched) => `${days} ${fromOf(days, "дня", "дней")}${matched ? " той же зоны" : ""}`,
@@ -582,13 +644,13 @@ const INS = {
     influence: { recovery_score: "What goes with recovery", readiness_score: "What goes with readiness", body_battery: "What goes with Body Battery" },
     score: { recovery_score: "recovery", readiness_score: "readiness", body_battery: "Body Battery" },
     Score: { recovery_score: "Recovery", readiness_score: "Readiness", body_battery: "Body Battery" },
-    band: { green: "green", yellow: "yellow", red: "red", optimal: "optimal", good: "good", fair: "fair", attention: "pay attention" },
+    band: { green: "green zone", yellow: "yellow zone", red: "red zone", optimal: "“optimal”", good: "“good”", fair: "“fair”", attention: "“pay attention”" },
     load: { strain: "strain", kcal: "active calories" }, Load: { strain: "Strain", kcal: "Active calories" },
     loadAcc: { strain: "strain", kcal: "active calories" },
     outOf: (count, of, nights) => `on ${count} of ${of} ${nights ? "nights" : "days"}`,
     chargeSource: (score, load, source) => `${score} and ${load} — ${source} · comparison — MEALTH calculation`,
     chargeWait: (vendor) => `The charge appears once ${vendor} scores this morning.`,
-    chargeMorning: (value, name, vendor, band) => `This morning ${value} — ${vendor} ${name}${band ? `, “${band}” zone` : ""}.`,
+    chargeMorning: (value, name, vendor, band) => `This morning ${value} — ${vendor} ${name}${band ? `, ${band}` : ""}.`,
     chargeFew: "To compare, at least 10 finished days of the last 90 are needed.",
     chargeNoLoad: (vendor, what) => `${vendor} has not sent today's ${what} yet.`,
     among: (days, matched) => `${days} days${matched ? " in the same zone" : ""}`,
@@ -673,12 +735,13 @@ function insightNames(data) {
     load: (v) => (unit === "strain" ? num(v, 1) : kcal(v)), bare: (v) => (unit === "strain" ? num(v, 1) : whole(v)) };
 }
 
-function battery(value, color) {
+// The battery and the load line are drawn in the page accent; the vendor zone is named only in words.
+function battery(value) {
   const box = svg("svg", { viewBox: "0 0 132 60", class: "charge-battery", "aria-hidden": "true" });
   const width = Math.max(0, Math.min(value, 100)) / 100 * 112;
   box.append(svg("rect", { x: 2, y: 2, width: 120, height: 56, rx: 13, class: "charge-shell" }),
     svg("rect", { x: 124, y: 20, width: 6, height: 20, rx: 3, class: "charge-nub" }),
-    svg("rect", { x: 6, y: 6, width: width.toFixed(1), height: 48, rx: 9, fill: color }));
+    svg("rect", { x: 6, y: 6, width: width.toFixed(1), height: 48, rx: 9, class: "charge-fill" }));
   return box;
 }
 
@@ -703,8 +766,7 @@ function insightCard(data) {
     el("p", "card-source", T.chargeSource(T.score[n.metric], T.load[n.unit], n.source)));
   if (!c.ready) left.append(el("p", "insight-line", T.chargeWait(n.vendor)));
   else {
-    const color = BAND_COLOR[c.zone] || "#5d8df6";
-    left.append(el("div", "charge-meter", battery(c.morning, color),
+    left.append(el("div", "charge-meter", battery(c.morning),
       el("div", "charge-figure", el("strong", "charge-value", n.value(c.morning)), el("span", "card-detail", T.morning))));
     if (c.scale && (c.typical || c.load != null)) left.append(el("div", "charge-scale", loadBar(c), el("span", "card-detail", T.scale(n.unit, c.scale))));
     const lines = [T.chargeMorning(n.value(c.morning), T.score[n.metric], n.vendor, c.zone ? T.band[c.zone] : null)];
@@ -741,8 +803,8 @@ function forest(row, scale) {
   const x = (value) => (100 + value / scale * 94).toFixed(1);
   box.append(svg("line", { x1: 100, x2: 100, y1: 1, y2: 19, class: "influence-zero" }));
   if (row.verdict !== "few") {
-    box.append(svg("line", { x1: x(row.low), x2: x(row.high), y1: 10, y2: 10, stroke: VERDICT_COLOR[row.verdict], "stroke-width": 3, "stroke-linecap": "round" }),
-      svg("circle", { cx: x(row.diff), cy: 10, r: 4.5, fill: VERDICT_COLOR[row.verdict] }));
+    box.append(svg("line", { x1: x(row.low), x2: x(row.high), y1: 10, y2: 10, class: `influence-range ${row.verdict}` }),
+      svg("circle", { cx: x(row.diff), cy: 10, r: 4.5, class: `influence-dot ${row.verdict}` }));
   }
   return box;
 }
