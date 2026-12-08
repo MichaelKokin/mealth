@@ -90,6 +90,9 @@ def download_from_icloud(path: Path, wait: float = 600, run=subprocess.run, slee
     return not check(path)
 
 
+HEAD_BYTES = 256 * 1024  # how far into each XML the root element is looked for
+
+
 def health_xml(archive: ZipFile) -> str:
     """The main XML of the export. iPhones in other languages name it differently ("export.xml",
     "Export.xml", "экспорт.xml", "exportar.xml"…), so it is found by its root element, not by its name."""
@@ -98,8 +101,9 @@ def health_xml(archive: ZipFile) -> str:
         name = info.filename
         if not name.lower().endswith(".xml") or "/workout-routes/" in name or "/electrocardiograms/" in name:
             continue
+        # A real export.xml opens with a DOCTYPE of about 7 KB before its root, so look well past that.
         with archive.open(info) as data:
-            head = data.read(4096)
+            head = data.read(HEAD_BYTES)
         if b"<HealthData" in head:
             candidates.append((info.file_size, name))
     if not candidates:
@@ -179,7 +183,9 @@ def read_export(path: Path, tz, progress=None) -> dict:
     for (metric, unit, day, source), total in sums.items():
         row = {"metric": metric, "value": round(total, 1 if metric != "steps" else 0), "unit": unit, "day": day,
                "source": source, "via": via, "kind": "reported" if metric in ("eaten_kcal", "protein_g") else "measured"}
-        if exported and metric in ("eaten_kcal", "protein_g") and exported >= day_end(day, tz):
+        if exported and exported < day_end(day, tz):
+            row["note"] = "day not over"  # the export was taken before this day ended: its totals were still growing
+        elif exported and metric in ("eaten_kcal", "protein_g"):
             row["note"] = "final"
         rows.append(row)
     for (metric, unit, day, source), (total, count) in means.items():

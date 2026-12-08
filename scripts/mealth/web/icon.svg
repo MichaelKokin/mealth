@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1f6b4f"/><path d="M32 50S14 39 14 25.5C14 19 19 14 25 14c3.2 0 5.6 1.6 7 3.9 1.4-2.3 3.8-3.9 7-3.9 6 0 11 5 11 11.5C50 39 32 50 32 50z" fill="#f4f1e8"/><path d="M17 31h9l3-6 5 12 3-6h10" fill="none" stroke="#1f6b4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- MEALTH app icon: a glossy green taffy heart on a grainy periwinkle sky.
+       Drawn on the macOS icon grid (824 px body inside 1024). The heart alone is heart.svg. -->
+<defs><clipPath id="body"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+<filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#1b2f7a" flood-opacity=".32"/></filter>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 2.6 -1.1"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="34"/></filter>
+<radialGradient id="pl" cx=".6" cy=".32" r=".72"><stop offset="0" stop-color="#9fc0f6"/><stop offset=".55" stop-color="#7ea6f3"/><stop offset="1" stop-color="#3a69ec"/></radialGradient>
+<linearGradient id="gr" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#74f05a"/><stop offset="1" stop-color="#17a82b"/></linearGradient><filter id="pg" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceGraphic" stdDeviation="16" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -14" result="g"/>
+<feOffset in="g" dx="-16" dy="-24" result="o"/><feGaussianBlur in="o" stdDeviation="22" result="ob"/><feComposite in="g" in2="ob" operator="out" result="isa"/><feFlood flood-color="#04701d" flood-opacity="0.7"/><feComposite in2="isa" operator="in" result="is"/>
+<feOffset in="g" dx="7" dy="9" result="p"/><feGaussianBlur in="p" stdDeviation="7" result="pb"/><feComposite in="g" in2="pb" operator="out" result="hsa"/><feFlood flood-color="#eaffd9" flood-opacity="0.9"/><feComposite in2="hsa" operator="in" result="hs"/>
+<feGaussianBlur in="g" stdDeviation="24" result="db"/><feOffset in="db" dy="24" result="do"/><feFlood flood-color="#1c3a9c" flood-opacity=".5"/><feComposite in2="do" operator="in" result="ds"/>
+<feMerge><feMergeNode in="ds"/><feMergeNode in="g"/><feMergeNode in="is"/><feMergeNode in="hs"/></feMerge></filter></defs>
+<g filter="url(#drop)"><rect x="100" y="100" width="824" height="824" rx="185" fill="#a6c1f4"/></g>
+<g clip-path="url(#body)"><circle cx="512" cy="512" r="340" fill="url(#pl)" filter="url(#soft)"/>
+<rect x="100" y="100" width="824" height="824" filter="url(#grain)" opacity=".26"/><g filter="url(#pg)"><path transform="rotate(-9 512 520)" d="M512 400C548 318 622 276 690 288C768 302 800 378 776 452C746 540 596 590 530 768C522 790 502 790 494 768C430 590 278 540 248 452C224 378 256 302 334 288C402 276 476 318 512 400Z" fill="url(#gr)"/></g><path d="M322 372C342 338 388 330 420 352" transform="rotate(-9 512 520)" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="26" stroke-linecap="round"/></g>
+<rect x="103" y="103" width="818" height="818" rx="182" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="5"/></svg>

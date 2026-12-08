@@ -686,7 +686,8 @@ function chartCard(card, rows, from, until) {
   const node = el("article", "card chart");
   node.dataset.metric = card.metric;
   const points = rows.filter((row) => row.day >= from && row.day <= until && Number.isFinite(row.value) && row.source)
-    .map((row) => ({ t: Date.parse(row.day), v: row.value, day: row.day, source: row.source }));
+    .map((row) => ({ t: Date.parse(row.day), v: row.value, day: row.day, source: row.source,
+      open: row.day === today || row.note === "day not over" }));
   const title = el("button", "chart-title", card.label);
   title.type = "button";
   title.addEventListener("click", () => openDetail(card));
@@ -699,8 +700,9 @@ function chartCard(card, rows, from, until) {
   const value = el("p", "chart-value"), detail = el("p", "chart-detail"), context = el("p", "chart-context");
   const plot = el("div", "chart-plot");
   const dates = el("div", "chart-date", el("span", null, yearDay(from)), el("span", null, yearDay(until)));
-  // Totals that grow through the day (steps, calories) leave out today's unfinished day.
-  const counted = card.summed && points.length > 1 ? points.filter((p) => p.day !== today) : points;
+  // Totals that grow through the day (steps, calories) leave out an unfinished day: today, or the day an export was taken.
+  const counted = card.summed && points.length > 1 ? points.filter((p) => !p.open) : points;
+  const leftOut = points.filter((p) => !counted.includes(p));
   const sum = Charts.periodSummary(counted.map((p) => p.v));
   const periodName = tr(`charts.periodName.${chartState.days}`);
   const pick = el("select", "chart-pick");
@@ -716,7 +718,7 @@ function chartCard(card, rows, from, until) {
       sourceLine.textContent = card.source;
       value.textContent = format(sum.value);
       detail.textContent = `${tr("charts.average", { period: periodName })} · ${tr("charts.withData", { count: sum.days })}` +
-        (counted.length < points.length ? `, ${tr("charts.withoutToday")}` : "");
+        (leftOut.length ? `, ${tr(leftOut.every((p) => p.day === today) ? "charts.withoutToday" : "charts.withoutOpen")}` : "");
       context.textContent = sum.days > 1 && sum.low !== sum.high ? tr("charts.fromTo", { low: format(sum.low), high: format(sum.high) }) : "";
     } else {
       sourceLine.textContent = point.source;
@@ -1006,7 +1008,7 @@ async function loadPulse() {
   try {
     const p = await readJSON("/api/pulse");
     const changed = Boolean(p.live) !== pulseState.live;
-    pulseState = p.live ? p : { live: false };
+    pulseState = p.live ? { ...p, source: p.source || tr("pulse.sensor") } : { live: false };
     if (changed && (currentView === "charts" || currentView === "about")) renderView(currentView); else updatePulse();
   } catch (_) {
     pulseState = { live: false };

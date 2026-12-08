@@ -233,6 +233,12 @@ class PulseTests(unittest.TestCase):
             self.assertFalse(pulse.latest(path, now=now + 120)["live"])
         self.assertEqual(pulse.latest(Path("/nonexistent/pulse.sqlite3"))["live"], False)
 
+    def test_a_sensor_known_only_by_its_bluetooth_identifier_gets_no_made_up_name(self):
+        # Some receivers key samples by the peripheral's UUID; the page then says "heart rate sensor" instead.
+        for session, shown in (("3f2a9c1e-7b4d-4e8a-9c21-5d6e7f8a9b0c", None), ("C4:7F:51:0A:2B:9E", None),
+                               ("", None), ("Polar H10 1A2B", "Polar H10 1A2B"), ("WHOOP 4C0012345", "WHOOP 4C0012345")):
+            self.assertEqual(pulse.device_name(session), shown, session)
+
 
 if __name__ == "__main__":
     unittest.main()

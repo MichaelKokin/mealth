@@ -232,7 +232,8 @@
  },
  "pulse": {
   "now": "Pulso ahora",
-  "liveVia": "por Bluetooth, cada 2 segundos"
+  "liveVia": "por Bluetooth, cada 2 segundos",
+  "sensor": "Sensor de pulso"
  },
  "energy": {
   "title": "Calorías: comidas y gastadas",
@@ -530,6 +531,7 @@
    "other": "{count} días con datos"
   },
   "withoutToday": "sin hoy",
+  "withoutOpen": "sin los días a medias",
   "fromTo": "de {low} a {high}",
   "noData": "No hay datos de este periodo.",
   "show": "Mostrar",

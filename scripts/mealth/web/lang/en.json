@@ -228,7 +228,8 @@
  },
  "pulse": {
   "now": "Pulse now",
-  "liveVia": "over Bluetooth, every 2 seconds"
+  "liveVia": "over Bluetooth, every 2 seconds",
+  "sensor": "Heart rate sensor"
  },
  "energy": {
   "title": "Calories: eaten and spent",
@@ -519,6 +520,7 @@
    "other": "{count} days with data"
   },
   "withoutToday": "without today",
+  "withoutOpen": "unfinished days left out",
   "fromTo": "from {low} to {high}",
   "noData": "No data for this period.",
   "show": "Show",

@@ -31,6 +31,7 @@ EXPORT = "\n".join([
     record("HKQuantityTypeIdentifierStepCount", 4000, "count", "iPhone", "2026-12-01 09:00:00 +0100"),
     record("HKQuantityTypeIdentifierStepCount", 3000, "count", "iPhone", "2026-12-01 18:00:00 +0100"),
     record("HKQuantityTypeIdentifierStepCount", 8100, "count", "Oura", "2026-12-01 12:00:00 +0100"),
+    record("HKQuantityTypeIdentifierStepCount", 500, "count", "iPhone", "2026-12-03 08:00:00 +0100"),
     record("HKQuantityTypeIdentifierBodyMass", 180, "lb", "Renpho", "2026-12-01 07:40:12 +0100"),
     record("HKQuantityTypeIdentifierBodyMass", 81.2, "kg", "Renpho", "2026-12-02 07:41:00 +0100"),
     record("HKQuantityTypeIdentifierBodyFatPercentage", 0.231, "%", "Renpho", "2026-12-02 07:41:00 +0100"),
@@ -88,7 +89,14 @@ class AppleHealthTests(unittest.TestCase):
         self.assertEqual(self.find("active_kcal", "Apple Watch")[0]["value"], 100)
         food = {r["day"]: r for r in self.find("eaten_kcal", "Yazio")}
         self.assertEqual((food["2026-12-01"]["note"], food["2026-12-01"]["kind"]), ("final", "reported"))
-        self.assertNotIn("note", food["2026-12-03"])  # exported before that day ended
+        self.assertEqual(food["2026-12-03"]["note"], "day not over")  # exported before that day ended
+
+    def test_totals_of_the_day_the_export_was_taken_say_the_day_was_not_over(self):
+        # Exported at 09:00 on 3 December: that day's steps were still growing, the days before were finished.
+        steps = {row["day"]: row for row in self.result["rows"] if row["metric"] == "steps"}
+        self.assertTrue(steps, "the fixture has steps")
+        for day, row in steps.items():
+            self.assertEqual(row.get("note"), "day not over" if day >= "2026-12-03" else None, day)
 
     def test_sleep_counts_overlaps_once_and_goes_to_the_wake_day(self):
         self.assertEqual(self.find("sleep_minutes", "Oura")[0], {
@@ -102,6 +110,17 @@ class AppleHealthTests(unittest.TestCase):
         counts = self.result["counts"]
         self.assertEqual(counts["unknown_unit:BodyMass:stone"], 1)
         self.assertEqual(counts["unusable"], 1)
+
+    def test_a_real_sized_doctype_and_a_localized_name_are_no_obstacle(self):
+        # iPhones write a DOCTYPE of about 7 KB before <HealthData>, and name the file in the phone's language.
+        doctype = "<!DOCTYPE HealthData [\n" + "".join(f"<!ATTLIST Record attr{i} CDATA #IMPLIED>\n" for i in range(300)) + "]>"
+        self.assertGreater(len(doctype), 8000)
+        localized = Path(self.folder.name) / "localized.zip"
+        with ZipFile(localized, "w") as archive:
+            archive.writestr("apple_health_export/экспорт.xml", EXPORT.replace("<HealthData", doctype + "\n<HealthData", 1))
+            archive.writestr("apple_health_export/export_cda.xml", "<?xml version=\"1.0\"?><ClinicalDocument/>" + " " * 9000)
+        result = apple_health.read_export(localized, BERLIN)
+        self.assertEqual(len(result["rows"]), len(self.rows))
 
     def test_a_zip_without_export_xml_is_refused(self):
         other = Path(self.folder.name) / "other.zip"
