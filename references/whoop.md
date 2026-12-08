@@ -1,6 +1,6 @@
 # WHOOP — WHOOP Developer API v2
 
-**Leading the person:** `python3 -m mealth guide whoop` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Connect page (`/#connect`) shows the same with «Copy» buttons.
+**Leading the person:** `python3 -m mealth guide whoop` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Agent page (`/#agent`) shows the same with «Copy» buttons.
 
 From a dashboard that ran on this API daily for weeks (late 2026), and https://developer.whoop.com/api/.
 

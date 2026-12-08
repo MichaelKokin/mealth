@@ -1,0 +1,895 @@
+{
+ "_meta": {
+  "name": "English",
+  "locale": "en-GB"
+ },
+ "app": {
+  "motto": "Data stays on this Mac. Every number shows its source and date.",
+  "demo": "Demo data: a made-up person for show, not measurements.",
+  "language": "Language",
+  "sections": "Sections",
+  "sourcesTitle": "Sources",
+  "sourceLine": "{source} · {via} · {rows} · last day {last} · fetched {fetched}",
+  "rows": {
+   "one": "{count} row",
+   "other": "{count} rows"
+  },
+  "fine": "MEALTH sends nothing off this Mac. Calculations are labelled as such, device estimates carry the device name. Not a medical device.",
+  "close": "Close",
+  "computed": "calculated",
+  "partial": "day not over",
+  "via": "via {via}",
+  "also": "also: {list}",
+  "today": "today",
+  "yesterday": "yesterday",
+  "now": "now",
+  "copy": "Copy",
+  "copied": "Copied ✓",
+  "open": "Open the page",
+  "terminal": "Terminal",
+  "emptyTitle": "No numbers of yours yet",
+  "emptyText": "The first numbers appear after the Health export on your iPhone: about 4 minutes of your time. The agent walks you through it, and the Agent page shows where you are.",
+  "emptyButton": "Open Agent",
+  "detailDay": "Day",
+  "detailValue": "Value",
+  "detailSource": "Source"
+ },
+ "nav": {
+  "about": "About me",
+  "overview": "Overview",
+  "body": "Body",
+  "charts": "Charts",
+  "medical": "Medical record",
+  "labs": "Labs",
+  "agent": "Agent"
+ },
+ "units": {
+  "kcal": "{value} kcal",
+  "kcalWord": "kcal",
+  "bpm": "{value} bpm",
+  "bpmWord": "bpm",
+  "perMin": "{value}/min",
+  "perMinWord": "/min",
+  "hm": "{h} h {m} min",
+  "span": "{h} h {m} min",
+  "spanHours": "{h} h",
+  "spanMinutes": "{m} min",
+  "days": {
+   "one": "{count} day",
+   "other": "{count} days"
+  },
+  "years": {
+   "one": "{count} year",
+   "other": "{count} years"
+  }
+ },
+ "metrics": {
+  "weight": "Weight",
+  "body_fat": "Body fat",
+  "fat_mass": "Fat mass",
+  "lean_mass": "Lean mass",
+  "muscle_mass": "Muscle mass",
+  "bone_mass": "Bone mass",
+  "hydration": "Body water",
+  "bmi": "BMI",
+  "height": "Height",
+  "waist": "Waist",
+  "sleep_minutes": "Sleep",
+  "sleep_score": "Sleep score",
+  "sleep_performance": "Sleep performance",
+  "sleep_need": "Sleep need",
+  "bedtime": "Bedtime",
+  "respiratory_rate": "Breathing in sleep",
+  "lowest_hr_night": "Lowest heart rate at night",
+  "hr_night_avg": "Average heart rate at night",
+  "resting_hr": "Resting heart rate",
+  "hr_avg": "Average heart rate",
+  "hr_latest": "Latest heart rate",
+  "hrv_sdnn": "HRV (SDNN)",
+  "hrv_rmssd": "HRV (RMSSD)",
+  "hrv_night": "Night HRV",
+  "spo2": "Blood oxygen",
+  "steps": "Steps",
+  "active_kcal": "Active calories",
+  "basal_kcal": "Resting calories",
+  "total_kcal": "Device energy total",
+  "activity_score": "Activity score",
+  "strain": "Strain",
+  "workout_strain": "Workout strain",
+  "readiness_score": "Readiness",
+  "recovery_score": "Recovery",
+  "body_battery": "Body Battery",
+  "skin_temp": "Skin temperature",
+  "skin_temp_deviation": "Temperature deviation",
+  "eaten_kcal": "Eaten",
+  "protein_g": "Protein",
+  "fat_g": "Fat",
+  "fiber_g": "Fiber",
+  "target_kcal": "Food target",
+  "chest": "Chest",
+  "hips": "Hips",
+  "neck": "Neck",
+  "upper_arm": "Upper arm",
+  "thigh": "Thigh",
+  "calf": "Calf"
+ },
+ "groups": {
+  "body": "Body",
+  "sleep": "Sleep",
+  "heart": "Heart",
+  "activity": "Activity",
+  "recovery": "Recovery",
+  "food": "Food and energy"
+ },
+ "today": {
+  "title": "The day at a glance",
+  "tileSleep": "Sleep",
+  "tileLoad": "Strain",
+  "tileSteps": "Steps",
+  "tileFood": "Food",
+  "sleepScore": "sleep score {value}",
+  "sleepScoreWord": "sleep score",
+  "ofNeed": "{share}% of need",
+  "usually": "usually {value}",
+  "night": "last night",
+  "of21": "of 21",
+  "stepsWord": "steps",
+  "activeKcal": "active kcal",
+  "zone": {
+   "green": "WHOOP green zone",
+   "yellow": "WHOOP yellow zone",
+   "red": "WHOOP red zone",
+   "optimal": "“optimal” on the Oura scale",
+   "good": "“good” on the Oura scale",
+   "fair": "“fair” on the Oura scale",
+   "attention": "“pay attention” on the Oura scale"
+  },
+  "lineZone": {
+   "green": "Recovery is high on the WHOOP scale.",
+   "yellow": "Recovery is medium on the WHOOP scale.",
+   "red": "Recovery is low on the WHOOP scale.",
+   "optimal": "Readiness is “optimal” on the Oura scale.",
+   "good": "Readiness is “good” on the Oura scale.",
+   "fair": "Readiness is “fair” on the Oura scale.",
+   "attention": "Readiness is “pay attention” on the Oura scale."
+  },
+  "byVendor": "{vendor} score",
+  "lineScore": "{name} {value} by {vendor}.",
+  "lineStrain": "Strain so far {value}.",
+  "lineStrainUsual": "Strain so far {value}, usually {usual}.",
+  "lineActive": "{value} active so far.",
+  "lineActiveUsual": "{value} active so far, usually {usual}.",
+  "tileNote": "The band is your usual middle over 4 weeks, the dot is today.",
+  "tileNoteTarget": "The band is your usual middle over 4 weeks, the dot is today, the tick is the food target.",
+  "eatenOf": "of {target}",
+  "eatenOfFormula": "of {target} spent",
+  "eatenOnly": "kcal eaten",
+  "noFoodToday": "no total for today yet",
+  "lineSleep": "Sleep {value}.",
+  "lineSleepUsual": "Sleep {value}, as usual.",
+  "lineSleepMore": "Sleep {value}, {gap} more than usual.",
+  "lineSleepLess": "Sleep {value}, {gap} less than usual.",
+  "lineSteps": "{value} steps so far.",
+  "lineStepsUsual": "{value} steps so far, usually {usual}.",
+  "lineFoodLeft": "{value} left to the food target.",
+  "lineFoodOver": "Food target passed by {value}.",
+  "lineFoodSpent": "{eaten} eaten so far; the formula puts spending at about {spent} a day."
+ },
+ "journal": {
+  "title": "Day journal",
+  "source": "your marks · one tap each · they go into “{title}”",
+  "sourceWait": "your marks · one tap each · the comparison appears with a WHOOP, Oura or Garmin morning score",
+  "day": "Day",
+  "yesterday": "Yesterday",
+  "today": "Today",
+  "askToday": "What happened today?",
+  "askYesterday": "What happened yesterday, {day}?",
+  "habits": {
+   "alcohol": "Alcohol",
+   "late_meal": "Dinner after 21:00",
+   "late_caffeine": "Coffee after 14:00",
+   "screen_in_bed": "Screen in bed",
+   "nap": "Daytime nap",
+   "sauna": "Sauna",
+   "stress": "High stress",
+   "ill": "Feeling ill"
+  },
+  "none": "None of these",
+  "marked": {
+   "one": "{count} day of the last 30 marked.",
+   "other": "{count} days of the last 30 marked."
+  },
+  "noneMarked": "No day marked yet.",
+  "rule": "An unmarked day does not count: if none of these happened, tap “None of these”. The comparison appears once there are at least {need} days with a habit and {need} without it.",
+  "notSaved": "Not saved: the page could not reach MEALTH on this Mac. Try again."
+ },
+ "food": {
+  "head": "Food on {day}",
+  "now": "Recorded {value}.",
+  "nowOpen": "Recorded {value} — the day is not over.",
+  "none": "No total for this day yet.",
+  "placeholder": "1900 or a DIARY line",
+  "label": "The day's calories or a DIARY line from a chat",
+  "save": "Save",
+  "help": "A number is the chosen day's calories. A chat line «DIARY 05.12.2026: eaten …, target …, protein …» can be pasted whole (the Russian «ДНЕВНИК» works too): it names its own day, and there may be several. The latest entry for a day counts.",
+  "saved": "Saved: {list}.",
+  "savedDay": "{day} — {kcal}",
+  "savedTarget": "{day} — {kcal}, target {target}",
+  "savedOpen": "{entry} (day not over)",
+  "error": {
+   "empty": "The field is empty.",
+   "unknown": "Not understood: type the day's calories or paste a line «DIARY DD.MM.YYYY: eaten N kcal, …».",
+   "no_kcal": "The DIARY line has no «eaten N kcal».",
+   "date": "The DIARY line has an invalid date.",
+   "window": "Food can be written for the last 14 days, not for the future.",
+   "limit": "That does not look like a day's total: up to 15,000 kcal, 1,000 g of protein or fat, 500 g of fiber."
+  },
+  "pageSource": "Diary on the MEALTH page"
+ },
+ "pulse": {
+  "now": "Pulse now",
+  "liveVia": "over Bluetooth, every 2 seconds"
+ },
+ "energy": {
+  "title": "Calories: eaten and spent",
+  "source": "Eaten — {food} · spent — {spent}",
+  "foodDiary": "food diary",
+  "spentFormula": "by the balance formula from diary and scale",
+  "spentFormulaDevice": "by the balance formula from diary and scale, spread over days by {device}",
+  "spentDevice": "{device} for the whole day",
+  "spentUnknown": "not known yet",
+  "deficit": "Deficit",
+  "surplus": "Surplus",
+  "average": "daily average over 30 days · {days}, {total} in all",
+  "completeDays": {
+   "one": "{count} complete day",
+   "other": "{count} complete days"
+  },
+  "spentRow": "Spent",
+  "eatenRow": "Eaten",
+  "perDay": "{value} a day",
+  "noDays": "No day in the last 30 has both food and energy spent.",
+  "noFood": "Without a food total: {days}.",
+  "openFood": "With a total read before the day ended: {days}.",
+  "noDevice": "Without energy spent: {days}.",
+  "howTitle": "How this is calculated",
+  "waitFood": "The formula has not run yet: it needs at least {need} with a complete food total, there are {have}.",
+  "waitFat": "The formula has not run yet: the scale gave no body fat for those days.",
+  "waitWeigh": "The formula has not run yet: it needs at least {need} in those days, there are {have}.",
+  "weighIns": {
+   "one": "{count} weigh-in",
+   "other": "{count} weigh-ins"
+  },
+  "device": "Until then, spent is what {device} counted, not corrected by the scale.",
+  "noDeviceYet": "Energy spent is not known yet: no formula and no device that counts it.",
+  "range": "Spent by the formula: {kcal} a day, likely {low} to {high}.",
+  "rangeSettling": "Spent by the formula: {kcal} a day, likely {low} to {high}, still settling: {days} of diary and {weighs}; the range narrows in 3–4 weeks.",
+  "howFromStores": "Eaten on average {eaten} a day + {stores} the body took from its stores.",
+  "howToStores": "Eaten on average {eaten} a day − {stores} the body put away.",
+  "howWeight": "Weight on the line through all weigh-ins {from} – {to}: {change}.",
+  "perWeek": "{value} a week",
+  "noChange": "no change",
+  "howKg": "A kilogram of weight is now ≈ {kcal}: with {fat} of fat about {share}% of weight lost is fat (Forbes rule, Hall 2008).",
+  "factor": "Spread over days by {device}: the device itself counted {own} a day, so each of its days is multiplied by {factor}."
+ },
+ "insights": {
+  "charge": "Charge",
+  "why": "What is different today",
+  "morningWord": "this morning",
+  "morning": {
+   "short_sleep_need": "Last night's sleep was {span} or more short of the {vendor} need",
+   "short_sleep_usual": "Last night's sleep was {span} or more below your usual",
+   "late_workout": "Yesterday's training ended at {time} or later",
+   "heavy_strain": "Yesterday was a heavy day by strain",
+   "heavy_kcal": "Yesterday was an active day",
+   "late_bed": "Bedtime was {span} or more later than usual",
+   "ate_over_target": "Yesterday you ate more than the target",
+   "ate_over_spent": "Yesterday you ate more than MEALTH's estimate of what was spent",
+   "habit": "Yesterday: {habit}"
+  },
+  "influence": {
+   "recovery_score": "What goes with recovery",
+   "readiness_score": "What goes with readiness",
+   "body_battery": "What goes with Body Battery"
+  },
+  "score": {
+   "recovery_score": "recovery",
+   "readiness_score": "readiness",
+   "body_battery": "Body Battery"
+  },
+  "Score": {
+   "recovery_score": "Recovery",
+   "readiness_score": "Readiness",
+   "body_battery": "Body Battery"
+  },
+  "band": {
+   "green": "green zone",
+   "yellow": "yellow zone",
+   "red": "red zone",
+   "optimal": "“optimal”",
+   "good": "“good”",
+   "fair": "“fair”",
+   "attention": "“pay attention”"
+  },
+  "load": {
+   "strain": "strain",
+   "kcal": "active calories"
+  },
+  "Load": {
+   "strain": "Strain",
+   "kcal": "Active calories"
+  },
+  "loadAcc": {
+   "strain": "strain",
+   "kcal": "active calories"
+  },
+  "outOfDays": {
+   "one": "on {n} of {count} day",
+   "other": "on {n} of {count} days"
+  },
+  "outOfNights": {
+   "one": "on {n} of {count} night",
+   "other": "on {n} of {count} nights"
+  },
+  "chargeSource": "{score} and {load} — {source} · comparison — MEALTH calculation",
+  "chargeWait": "The charge appears once {vendor} scores this morning.",
+  "chargeMorning": "This morning {value} — {vendor} {name}.",
+  "chargeMorningBand": "This morning {value} — {vendor} {name}, {band}.",
+  "chargeFew": "To compare, at least 10 finished days of the last 90 are needed.",
+  "chargeNoLoad": "{vendor} has not sent today's {what} yet.",
+  "among": {
+   "one": "{count} day",
+   "other": "{count} days"
+  },
+  "amongMatched": {
+   "one": "{count} day in the same zone",
+   "other": "{count} days in the same zone"
+  },
+  "chargeNone": "{Load} so far {now} — less than the total of any of {among} ({since} – {until}).",
+  "chargeAll": "{Load} so far {now} — more than the total of all {among} ({since} – {until}).",
+  "chargeSome": "{Load} so far {now} — already more than the total of {passed} of {among} ({since} – {until}).",
+  "chargeTypical": "Usually the day ends at {range}, middle {mid}.",
+  "chargeTypicalWhy": "Usually the day ends at {range}, middle {mid} ({why}).",
+  "chargeTypicalMatched": "On days in the same zone the day ends at {range}, middle {mid}.",
+  "noMatch": "fewer than 10 days in the same zone, so all days are compared",
+  "noBands": "{vendor} has no verified zones, so all days are compared",
+  "scaleStrain": "strain out of {max} · band — the usual total · dot — now",
+  "scaleKcal": "scale up to {max} · band — the usual total · dot — now",
+  "whySource": "{source} · compared with your past 28 days",
+  "whyNeed": "Needs at least {need} past days with a {vendor} score; now {days}.",
+  "whyWait": "Appears once {vendor} scores this morning.",
+  "whyUsual": "{Score} {value} — as usual (median {median}, {since} – {until}).",
+  "whyLower": "{Score} {value} — lower than {out} (median {median}, {since} – {until}).",
+  "whyHigher": "{Score} {value} — higher than {out} (median {median}, {since} – {until}).",
+  "noCompared": "Nothing to compare: no sleep, pulse or HRV readings for these days.",
+  "moreUnusual": "{count} readings were unusual in all; here are the most striking.",
+  "usualAll": "Everything within the usual range: {list}.",
+  "usualRest": "The rest within the usual range: {list}.",
+  "whyNote": "Unusual means beyond at least ¾ of these days. A comparison with your own days, not a medical assessment.",
+  "names": {
+   "hrv": "HRV",
+   "resting_hr": "resting heart rate",
+   "lowest_hr_night": "lowest heart rate at night",
+   "sleep_gap": "sleep against the need",
+   "sleep": "sleep",
+   "load_strain": "yesterday's strain",
+   "load_kcal": "yesterday's active calories",
+   "bedtime": "bedtime",
+   "respiratory_rate": "breathing in sleep",
+   "skin_temp": "skin temperature",
+   "skin_temp_deviation": "temperature deviation",
+   "late_workout": "late training"
+  },
+  "factor": {
+   "sleep": {
+    "lower": "Slept {value} — less than {out}.",
+    "higher": "Slept {value} — more than {out}."
+   },
+   "hrv": {
+    "lower": "HRV {value} — lower than {out}.",
+    "higher": "HRV {value} — higher than {out}."
+   },
+   "resting_hr": {
+    "lower": "Resting heart rate {value} — lower than {out}.",
+    "higher": "Resting heart rate {value} — higher than {out}."
+   },
+   "lowest_hr_night": {
+    "lower": "Lowest heart rate at night {value} — lower than {out}.",
+    "higher": "Lowest heart rate at night {value} — higher than {out}."
+   },
+   "load_strain": {
+    "lower": "Yesterday's strain {value} — lower than {out}.",
+    "higher": "Yesterday's strain {value} — higher than {out}."
+   },
+   "load_kcal": {
+    "lower": "Yesterday's active calories {value} — fewer than {out}.",
+    "higher": "Yesterday's active calories {value} — more than {out}."
+   },
+   "bedtime": {
+    "lower": "Bedtime {value} — earlier than {out}.",
+    "higher": "Bedtime {value} — later than {out}."
+   },
+   "respiratory_rate": {
+    "lower": "Breathing in sleep {value} — slower than {out}.",
+    "higher": "Breathing in sleep {value} — faster than {out}."
+   },
+   "skin_temp": {
+    "lower": "Skin temperature {value} — lower than {out}.",
+    "higher": "Skin temperature {value} — higher than {out}."
+   },
+   "skin_temp_deviation": {
+    "lower": "Temperature deviation {value} — lower than {out}.",
+    "higher": "Temperature deviation {value} — higher than {out}."
+   },
+   "late_workout": "Yesterday's training ended at {time}; at 20:00 or later {out} before.",
+   "late_workout_never": "Yesterday's training ended at {time}; at 20:00 or later never in the {days} before.",
+   "sleep_gap_exact": {
+    "lower": "Slept {sleep} with {need} needed by {vendor}: exactly the need — less margin than {out}.",
+    "higher": "Slept {sleep} with {need} needed by {vendor}: exactly the need — more margin than {out}."
+   },
+   "sleep_gap_short": {
+    "lower": "Slept {sleep} with {need} needed by {vendor}: short by {gap} — less than {out}.",
+    "higher": "Slept {sleep} with {need} needed by {vendor}: short by {gap} — more than {out}."
+   },
+   "sleep_gap_over": {
+    "lower": "Slept {sleep} with {need} needed by {vendor}: over by {gap} — less than {out}.",
+    "higher": "Slept {sleep} with {need} needed by {vendor}: over by {gap} — more than {out}."
+   }
+  },
+  "rule": {
+   "short_sleep_need": "Short of the {vendor} sleep need by {span} or more",
+   "short_sleep_usual": "Slept {span} or more below your usual",
+   "short_sleep_median": "Slept {span} or more below your usual (median {median})",
+   "late_workout": "Yesterday's training ({vendor} strain 8+) ended at {time} or later",
+   "heavy_strain": "Heavy day before: strain in the top quarter",
+   "heavy_strain_value": "Heavy day before: strain {value} or more (top quarter)",
+   "heavy_kcal": "Active day before: top quarter",
+   "heavy_kcal_value": "Active day before: {value} active or more (top quarter)",
+   "late_bed": "Bedtime an hour later than usual",
+   "late_bed_value": "Bedtime at {time} or later — an hour after your usual {usual}",
+   "ate_over_target": "Ate more than the target the day before (food diary)",
+   "ate_over_spent": "Ate more than MEALTH's estimate of what was spent the day before (food diary)",
+   "habit": "The day before: {habit} (journal)"
+  },
+  "facts": "From your own data",
+  "poss": {
+   "recovery_score": "your recovery",
+   "readiness_score": "your readiness",
+   "body_battery": "your Body Battery"
+  },
+  "noteLower": "{head} — after such days {poss} is on average {value} {pp} lower ({a} against {b}).",
+  "noteHigher": "{head} — after such days {poss} is on average {value} {pp} higher ({a} against {b}).",
+  "journalNone": "Habits from the day journal appear here once you start marking them.",
+  "few": "Too little data: {with} with this and {without} without; at least 10 of each are needed.",
+  "ppPercent": "percentage points",
+  "ppPoints": "points",
+  "noSpread": "no spread within the groups",
+  "range": "interval {low} to {high}",
+  "rangeZero": "interval {low} to {high}, includes zero",
+  "unclear": "No difference visible",
+  "diffLower": "On average {value} {pp} lower",
+  "diffHigher": "On average {value} {pp} higher",
+  "row": "{head}: {a} against {b} ({range}). Days with it {with}, without {without}.",
+  "influenceSource": "MEALTH calculation · {source}",
+  "influenceSourceFood": "MEALTH calculation · {source} and the food diary",
+  "period": "{since} – {until}, {days} with a score",
+  "noMornings": "No mornings with a {vendor} score yet.",
+  "axis": "lower ← 0 → higher",
+  "influenceNotePercent": "Mean {vendor} {score} on mornings after a factor and without it, the difference in percentage points and its Welch 95% interval. An association, not a proven cause: factors often come together, neighbouring days are alike and there are several comparisons, so the intervals are approximate.",
+  "influenceNotePoints": "Mean {vendor} {score} on mornings after a factor and without it, the difference in points and its Welch 95% interval. An association, not a proven cause: factors often come together, neighbouring days are alike and there are several comparisons, so the intervals are approximate.",
+  "skipped": {
+   "late_workout_intensity": "Late training is not counted: MEALTH takes a training's intensity only from WHOOP (workout strain 8+).",
+   "late_workout": "Late training: no trainings yet.",
+   "short_sleep": "Short sleep: no sleep data yet.",
+   "heavy_day": "Heavy day: no load data yet.",
+   "late_bed": "Late bedtime is not counted: the source gives no bedtime.",
+   "ate_over": "Eating over the target or what was spent: no complete food diary days."
+  }
+ },
+ "charts": {
+  "title": "Charts",
+  "lede": "The main numbers on one page: sleep, heart, movement and food. The big number is the average for the chosen period. Point at a chart to see a day; click a card to see every value with its source.",
+  "groups": {
+   "main": "Main",
+   "sleep": "Sleep",
+   "heart": "Heart",
+   "activity": "Activity",
+   "calories": "Calories"
+  },
+  "groupsLabel": "Chart groups",
+  "periodLabel": "Period",
+  "periods": {
+   "7": "7 days",
+   "30": "30 days",
+   "90": "90 days",
+   "365": "Year",
+   "0": "All"
+  },
+  "periodName": {
+   "7": "over 7 days",
+   "30": "over 30 days",
+   "90": "over 90 days",
+   "365": "over a year",
+   "0": "over all time"
+  },
+  "average": "average {period}",
+  "total": "total {period}",
+  "withData": {
+   "one": "{count} day with data",
+   "other": "{count} days with data"
+  },
+  "withoutToday": "without today",
+  "fromTo": "from {low} to {high}",
+  "noData": "No data for this period.",
+  "show": "Show",
+  "optAverage": "Average {period}",
+  "optTotal": "Total {period}",
+  "chartLabel": "{title} by date",
+  "emptyGroup": "No numbers in this group yet. The Agent page shows which source adds them."
+ },
+ "about": {
+  "kicker": "About me",
+  "title": "About me",
+  "status": "{age} · {date}",
+  "sections": {
+   "body": "Body",
+   "tape": "Measurements",
+   "live": "Today, live",
+   "sleep": "Sleep"
+  },
+  "pulseNow": "Pulse now",
+  "lastNight": "Last night",
+  "week": "7-night average",
+  "bmiNote": "from height and weight",
+  "updated": "updated {time}",
+  "figureNote": "Drawn from your height and tape measurements, not from a photo.",
+  "figureEmpty": "The figure takes its proportions from your height and tape measurements. Tell the agent, for example: “I am 178 cm, waist 84”.",
+  "figureLabel": "A figure drawn to your proportions: {list}",
+  "pin": "{date} · {source}",
+  "linkCharts": "All charts",
+  "linkBody": "Every measurement",
+  "linkAgent": "Connect a source",
+  "notYet": "not yet"
+ },
+ "body": {
+  "title": "Body",
+  "lede": "Height, tape measurements, weight and body composition. Choose a card to see its history and where each number comes from.",
+  "history": "History",
+  "choose": "Choose a card to see its history.",
+  "notMeasured": "Not measured yet.",
+  "change": "{value} since {date}",
+  "composition": "Composition",
+  "addTitle": "Adding a measurement",
+  "addText": "Tell the agent in the chat, for example “waist 84 cm today”: it writes the number with the date and the source. Or in Terminal:"
+ },
+ "records": {
+  "folder": "Folder on this Mac",
+  "copyPath": "Copy the path",
+  "files": {
+   "one": "{count} file in the folder",
+   "other": "{count} files in the folder"
+  },
+  "noFiles": "The folder is empty for now.",
+  "noFolder": "The folder is created by `python3 -m mealth init` during setup; you can also create it yourself.",
+  "more": "…and more files",
+  "added": "{date}",
+  "private": "The files stay on this Mac: MEALTH sends them nowhere, and records/ is never added to git.",
+  "whatTitle": "What appears here",
+  "putTitle": "What to put in the folder",
+  "nowTitle": "Right now",
+  "overview": {
+   "title": "Overview",
+   "lede": "Your health over the years on one page: the main numbers with their trends, and illnesses, treatment and tests on one timeline. It is drawn from the medical record, the labs and your devices.",
+   "what": [
+    "Key numbers with their change over the years: weight, body fat, the lab values that matter for you",
+    "Illnesses and treatment as lines on one timeline, check-ups and tests as points on it",
+    "Every point leads to its source: a document, a lab result or a device"
+   ],
+   "put": [
+    "Documents go to the medical record folder, lab results to the labs folder; “Right now” counts the files in each",
+    "Device history comes from the Agent page: an Apple Health export alone gives years at once"
+   ],
+   "devices": "Device data: {days} since {date}",
+   "noDevices": "Device data: none yet",
+   "medical": "Medical record: {files}",
+   "labs": "Labs: {files}"
+  },
+  "medical": {
+   "title": "Medical record",
+   "lede": "Diagnoses, treatment, visits and test reports in one place, each next to its original document.",
+   "what": [
+    "Topics such as heart, joints or allergies, each with its visits, findings and treatment",
+    "Dates, clinics and doctors as the documents name them",
+    "The original file next to every entry"
+   ],
+   "put": [
+    "Doctor letters, visit and discharge summaries",
+    "Imaging and test reports: ultrasound, X-ray, ECG, MRI",
+    "Vaccination records and prescriptions",
+    "Photos of paper documents work too: PDF, JPG, PNG, HEIC"
+   ]
+  },
+  "labs": {
+   "title": "Labs",
+   "lede": "Lab results by date with the lab's own reference ranges, and how each value moved over the years.",
+   "what": [
+    "Every test by date, with its value, unit and the lab's range",
+    "Values outside the lab's range marked as such, without medical conclusions",
+    "The history of each value across labs and years"
+   ],
+   "put": [
+    "Lab results as the lab sent them: PDF or photos",
+    "One file per test day is enough; older results help the history",
+    "Files from any lab and in any language"
+   ]
+  }
+ },
+ "agent": {
+  "kicker": "Agent · sources",
+  "title": "Connected {done} of {total}",
+  "allConnected": "All connected",
+  "left": "About {minutes} min of your time left.",
+  "lede": "The agent leads you in the chat, one step at a time. This page shows where you are and everything to copy into vendor forms.",
+  "status": {
+   "connected": "Connected",
+   "waiting": "Your turn",
+   "agent": "Agent's turn",
+   "error": "Error",
+   "off": "Not planned"
+  },
+  "stepOf": "Step {i} of {n}",
+  "you": "you",
+  "agentWho": "agent",
+  "minutes": "~{m} min",
+  "current": "now",
+  "adds": "Adds",
+  "needs": "Needs",
+  "pitfalls": "Pitfalls the agent checks before asking you ({count})",
+  "howConnected": "How it was connected — steps",
+  "dataFrom": "Latest data {day}",
+  "dataFromRows": "Latest data {day} · {rows}",
+  "exportFrom": "export of {day}",
+  "foundIn": "Found in the export: {list}",
+  "fixTitle": "What happened and how to fix it",
+  "formsTitle": "Addresses for vendor forms",
+  "formsText": "These addresses point at your Mac. The vendor only stores them; no data goes there.",
+  "redirect": "Redirect URI",
+  "redirectHttps": "Fallback redirect, if the form wants https",
+  "privacy": "Privacy Policy and Terms",
+  "home": "Website",
+  "othersTitle": "Other sources",
+  "othersText": "Not in the plan. To add one, tell the agent in the chat — the phrase is below.",
+  "askAgent": "Connect {name} to MEALTH",
+  "copyAsk": "Copy the phrase",
+  "personTime": "~{m} min of your time",
+  "personTimeWait": "~{m} min of your time + ~{w} min waiting",
+  "macTitle": "Mac: what the agent checks before you"
+ },
+ "privacy": {
+  "title": "MEALTH — privacy",
+  "heading": "What MEALTH does with data",
+  "lines": [
+   "MEALTH is a personal health page that runs only on this Mac, at 127.0.0.1.",
+   "Data received from device makers and what the user enters on the page (the day journal, food, measurements) is stored in the data/ folder on this Mac and is not sent anywhere. Medical documents the user puts into the records/ folder stay there too.",
+   "Access keys are kept in the macOS Keychain. Neither the page nor the AI agent sees them.",
+   "MEALTH has no server, no analytics, no ads and no third parties. The user is the only one who sees the data.",
+   "To remove everything: disconnect the app in the vendor account, delete the “MEALTH …” Keychain items and the MEALTH folder."
+  ]
+ },
+ "demo": {
+  "via": "MEALTH demo data, not a measurement"
+ },
+ "guide": {
+  "apple_health": {
+   "devices": "iPhone, Apple Watch and everything that writes to Health: Oura, Renpho, Withings, Garmin, Zepp…",
+   "adds": "Years of history at once, no keys or developer sites. As fresh as the last export.",
+   "needs": "An iPhone.",
+   "steps": [
+    {
+     "do": "On the iPhone: Health → profile picture → scroll down to Privacy → Apps → the ring's or scale's app → Turn On All. Repeat for each device.",
+     "why": "Otherwise the export has no data from that device."
+    },
+    {
+     "wait": "the iPhone prepares the file for 1–10 minutes. Meanwhile, if the Mac and iPhone use different Apple IDs: on the Mac, Control Center → AirDrop → Everyone for 10 minutes.",
+     "do": "Health → profile picture → last button Export All Health Data → Export. Keep Health open until the Share sheet appears.",
+     "why": "This is the file with the whole history."
+    },
+    {
+     "do": "In the Share sheet choose AirDrop → your Mac. The file lands in Downloads.",
+     "why": "The file is hundreds of megabytes: AirDrop is faster than mail or messengers."
+    },
+    {
+     "do": "Agent: import-apple --find, then import-apple <file>; checks counts, sources and dates, and asks you to compare three cards on the page with the devices' apps."
+    }
+   ],
+   "pitfalls": [
+    "The export is big (100 MB – 2 GB) and slow; up to 10–15 minutes on an older iPhone.",
+    "AirDrop does not see the Mac → keep both close with Wi‑Fi and Bluetooth on; on the Mac: Control Center → AirDrop → Everyone for 10 minutes.",
+    "Fallback: Save to Files → iCloud Drive. The file then passes through iCloud: only with the person's consent, and delete it from iCloud after the import.",
+    "A file in iCloud Drive may not be downloaded to the Mac yet: import-apple downloads it.",
+    "On an iPhone in another language the files have other names: the import finds the data by its content.",
+    "The export is a snapshot. For fresh data without re-exporting, connect the device's API.",
+    "Oura writes to Health only if the Oura app allows it: menu ☰ → Settings → Data sharing: Apple Health → Connect to Health. Sleep with stages, heart rate and steps go there; night HRV and readiness only through the Oura API.",
+    "Withings scales write to Health from the Withings app: Profile → gear → Export health data to Apple Health. Accounts created after 13 October 2026 need Withings+ for that — then the free path is the Withings API."
+   ]
+  },
+  "oura": {
+   "devices": "Oura Ring (Gen 3, Ring 4)",
+   "adds": "Readiness, sleep score, night HRV, temperature deviation and fresh data every day — not in Apple Health.",
+   "needs": "An active Oura Membership (without it the API gives no data for Gen 3 and Ring 4).",
+   "steps": [
+    {
+     "do": "Open the Oura Developer Portal → Sign In with your ring's account (Oura emails a code).",
+     "why": "Your own app gives keys to your data only."
+    },
+    {
+     "do": "Create a new application and fill the fields with the values below (skip any the form lacks). Scopes: tick daily, heartrate and spo2 — MEALTH asks for all three; you can untick some on the consent screen later. Accept the Oura API agreement → create.",
+     "why": "The redirect address must match exactly or Oura refuses."
+    },
+    {
+     "do": "Open the new application: it shows Client ID and Client Secret. In Terminal run the command below, paste them (the secret stays hidden), press Allow in the browser.",
+     "why": "The secret goes straight to the Keychain, not to the chat."
+    },
+    {
+     "do": "The connect command loads 90 days itself. Agent checks counts and dates and asks you to compare three cards on the page with the Oura app."
+    }
+   ],
+   "pitfalls": [
+    "No membership → the API answers 403. Check in the Oura app: profile → Membership.",
+    "The form refuses http://localhost → enter {redirect_https} and connect with --paste --redirect {redirect_https}: after Allow copy the error page's address into Terminal.",
+    "If the form enables fewer scopes than MEALTH asks for, Oura refuses. Enable daily, heartrate, spo2.",
+    "You can untick scopes on the consent screen — MEALTH then skips that data.",
+    "Sleep reaches the API after you open the Oura app in the morning.",
+    "The old cloud.ouraring.com/oauth/applications only edits old apps; new ones are created at developer.ouraring.com. Oura does not publish the new form's field labels.",
+    "If Oura already writes sleep to Health, the API is for readiness, sleep score and night HRV."
+   ]
+  },
+  "garmin": {
+   "devices": "Garmin watches, Garmin Index scale",
+   "adds": "Steps, sleep, stress, Body Battery, HRV, VO₂ max and weight straight from Garmin Connect, no export.",
+   "needs": "A Garmin Connect account. The Personal API is open to individuals since October 2026; the key is for yourself only.",
+   "steps": [
+    {
+     "do": "Garmin Connect on the web → Profile & Account → Settings → Personal API Key → Create Key → accept the terms → expiry 1 year → Create. The key is shown once.",
+     "why": "A year, so you don't recreate the key every month."
+    },
+    {
+     "do": "In Terminal run the command below and paste the key (hidden while typing)."
+    },
+    {
+     "do": "Agent looks at Garmin's real replies, writes the field mapping, then loads 30 days."
+    }
+   ],
+   "pitfalls": [
+    "The key is shown only once: lost it — delete and create a new one.",
+    "The key expires (30 days – 1 year); Garmin emails a week before. Then a new key and connect garmin.",
+    "Never give the key to services or other people — Garmin's terms forbid it.",
+    "The agent does not guess Garmin's field names, it reads them from a real reply."
+   ]
+  },
+  "withings": {
+   "devices": "Withings scales (Body, Body+, Body Comp, Body Scan…)",
+   "adds": "Every weigh-in and body composition a minute after you step off, no export.",
+   "needs": "A Withings account.",
+   "steps": [
+    {
+     "do": "Open the Withings developer dashboard and sign in with your Withings account."
+    },
+    {
+     "do": "Create an application → Public API integration → fill the fields with the values below, no logo needed → save."
+    },
+    {
+     "do": "Copy Client ID and Secret from the app page. In Terminal run the command below, paste them, press Allow."
+    },
+    {
+     "do": "The connect command loads a year of weigh-ins itself. Agent checks counts and dates and asks you to compare three cards on the page with the Withings app."
+    }
+   ],
+   "pitfalls": [
+    "The code after Allow lives 30 seconds: connect right away.",
+    "The form insists on https → enter {redirect_https} and connect with --paste --redirect {redirect_https}, pasting the page address at once.",
+    "If the scale already writes to Apple Health, the API only adds freshness without exports.",
+    "Withings accounts created after 13 October 2026 need Withings+ to send data to Health; the Withings API for your own data needs none."
+   ]
+  },
+  "whoop": {
+   "devices": "WHOOP strap",
+   "adds": "Recovery, strain, sleep and HRV from WHOOP every day; live pulse over Bluetooth.",
+   "needs": "A WHOOP account with an active membership.",
+   "steps": [
+    {
+     "do": "Sign in to the WHOOP Developer Dashboard with your WHOOP account. It first asks for a Team: any name → Create Team."
+    },
+    {
+     "do": "Create an app: fields — the values below, tick every scope in the list → Create."
+    },
+    {
+     "do": "Copy Client ID and Client Secret. In Terminal run the command below, paste them, press Allow."
+    },
+    {
+     "do": "The connect command loads 90 days itself. Agent checks counts and dates and asks you to compare three cards on the page with the WHOOP app."
+    }
+   ],
+   "pitfalls": [
+    "Without the offline scope WHOOP gives no refresh token and the connection dies within an hour.",
+    "WHOOP rotates the refresh token on every refresh; MEALTH refreshes only when the Mac is fully awake.",
+    "A new app runs in Sandbox (up to 10 members) — enough for yourself, no review request needed.",
+    "WHOOP's docs show only https:// and whoop:// redirect examples, yet an app with http://localhost worked in late 2026. If the form refuses, enter {redirect_https} and connect with --paste --redirect {redirect_https}."
+   ]
+  },
+  "pulse": {
+   "name": "Live pulse",
+   "devices": "Chest straps (Polar, Garmin HRM, Wahoo), WHOOP in Heart Rate Broadcast",
+   "adds": "Your pulse on the page in real time, with a beating heart.",
+   "needs": "A sensor with standard Bluetooth heart-rate broadcast and Xcode Command Line Tools. Oura and Apple Watch don't do this.",
+   "steps": [
+    {
+     "do": "Turn on broadcast: WHOOP — Heart Rate Broadcast in the WHOOP app; a chest strap — just put it on."
+    },
+    {
+     "do": "Agent builds and installs the small background app MEALTH Pulse."
+    },
+    {
+     "do": "macOS asks whether MEALTH Pulse may use Bluetooth → Allow."
+    }
+   ],
+   "pitfalls": [
+    "No swiftc → `xcode-select --install`, an install dialog, 5–15 minutes of download.",
+    "Missed the Bluetooth question → System Settings → Privacy & Security → Bluetooth → turn on MEALTH Pulse.",
+    "The app is built on this Mac, so Gatekeeper does not block it; don't copy a build from another Mac — rebuild.",
+    "Every rebuild changes the signature: macOS asks about Bluetooth again.",
+    "A strap keeps one or two connections: close other apps connected to it."
+   ]
+  },
+  "food": {
+   "name": "Food diary",
+   "devices": "A nutrition app, an AI chat or notes",
+   "adds": "What you ate; with a scale — what your body really spends.",
+   "needs": "A day's total: calories (and protein if you like).",
+   "steps": [
+    {
+     "do": "Tell the agent the day's total, or let your nutrition app write to Health."
+    },
+    {
+     "do": "Agent records the total with its source."
+    }
+   ],
+   "pitfalls": [
+    "A total stated before the day ends is marked 'day not over' and stays out of the balance.",
+    "The energy balance starts after 7 complete diary days and 6 weigh-in days with body fat."
+   ]
+  },
+  "mac": [
+   "No python3 → macOS offers the Command Line Tools: Install, 5–15 minutes.",
+   "Ports 8780/8781 taken by another program → the agent picks free ones and writes them to mealth.json before any vendor app is created.",
+   "The Mac's time zone differs from where the person lives → days follow the zone in mealth.json.",
+   "Only the person types secrets, in their own Terminal: the agent cannot and must not see them.",
+   "The Mac sleeps → the background sync skips and retries in 15 minutes."
+  ],
+  "ui": {
+   "adds": "Adds: {text}",
+   "needs": "Needs: {text}",
+   "step": "Step {i}/{n} · ~{m} min · {who}: {text}",
+   "why": "Why: {text}",
+   "wait": "Wait: {text}",
+   "pitfalls": "Pitfalls:",
+   "mac": "Mac:",
+   "person": "person",
+   "agent": "agent",
+   "personTime": "Person's time: ~{m} min of actions",
+   "personTimeWait": "Person's time: ~{m} min of actions + ~{w} min waiting"
+  }
+ },
+ "fix": {
+  "needs_authorization": "Access was revoked or expired. Connect again in Terminal:",
+  "needs_key": "The Garmin key expired or was deleted. Create a new key and connect it:",
+  "scope": "The vendor refused (403): a permission was not granted or the membership lapsed. Check the membership and connect again with every box ticked:",
+  "rate_limit": "Too many requests. MEALTH retries by itself in 15 minutes.",
+  "network": "No connection to the vendor. Check the internet; MEALTH will retry.",
+  "deferred": "The Mac was half asleep. MEALTH updates once it is awake.",
+  "icloud": "The file is still in iCloud. In Finder open iCloud Drive, click the cloud next to the file, then import again.",
+  "not_an_export": "This is not an Apple Health export. Use the zip from Health as it is, not unpacked.",
+  "no_map": "The key is connected. The agent has not mapped Garmin's fields yet — that's its step.",
+  "other": "The last attempt failed. Ask the agent to look at `python3 -m mealth sync`."
+ }
+}

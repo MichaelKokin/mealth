@@ -3,9 +3,10 @@
 It answers only to localhost addresses (a guard against DNS rebinding), sends no data anywhere, and shows a
 number only together with its source and date: rows without them never got into the store.
 
-It reads, with two small exceptions the page itself writes: a tap in the day journal (POST /api/journal) and the
-day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`). Both accept only
-JSON from the page's own origin, and only a little of it.
+It reads, with three small exceptions the page itself writes: a tap in the day journal (POST /api/journal), the
+day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`) and the language
+chosen in the header (POST /api/language, kept in mealth.json). All accept only JSON from the page's own origin, and
+only a little of it. The words of the page and of this module come from the language dictionaries (web/lang).
 """
 from __future__ import annotations
 
@@ -16,18 +17,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import connect, energy, food_log, insights, journal, metrics, pulse
-from .demo import VIA as DEMO_VIA
+from . import connect, demo, energy, food_log, i18n, insights, journal, metrics, pulse, records
 from .store import Store
 from .timeutil import iso, utc_now
 
 WEB = Path(__file__).resolve().parent / "web"
-STATIC = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/icon.svg": "icon.svg",
-          "/heart.svg": "heart.svg", "/decor/grain.svg": "decor/grain.svg",
-          **{f"/decor/{name}.webp": f"decor/{name}.webp" for name in ("pulse", "ribbon", "pearls")}}
+SCRIPTS = ("base.js", "charts.js", "figure.js", "pages.js", "app.js")  # in this order: each may use the ones before
+STATIC = {"/": "index.html", "/style.css": "style.css", "/icon.svg": "icon.svg", "/heart.svg": "heart.svg",
+          "/decor/grain.svg": "decor/grain.svg", **{f"/{name}": name for name in SCRIPTS},
+          **{f"/decor/{name}.webp": f"decor/{name}.webp" for name in ("pulse", "ribbon", "pearls", "heart", "capsule", "drop")}}
 SPARK_DAYS = 30
-WRITES = {"/api/journal": 1024, "/api/food": 8192}  # the page's only writes and their largest body in bytes
-FOOD_SOURCE = {"ru": "Дневник на странице MEALTH", "en": "Diary on the MEALTH page"}
+WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256}  # the page's only writes, largest body in bytes
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
@@ -46,14 +46,17 @@ def summary(store: Store, config) -> dict:
                  for item in store.daily(row["metric"], since, prefer=[row["route"]])
                  if (item["source"], item["route"]) == (row["source"], row["route"])]
         cards.append({**info, **row, "spark": spark, "today": row["day"] == today.isoformat()})
-    order = {key: index for index, (key, _) in enumerate(metrics.GROUPS)}
+    order = {key: index for index, key in enumerate(metrics.GROUPS)}
     catalog = list(metrics.CATALOG)
     cards.sort(key=lambda card: (order.get(card["group"], 99),
                                  catalog.index(card["metric"]) if card["metric"] in catalog else 999))
     plan = config.data.get("plan") or []
-    return {"language": language, "timezone": config.timezone_name, "generated_at": iso(utc_now()), "today": today.isoformat(),
-            "groups": [{"key": key, "label": labels[language]} for key, labels in metrics.GROUPS],
-            "cards": cards, "sources": store.sources(), "demo": getattr(config, "demo", False),
+    demo_mode = getattr(config, "demo", False)
+    return {"language": language, "languages": i18n.available(), "timezone": config.timezone_name,
+            "generated_at": iso(utc_now()), "today": today.isoformat(),
+            "groups": [{"key": key, "label": i18n.say(language, "groups." + key)} for key in metrics.GROUPS],
+            "cards": cards, "sources": store.sources(), "demo": demo_mode,
+            "profile": demo.PROFILE if demo_mode else config.profile,
             "food_field": (not plan or "food" in plan) and "eaten_kcal" not in config.skipped() | hidden}
 
 
@@ -64,9 +67,9 @@ def journal_path(config):
 def save_food(store: Store, config, values: dict) -> dict:
     """The food field: a bare number for the chosen day, or diary lines that name their own days."""
     demo = getattr(config, "demo", False)
-    source = FOOD_SOURCE[config.language] + (" (demo)" if demo else "")
+    source = i18n.say(config.language, "food.pageSource") + (" (demo)" if demo else "")
     rows = food_log.from_page(values.get("text"), values.get("day"), config.tz, source,
-                              via=DEMO_VIA[config.language] if demo else "food diary")
+                              via=i18n.say(config.language, "demo.via") if demo else "food diary")
     rows = [row for row in rows if row["metric"] not in config.skipped()]  # «skip»: never collected, as with food add
     store.add(rows)
     saved = {}
@@ -74,6 +77,16 @@ def save_food(store: Store, config, values: dict) -> dict:
         entry = saved.setdefault(row["day"], {"day": row["day"], "final": row["note"] == "final"})
         entry[{"eaten_kcal": "kcal", "target_kcal": "target"}.get(row["metric"], row["metric"])] = row["value"]
     return {"saved": list(saved.values()), "source": source}
+
+
+def choose_language(config, code) -> dict:
+    """The language picked in the header: kept in mealth.json, so the page, the guide and the agent all follow it."""
+    if not i18n.known(code):
+        raise ValueError("Unknown language")
+    if config.data.get("language") != code:
+        config.data["language"] = code
+        config.save()
+    return {"language": code}
 
 
 def series(store: Store, config, metric: str, days: int) -> dict:
@@ -92,26 +105,11 @@ def demo_pulse() -> dict:
             "source": "Polar H10 (demo)", "via": "MEALTH demo data, not a measurement", "demo": True}
 
 
-PRIVACY = {
-    "ru": ("MEALTH — конфиденциальность", "Что MEALTH делает с данными",
-           ["MEALTH — личная страница здоровья, которая работает только на этом Маке, по адресу 127.0.0.1.",
-            "Данные, полученные от производителей устройств, и то, что пользователь вносит на странице (журнал дня, еда), хранятся в папке data/ на этом Маке и никуда не отправляются.",
-            "Ключи доступа хранятся в Связке ключей macOS. Их не видят ни страница, ни ИИ-агент.",
-            "У MEALTH нет сервера, аналитики, рекламы и третьих лиц. Пользователь — единственный, кто видит данные.",
-            "Чтобы всё удалить: отключи приложение в аккаунте производителя, удали записи «MEALTH …» из Связки ключей и папку MEALTH."]),
-    "en": ("MEALTH — privacy", "What MEALTH does with data",
-           ["MEALTH is a personal health page that runs only on this Mac, at 127.0.0.1.",
-            "Data received from device makers and what the user enters on the page (the day journal, food) is stored in the data/ folder on this Mac and is not sent anywhere.",
-            "Access keys are kept in the macOS Keychain. Neither the page nor the AI agent sees them.",
-            "MEALTH has no server, no analytics, no ads and no third parties. The user is the only one who sees the data.",
-            "To remove everything: disconnect the app in the vendor account, delete the “MEALTH …” Keychain items and the MEALTH folder."]),
-}
-
-
 def privacy_page(language: str) -> str:
     """The page vendor forms ask for as a privacy policy and terms: plain words about local-only data."""
     import html
-    title, heading, lines = PRIVACY["en" if language == "en" else "ru"]
+    say = lambda key: i18n.say(language, "privacy." + key)  # noqa: E731
+    title, heading, lines = say("title"), say("heading"), i18n.lookup(i18n.words(language), "privacy.lines") or []
     items = "".join(f"<li>{html.escape(line)}</li>" for line in lines)
     return (f'<!doctype html><html lang="{language}"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>'
@@ -138,6 +136,8 @@ def make_handler(store: Store, config, port: int):
             try:
                 if route.path in STATIC:
                     self.send_file(WEB / STATIC[route.path])
+                elif route.path.startswith("/lang/") and route.path.endswith(".json") and i18n.known(route.path[6:-5]):
+                    self.send_file(i18n.LANG_DIR / (route.path[6:-5] + ".json"))
                 elif route.path == "/api/summary":
                     self.send_json(summary(store, config))
                 elif route.path == "/api/series":
@@ -157,6 +157,8 @@ def make_handler(store: Store, config, port: int):
                 elif route.path == "/api/connect":
                     self.send_json(connect.status(config, store if not getattr(config, "demo", False) else Store(config.store_path),
                                                   pulse_path=config.pulse_path))
+                elif route.path == "/api/records":
+                    self.send_json(records.listing(config))
                 elif route.path == "/privacy":
                     self.send_bytes(privacy_page(config.language).encode(), "text/html; charset=utf-8")
                 else:
@@ -165,7 +167,7 @@ def make_handler(store: Store, config, port: int):
                 self.send_json({"error": "bad request"}, 400)
 
         def do_POST(self):
-            """The page's two writes. Same origin only (the Origin header must be this page's own address), JSON only,
+            """The page's three writes. Same origin only (the Origin header must be this page's own address), JSON only,
             and a small body: a page on another site cannot write here, and nothing large is read."""
             path = urlsplit(self.path).path
             host = self.headers.get("Host")
@@ -193,6 +195,8 @@ def make_handler(store: Store, config, port: int):
                 if path == "/api/journal":
                     reply = journal.mark(journal_path(config), config.tz, values.get("day"), values.get("habit"),
                                          values.get("value", True), values.get("none"))
+                elif path == "/api/language":
+                    reply = choose_language(config, values.get("language"))
                 else:
                     reply = save_food(store, config, values)
             except food_log.LineError as error:

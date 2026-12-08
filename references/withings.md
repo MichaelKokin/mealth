@@ -1,6 +1,6 @@
 # Withings scales — Withings Public API
 
-**Leading the person:** `python3 -m mealth guide withings` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Connect page (`/#connect`) shows the same with «Copy» buttons.
+**Leading the person:** `python3 -m mealth guide withings` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Agent page (`/#agent`) shows the same with «Copy» buttons.
 
 Checked 2026-12-06: https://developer.withings.com/ (developer guide: Public Health Data API, OAuth web flow, access
 and refresh tokens) and the API reference (Measure - Getmeas, OAuth2 - Getaccesstoken).

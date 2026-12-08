@@ -1,4 +1,5 @@
-"""The page's look: one accent instead of a vendor's traffic lights, the day as tiles over the person's usual range."""
+"""The page: one accent instead of a vendor's traffic lights, every word from a dictionary, and its own functions run
+in node exactly as the browser loads them (the five scripts in one shared scope, with the language dictionaries)."""
 import json
 import re
 import shutil
@@ -7,23 +8,20 @@ import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[1] / "scripts" / "mealth" / "web"
-
-
-def _block(source, start):
-    """The text of one top-level declaration in app.js, from its first line to the closing brace at column 0."""
-    begin = source.index(start)
-    return source[begin:source.index("\n}\n", begin) + 2]
+SCRIPTS = ("base.js", "charts.js", "figure.js", "pages.js", "app.js")
 
 
 class PageLookTests(unittest.TestCase):
     def setUp(self):
-        self.app = (WEB / "app.js").read_text(encoding="utf-8")
+        self.js = {name: (WEB / name).read_text(encoding="utf-8") for name in SCRIPTS}
         self.css = (WEB / "style.css").read_text(encoding="utf-8")
+        self.html = (WEB / "index.html").read_text(encoding="utf-8")
 
-    def test_the_script_draws_no_colours_of_its_own(self):
+    def test_the_scripts_draw_no_colours_of_their_own(self):
         # Zone colours (green / yellow / red) and verdict colours live in style.css as the accent and the flag.
-        self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b", self.app), [])
-        self.assertNotIn("BAND_COLOR", self.app)
+        for name, text in self.js.items():
+            self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b(?![\w-])", text), [], name)
+            self.assertNotIn("BAND_COLOR", text, name)
 
     def test_the_day_is_four_tiles_not_rings(self):
         self.assertIn(".today-tiles", self.css)
@@ -32,55 +30,53 @@ class PageLookTests(unittest.TestCase):
                      ".influence-range.lower{stroke:var(--flag)}"):
             self.assertIn(name, self.css)
 
-    def test_zones_are_words_without_advice(self):
-        for line in ("Восстановление высокое по шкале WHOOP.", "Восстановление среднее по шкале WHOOP.",
-                     "Восстановление низкое по шкале WHOOP.", "Recovery is low on the WHOOP scale."):
-            self.assertIn(line, self.app)
+    def test_the_page_loads_the_five_scripts_in_order_and_nothing_inline(self):
+        self.assertEqual(re.findall(r'<script src="/([a-z]+\.js)"></script>', self.html), list(SCRIPTS))
+        self.assertNotRegex(self.html, r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=")
+        for view in ("about", "overview", "body", "charts", "medical", "labs", "agent"):
+            self.assertIn(f'id="view-{view}"', self.html)
+        self.assertIn('id="lang-pick"', self.html)
+
+    def test_no_words_are_written_into_the_scripts(self):
+        # Every visible word comes from web/lang: a Cyrillic or Spanish letter in a script means a word that
+        # skipped the dictionaries and would stay untranslated.
+        for name, text in self.js.items():
+            code = re.sub(r"(^|\s)//.*$", "", text, flags=re.M)  # comments may name things in any language
+            self.assertEqual(re.findall(r"[А-Яа-яЁёñáéíóú¿¡]+", code), [], name)
+
+    def test_zone_words_say_where_the_score_is_without_advice(self):
+        words = json.loads((WEB / "lang" / "ru.json").read_text(encoding="utf-8"))
+        zones = json.dumps(words["today"], ensure_ascii=False)
+        self.assertIn("по шкале", zones)
         for advice in ("лёгким", "отдохни", "take it easy", "rest day"):
-            self.assertNotIn(advice, self.app)
-
-    @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_usual_range_is_the_middle_half_of_the_four_weeks_before(self):
-        code = "\n".join([
-            "const dayMs = 86400000;",
-            "const addDays = (day, n) => new Date(Date.parse(day) + n * dayMs).toISOString().slice(0, 10);",
-            _block(self.app, "function usualRange("),
-            "const days = (n, from) => Array.from({length: n}, (_, i) => ({day: addDays(from, i), value: i + 1}));",
-            "const card = {spark: days(28, '2026-11-01').concat([{day: '2026-11-29', value: 999}, {day: '2026-10-01', value: -5}])};",
-            "console.log(JSON.stringify([usualRange(card, '2026-11-29'), usualRange({spark: days(6, '2026-11-20')}, '2026-11-29'),",
-            "  usualRange({spark: []}, '2026-11-29')]));",
-        ])
-        out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
-        full, few, empty = json.loads(out)
-        # 28 values 1..28 before the day; the day itself (999) and the day five weeks back (-5) are left out.
-        self.assertEqual(full, {"low": 7.75, "mid": 14.5, "high": 21.25})
-        self.assertIsNone(few)  # fewer than seven days: no usual range
-        self.assertIsNone(empty)
+            self.assertNotIn(advice, zones)
 
 
-# The whole page script, run in node with a stand-in for the browser, so its own functions can be called as they are.
+# The five page scripts run in one node context, like classic scripts in the browser, with a stand-in for the DOM.
+# use(code) picks a language from the real dictionaries, as loadWords does after reading /lang/<code>.json.
 HARNESS = r"""
-const vm = require("vm"), fs = require("fs");
-const stub = new Proxy(() => {}, { get: (_, key) => (key === "then" ? undefined : stub), apply: () => stub });
-const context = vm.createContext({ console, document: stub, window: stub, location: { hash: "" },
-  setInterval: () => 0, fetch: () => new Promise(() => {}) });
-vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
-console.log(JSON.stringify(vm.runInContext(process.argv[2], context)));
+const vm = require("vm"), fs = require("fs"), path = require("path");
+const [web, expression] = process.argv.slice(1);
+const stub = new Proxy(() => {}, { get: (_, key) => (key === "then" ? undefined : stub), apply: () => stub, set: () => true });
+const DICTS = {};
+for (const file of fs.readdirSync(path.join(web, "lang"))) DICTS[file.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(web, "lang", file), "utf8"));
+const context = vm.createContext({ console, document: stub, window: stub, location: { hash: "" }, Intl, DICTS,
+  setInterval: () => 0, setTimeout: () => 0, fetch: () => new Promise(() => {}) });
+for (const name of ["base.js", "charts.js", "figure.js", "pages.js", "app.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(web, name), "utf8"), context, { filename: name });
+}
+vm.runInContext("function use(code) { words = DICTS[code]; english = DICTS.en; lang = code; localeTag = DICTS[code]._meta.locale; zone = 'UTC'; return code; }", context);
+console.log(JSON.stringify(vm.runInContext(expression, context)));
 """
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class PageScriptTests(unittest.TestCase):
     def run_page(self, expression):
-        out = subprocess.run(["node", "-e", HARNESS, str(WEB / "app.js"), expression], capture_output=True, text=True, check=True)
+        out = subprocess.run(["node", "-e", HARNESS, str(WEB), expression], capture_output=True, text=True)
+        if out.returncode:
+            raise AssertionError(out.stderr)
         return json.loads(out.stdout)
-
-    def test_both_languages_have_the_same_texts(self):
-        ru, en = self.run_page("[Object.keys(TEXT.ru).sort(), Object.keys(TEXT.en).sort()]")
-        self.assertEqual(ru, en)
-        ru, en = self.run_page("[Object.keys(INS.ru).sort(), Object.keys(INS.en).sort()]")
-        self.assertEqual(ru, en)
-        self.assertEqual(*self.run_page("[Object.keys(TEXT.ru.habits), Object.keys(TEXT.en.habits)]"))
 
     def test_the_journal_opens_on_yesterday_until_three_in_the_afternoon(self):
         self.assertEqual(self.run_page("[defaultDay('2026-12-08', 9), defaultDay('2026-12-01', 14), defaultDay('2026-12-08', 15)]"),
@@ -93,34 +89,95 @@ class PageScriptTests(unittest.TestCase):
         self.assertEqual([habit["on"] for habit in model["habits"]], [False, True])
         self.assertEqual((model["kept"], model["none"], model["recent"], model["yesterday"]), (True, False, 2, "2026-12-07"))
         self.assertEqual(self.run_page(f"[journalModel({journal}, '2026-12-08').kept, journalModel(null, '2026-12-08').recent,"
-                                       " (lang = 'ru', TEXT.ru.journalStatus(2).split('.')[0]), TEXT.ru.journalStatus(0).split('.')[0]]"),
-                         [False, 0, "Отмечено 2 дня из последних 30", "Пока ни одного отмеченного дня"])
+                                       " (use('ru'), journalStatus(2).split('.')[0]), journalStatus(0).split('.')[0],"
+                                       " (use('en'), journalStatus(1).split('.')[0]), (use('es'), journalStatus(5).split('.')[0])]"),
+                         [False, 0, "Отмечено 2 дня из последних 30", "Пока ни одного отмеченного дня",
+                          "1 day of the last 30 marked", "5 días marcados de los últimos 30"])
+
+    def test_usual_range_is_the_middle_half_of_the_four_weeks_before(self):
+        code = ("(() => { const days = (n, from) => Array.from({length: n}, (_, i) => ({day: addDays(from, i), value: i + 1}));"
+                " const card = {spark: days(28, '2026-11-01').concat([{day: '2026-11-29', value: 999}, {day: '2026-10-01', value: -5}])};"
+                " return [usualRange(card, '2026-11-29'), usualRange({spark: days(6, '2026-11-20')}, '2026-11-29'),"
+                " usualRange({spark: []}, '2026-11-29')]; })()")
+        full, few, empty = self.run_page(code)
+        # 28 values 1..28 before the day; the day itself (999) and the day five weeks back (-5) are left out.
+        self.assertEqual(full, {"low": 7.75, "mid": 14.5, "high": 21.25})
+        self.assertIsNone(few)  # fewer than seven days: no usual range
+        self.assertIsNone(empty)
+
+    MORNING = ("{available: true, score: {metric: 'recovery_score', unit: '%', vendor: 'WHOOP', source: 'WHOOP'},"
+               " load: {unit: 'strain'}, inputs: {load: 'strain'}, influences: {factors: ["
+               "{key: 'habit', rule: {habit: 'alcohol'}, today: true, verdict: 'lower', digits: 1, diff: -30, low: -35, high: -25,"
+               "  spread: true, with: {days: 15, mean: 40}, without: {days: 15, mean: 70}},"
+               "{key: 'late_bed', rule: {usual: 23.5, hours: 1}, today: true, verdict: 'unclear', digits: 1, diff: -1, with: {mean: 1}, without: {mean: 2}},"
+               "{key: 'heavy_day', rule: {load: 14}, today: false, verdict: 'lower', digits: 1, diff: -9, with: {mean: 1}, without: {mean: 2}},"
+               "{key: 'short_sleep', rule: {minutes: 60, basis: 'need'}, today: null, verdict: 'higher', digits: 1, diff: 5, with: {mean: 1}, without: {mean: 2}},"
+               "{key: 'short_sleep', rule: {minutes: 60, basis: 'need'}, today: true, verdict: 'lower', digits: 1, diff: -8.6, with: {mean: 52.4}, without: {mean: 61}}]}}")
 
     def test_this_morning_gets_only_the_clear_facts_from_the_persons_own_days(self):
-        data = ("{available: true, score: {metric: 'recovery_score', unit: '%', vendor: 'WHOOP', source: 'WHOOP'},"
-                " load: {unit: 'strain'}, inputs: {load: 'strain'}, influences: {factors: ["
-                "{key: 'habit', rule: {habit: 'alcohol'}, today: true, verdict: 'lower', digits: 1, diff: -30, low: -35, high: -25,"
-                "  spread: true, with: {days: 15, mean: 40}, without: {days: 15, mean: 70}},"
-                "{key: 'late_bed', rule: {usual: 23.5, hours: 1}, today: true, verdict: 'unclear', digits: 1, diff: -1, with: {mean: 1}, without: {mean: 2}},"
-                "{key: 'heavy_day', rule: {load: 14}, today: false, verdict: 'lower', digits: 1, diff: -9, with: {mean: 1}, without: {mean: 2}},"
-                "{key: 'short_sleep', rule: {minutes: 60, basis: 'need'}, today: null, verdict: 'higher', digits: 1, diff: 5, with: {mean: 1}, without: {mean: 2}},"
-                "{key: 'short_sleep', rule: {minutes: 60, basis: 'need'}, today: true, verdict: 'lower', digits: 1, diff: -8.6, with: {mean: 52.4}, without: {mean: 61}}]}}")
-        ru = self.run_page(f"(lang = 'ru', morningNotes({data}))")
-        self.assertEqual(ru, ["Вчера: алкоголь — после таких дней твоё восстановление в среднем на 30,0 п. п. ниже (40,0% против 70,0%).",
-                              "Ночью сон короче нужного по WHOOP на 1 ч или больше — после таких дней твоё восстановление в среднем на 8,6 п. п. ниже (52,4% против 61,0%)."])
-        oura = data.replace("'recovery_score', unit: '%', vendor: 'WHOOP', source: 'WHOOP'",
-                            "'readiness_score', unit: '', vendor: 'Oura', source: 'Oura'")
-        self.assertEqual(self.run_page(f"(lang = 'en', morningNotes({oura}))")[0],
+        ru = self.run_page(f"(use('ru'), morningNotes({self.MORNING}))")
+        self.assertEqual(ru, ["Вчера: алкоголь — после таких дней твоё восстановление в среднем на 30,0\xa0п.\xa0п. ниже (40,0% против 70,0%).",
+                              "Ночью сон короче нужного по WHOOP на 1 ч или больше — после таких дней твоё восстановление в среднем на 8,6\xa0п.\xa0п. ниже (52,4% против 61,0%)."])
+        oura = self.MORNING.replace("'recovery_score', unit: '%', vendor: 'WHOOP', source: 'WHOOP'",
+                                    "'readiness_score', unit: '', vendor: 'Oura', source: 'Oura'")
+        self.assertEqual(self.run_page(f"(use('en'), morningNotes({oura}))")[0],
                          "Yesterday: alcohol — after such days your readiness is on average 30.0 points lower (40.0 against 70.0).")
+        self.assertEqual(len(self.run_page(f"(use('es'), morningNotes({self.MORNING}))")), 2)
         self.assertEqual(self.run_page("[morningNotes(null), morningNotes({available: false})]"), [[], []])
-        self.assertEqual(self.run_page("(lang = 'ru', INS.ru.rule({key: 'habit', rule: {habit: 'late_meal'}}, {}, 'WHOOP'))"),
+        self.assertEqual(self.run_page("(use('ru'), ruleLine({key: 'habit', rule: {habit: 'late_meal'}}, {}, 'WHOOP'))"),
                          "Накануне: ужин после 21:00 (журнал)")
 
-    def test_the_new_words_give_no_advice(self):
-        words = self.run_page("JSON.stringify([TEXT.ru.journalStatus(3), TEXT.en.journalStatus(3), TEXT.ru.foodHelp, TEXT.en.foodHelp,"
-                              " TEXT.ru.foodError, TEXT.en.foodError, INS.ru.journalNone, INS.en.journalNone])").lower()
-        for advice in ("стоит", "лучше", "советуем", "рекоменд", "норма", "should", "better", "recommend", "normal"):
-            self.assertNotIn(advice, words)
+    def test_the_words_give_no_advice_in_any_language(self):
+        advice = {"ru": ("стоит", "лучше", "советуем", "рекоменд", "норма"),
+                  "en": ("should", "better", "recommend", r"\bnormal\b"),
+                  "es": ("debería", "mejor", "recomend", r"\bnormal\b")}  # «normalmente» is just «usually»
+        for code, banned in advice.items():
+            # The vendors' own zone names (Oura's «Pay attention») are quoted as the vendor says them, so they are left out.
+            text = self.run_page(f"(use('{code}'), JSON.stringify([journalStatus(3), words.journal, words.food,"
+                                 f" morningNotes({self.MORNING}), words.insights.morning, {{...words.today, zone: 0, lineZone: 0}},"
+                                 f" words.about, words.records]))").lower()
+            text = re.sub(r"норм\w* (?:самой )?лаборатории", "", text)  # the lab's own reference range is a fact, not advice
+            for word in banned:
+                self.assertIsNone(re.search(word, text), (code, word))
+
+    def test_numbers_units_and_dates_follow_the_chosen_language(self):
+        out = self.run_page("['en', 'ru', 'es'].map((code) => (use(code), [unitText(81, 'kg', 1), unitText(84, 'cm', 1), kcal(2407),"
+                            " bpmText(62), span(481), fullDay('2026-12-08'), tr('units.days', {count: 5})]))")
+        en, ru, es = out
+        self.assertEqual(en[:3], ["81.0 kg", "84.0 cm", "2,407 kcal"])
+        self.assertEqual(ru[:2], ["81,0 кг", "84,0 см"])
+        self.assertEqual(es[:2], ["81,0 kg", "84,0 cm"])
+        self.assertEqual((en[5], ru[5], es[5]), ("8 December 2026", "8 декабря 2026 г.", "8 de diciembre de 2026"))
+        self.assertEqual((en[6], ru[6], es[6]), ("5 days", "5 дней", "5 días"))
+        self.assertTrue(all(line[3].startswith("62") for line in out))
+
+    def test_a_missing_word_falls_back_to_english_then_to_its_key(self):
+        self.assertEqual(self.run_page("(use('ru'), words = {...words, app: {}}, [tr('app.sources'), tr('no.such.key')])"),
+                         [self.run_page("(use('en'), tr('app.sources'))"), "no.such.key"])
+
+    def test_the_figure_is_whole_without_measurements_and_follows_the_ones_given(self):
+        out = self.run_page("(() => { const a = Figure.shape({}), b = Figure.shape(Figure.DEFAULTS),"
+                            " c = Figure.shape({height: 190, waist: 110}); const w = (g) => g.tapes.waist.pin[0];"
+                            " return [JSON.stringify(a) === JSON.stringify(b), a.H, c.H, w(c) > w(a), c.box.height > a.box.height,"
+                            " Figure.STATIONS]; })()")
+        same, height_a, height_c, wider, taller, stations = out
+        self.assertTrue(same)
+        self.assertEqual((height_a, height_c), (175, 190))
+        self.assertTrue(wider and taller)
+        self.assertEqual(stations, ["height", "neck", "chest", "waist", "hips", "upper_arm", "thigh", "calf"])
+
+    def test_a_period_is_summed_up_by_its_mean_and_range(self):
+        self.assertEqual(self.run_page("[Charts.periodSummary([4, 8, 6]), Charts.median([3, 1, 2]), Charts.periodSummary([])]"),
+                         [{"value": 6, "days": 3, "low": 4, "high": 8}, 2, {"value": None, "days": 0, "low": None, "high": None}])
+
+    def test_every_section_has_a_name_in_every_language_and_old_links_still_open(self):
+        out = self.run_page("[VIEWS, LEGACY, ['en', 'ru', 'es'].map((code) => (use(code), VIEWS.map((view) => tr(`nav.${view}`))))]")
+        views, legacy, names = out
+        self.assertEqual(views, ["about", "overview", "body", "charts", "medical", "labs", "agent"])
+        self.assertEqual(legacy, {"today": "charts", "connect": "agent"})
+        self.assertEqual(names[0], ["About me", "Overview", "Body", "Charts", "Medical record", "Labs", "Agent"])
+        for row in names:
+            self.assertFalse(any(name.startswith("nav.") for name in row), row)
 
 
 if __name__ == "__main__":

@@ -9,9 +9,15 @@ import math
 import random
 from datetime import date, datetime, time, timedelta
 
+from . import i18n
 from .timeutil import iso
 
-VIA = {"en": "MEALTH demo data, not a measurement", "ru": "демо-данные MEALTH (demo), не измерение"}
+# A made-up person for «About me»: nobody real, so the demo can show a name, an age and a figure.
+PROFILE = {"name": "Alex Rowan", "born": "1990-03-14"}
+# Their tape measurements in cm on three days (days before today); the waist and chest go down with the weight.
+TAPE = {110: {"height": 178, "chest": 103.5, "waist": 88.5, "hips": 101, "neck": 39.5, "upper_arm": 33, "thigh": 58, "calf": 38.5},
+        60: {"chest": 102, "waist": 86, "hips": 100, "neck": 39, "upper_arm": 32.5, "thigh": 57.5, "calf": 38.5},
+        12: {"chest": 101, "waist": 84, "hips": 99, "neck": 38.5, "upper_arm": 33, "thigh": 57, "calf": 38}}
 
 
 def rows(tz, days: int = 120, today: date | None = None, language: str = "en", food: bool = True) -> list:
@@ -23,7 +29,7 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
 
     def add(metric, value, unit, day, source, moment=None, kind="measured", note=None, when=None):
         row = {"metric": metric, "value": value, "unit": unit, "day": day.isoformat(), "source": source + " (demo)",
-               "via": VIA.get(language, VIA["en"]), "kind": kind}
+               "via": i18n.say(language, "demo.via"), "kind": kind}
         if moment:
             row["time"] = iso(datetime.combine(day, moment, tz))
         if when:
@@ -68,6 +74,8 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
                 kind="reported", note="final")
         if food and n == 0:  # today: a running total, not final yet
             add("eaten_kcal", 1240, "kcal", day, "Food diary", time(14, 30), kind="reported")
+        for metric, value in TAPE.get(n, {}).items():
+            add(metric, value, "cm", day, "Tape measure", time(8, 10), kind="reported")
     return out
 
 

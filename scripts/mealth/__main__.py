@@ -1,6 +1,6 @@
 """MEALTH command line. Run from the project folder (or set MEALTH_HOME):
 
-    python3 -m mealth init [--timezone Europe/Berlin] [--language ru|en]
+    python3 -m mealth init [--timezone Europe/Berlin] [--language en|ru|es|…] [--name "…"] [--born YYYY[-MM-DD]]
     python3 -m mealth status [--demo]
     python3 -m mealth connect oura|whoop|withings|garmin [--paste] [--no-sync]  (own Terminal; loads the first days)
     python3 -m mealth sync [oura whoop withings garmin] [--days 30]
@@ -8,6 +8,7 @@
     python3 -m mealth import-apple --find        (exports in Downloads and the top of iCloud Drive)
     python3 -m mealth guide [source]             (steps, values to paste, minutes, known pitfalls)
     python3 -m mealth food add --day YYYY-MM-DD --kcal N [--protein G ...] --source "..." [--final]
+    python3 -m mealth body add --day YYYY-MM-DD [--height CM] [--chest CM] [--waist CM] ... --source "tape measure"
     python3 -m mealth garmin inspect daily-summaries [--days 3]
     python3 -m mealth energy
     python3 -m mealth demo                       (fills data/demo.sqlite3 and data/demo-journal.json with labelled sample data)
@@ -23,8 +24,8 @@ import sys
 import time
 from pathlib import Path
 
+from . import body, energy, food_log, guide, i18n, metrics, oauth, records, services, state
 from . import config as config_module
-from . import energy, food_log, guide, oauth, services, state
 from .http import ApiError
 from .store import ProvenanceError, Store
 
@@ -43,14 +44,27 @@ def cmd_init(args, cfg):
         cfg.data["timezone"] = config_module.system_timezone()
     if args.language:
         cfg.data["language"] = args.language
+    profile = dict(cfg.data.get("profile") or {})
+    if args.name is not None:
+        profile["name"] = args.name.strip() or None
+    if args.born is not None:
+        if args.born and not config_module.BORN.match(args.born):
+            raise ValueError("--born expects YYYY or YYYY-MM-DD")
+        profile["born"] = args.born or None
+    cfg.data["profile"] = {key: value for key, value in profile.items() if value}
     cfg.tz  # raises for an unknown zone name
     cfg.save()
+    # data/ and records/ hold health data: never in git, also in a project made before records/ existed.
     gitignore = cfg.root / ".gitignore"
-    if not gitignore.exists():
-        gitignore.write_text("data/\n__pycache__/\n*.pyc\n")
+    lines = gitignore.read_text().splitlines() if gitignore.exists() else ["__pycache__/", "*.pyc"]
+    missing = [line for line in ("data/", "records/") if line not in lines]
+    if missing or not gitignore.exists():
+        gitignore.write_text("\n".join(missing + lines) + "\n")
+    records.create(cfg)
     Store(cfg.store_path)
     print(json.dumps({"project": str(cfg.root), "timezone": cfg.timezone_name, "language": cfg.language,
-                      "store": str(cfg.store_path)}, ensure_ascii=False, indent=1))
+                      "profile": cfg.profile, "store": str(cfg.store_path), "records": str(cfg.records_dir)},
+                     ensure_ascii=False, indent=1))
 
 
 def cmd_status(args, cfg):
@@ -212,6 +226,15 @@ def cmd_guide(args, cfg):
     return 0
 
 
+def cmd_body(args, cfg):
+    values = {key: getattr(args, key) for key in metrics.MEASUREMENTS if getattr(args, key) is not None}
+    rows = body.entries(args.day, values, args.source, cfg.tz)
+    rows = [row for row in rows if row["metric"] not in cfg.skipped()]
+    count = Store(cfg.store_path).add(rows)
+    print(json.dumps({"saved": count, "day": args.day, "values": {row["metric"]: row["value"] for row in rows},
+                      "source": args.source}, ensure_ascii=False))
+
+
 def cmd_energy(args, cfg):
     print(json.dumps(energy.summary(Store(cfg.store_path), cfg), ensure_ascii=False, indent=1))
 
@@ -267,7 +290,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("init")
     p.add_argument("--timezone")
-    p.add_argument("--language", choices=("ru", "en"))
+    p.add_argument("--language", choices=[item["code"] for item in i18n.available()])
+    p.add_argument("--name", help="the name «About me» shows; empty to remove")
+    p.add_argument("--born", help="birth date YYYY-MM-DD or year YYYY, for the age; empty to remove")
     p = sub.add_parser("status")
     p.add_argument("--demo", action="store_true", help="the demo store instead of the real one")
     p = sub.add_parser("connect")
@@ -293,13 +318,19 @@ def main(argv=None):
     f.add_argument("--source", required=True, help='where the total comes from, e.g. "ChatGPT · food diary"')
     f.add_argument("--reported-at", help="ISO time the total was stated (default: now)")
     f.add_argument("--final", action="store_true", help="the day is complete")
+    p = sub.add_parser("body")
+    b = p.add_subparsers(dest="action", required=True).add_parser("add")
+    b.add_argument("--day", required=True)
+    for key in metrics.MEASUREMENTS:
+        b.add_argument("--" + key.replace("_", "-"), dest=key, type=float, metavar="CM")
+    b.add_argument("--source", required=True, help='who measured, e.g. "tape measure" or "clinic"')
     p = sub.add_parser("garmin")
     g = p.add_subparsers(dest="action", required=True).add_parser("inspect")
     g.add_argument("endpoint")
     g.add_argument("--days", type=int, default=2)
     p = sub.add_parser("guide")
     p.add_argument("source", nargs="?")
-    p.add_argument("--lang", choices=("ru", "en"))
+    p.add_argument("--lang", choices=[item["code"] for item in i18n.available()])
     p.add_argument("--json", action="store_true")
     sub.add_parser("energy")
     sub.add_parser("demo")
@@ -314,7 +345,7 @@ def main(argv=None):
         parser.error("--days must be positive")
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
-               "import-apple": cmd_import_apple, "food": cmd_food, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
+               "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
                "demo": cmd_demo, "serve": cmd_serve, "services": cmd_services}[args.command]
     try:
         return handler(args, cfg) or 0

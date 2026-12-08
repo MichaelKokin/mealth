@@ -5,7 +5,7 @@ Vision Pro (developer.apple.com/healthkit, checked 2026-12-06). The general path
 
 ## Export (the person does this on the iPhone, ~5 minutes)
 
-`python3 -m mealth guide apple_health` prints these steps with minutes and pitfalls; the Connect page shows them too.
+`python3 -m mealth guide apple_health` prints these steps with minutes and pitfalls; the Agent page shows them too.
 
 1. Health → profile picture → Apps → each device's app → turn its data on (otherwise the export lacks it).
 2. Health → profile picture → **Export All Health Data** (the last button of the profile page; labels are translated
@@ -17,7 +17,7 @@ Vision Pro (developer.apple.com/healthkit, checked 2026-12-06). The general path
 `python3 -m mealth import-apple --find` lists `.zip` files from the last 14 days in exactly those two places (no
 wider search), with size, date and whether the file is still only in iCloud. The import recognises the export by its
 content (`<HealthData`), not by file names, which are localized. A file that is only an iCloud placeholder is
-downloaded first (`brctl download`); if it does not arrive, the Connect page says what to click.
+downloaded first (`brctl download`); if it does not arrive, the Agent page says what to click.
 
 Then: `python3 -m mealth import-apple "<path>/export.zip"`. Re-importing the same or a newer file is safe: rows are
 keyed by metric, day, time and source, so nothing doubles.

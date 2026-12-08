@@ -34,7 +34,7 @@ do not estimate meals the person did not log: a missing day stays missing.
 
 ## The food field on the page
 
-«Сегодня» has a food field in the day journal card, for a person with no app that writes to Apple Health. It writes
+«Charts» has a food field in the day journal card, for a person with no app that writes to Apple Health. It writes
 the same rows as `food add`, with the source «Diary on the MEALTH page» («Дневник на странице MEALTH»):
 
 - **A bare number** (`1900`, `1 900 ккал`, `1,900 kcal`) is the calories of the day chosen on the card (yesterday or

@@ -143,8 +143,8 @@ class GuideTests(unittest.TestCase):
         self.assertEqual(values["Privacy Policy"], "http://localhost:9123/privacy")
         self.assertEqual(values["Scopes"], "daily heartrate spo2")
 
-    def test_both_languages_are_complete(self):
-        for language in ("ru", "en"):
+    def test_every_language_is_complete(self):
+        for language in ("ru", "en", "es"):
             page = guide.for_page(self.config, language)
             for name, source in page.items():
                 self.assertTrue(source["adds"] and source["name"], (language, name))
@@ -310,7 +310,7 @@ class ConnectEndpointTests(unittest.TestCase):
         self.assertEqual(response.status, 403)
 
     def test_static_files(self):
-        for path in ("/", "/app.js", "/style.css", "/heart.svg"):
+        for path in ("/", "/base.js", "/charts.js", "/figure.js", "/pages.js", "/app.js", "/style.css", "/heart.svg", "/lang/en.json"):
             response, body = self.get(path)
             self.assertEqual(response.status, 200, path)
             self.assertTrue(body)

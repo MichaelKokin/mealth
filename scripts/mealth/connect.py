@@ -1,4 +1,4 @@
-"""The Connect page's data: every source with its status, the step the person is on, and how to fix an error.
+"""The Agent page's data: every source with its status, the step the person is on, and how to fix an error.
 
 Statuses:
     connected — data arrives (the last sync or import worked);
@@ -12,27 +12,14 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from . import guide, keychain, state
+from . import guide, i18n, keychain, state
 from .timeutil import parse_time
 
 ACCOUNTS = {"oura": ("MEALTH Oura", "oauth"), "whoop": ("MEALTH WHOOP", "oauth"),
             "withings": ("MEALTH Withings", "oauth"), "garmin": ("MEALTH Garmin", "personal-api")}
 
-FIXES = {
-    "needs_authorization": ("Доступ отозван или истёк. Подключи заново в Терминале:", "Access was revoked or expired. Connect again in Terminal:"),
-    "needs_key": ("Ключ Garmin истёк или удалён. Создай новый ключ и подключи его:", "The Garmin key expired or was deleted. Create a new key and connect it:"),
-    "scope": ("Производитель отказал (403): не выданы права или закончилась подписка. Проверь подписку и подключи заново, оставив все галочки:",
-              "The vendor refused (403): a permission was not granted or the membership lapsed. Check the membership and connect again with every box ticked:"),
-    "rate_limit": ("Слишком много запросов. MEALTH попробует снова сам через 15 минут.", "Too many requests. MEALTH retries by itself in 15 minutes."),
-    "network": ("Нет связи с производителем. Проверь интернет; MEALTH попробует снова.", "No connection to the vendor. Check the internet; MEALTH will retry."),
-    "deferred": ("Мак был в полусне. MEALTH обновит, когда Мак проснётся.", "The Mac was half asleep. MEALTH updates once it is awake."),
-    "icloud": ("Файл ещё в iCloud. В Finder открой iCloud Drive и нажми облачко рядом с файлом, потом импортируй снова.",
-               "The file is still in iCloud. In Finder open iCloud Drive, click the cloud next to the file, then import again."),
-    "not_an_export": ("Это не экспорт Apple Health. Нужен zip из «Здоровья» целиком, без распаковки.",
-                      "This is not an Apple Health export. Use the zip from Health as it is, not unpacked."),
-    "no_map": ("Ключ подключён. Агент ещё не сопоставил поля Garmin — это его шаг.", "The key is connected. The agent has not mapped Garmin's fields yet — that's its step."),
-    "other": ("Последняя попытка не удалась. Попроси агента посмотреть `python3 -m mealth sync`.", "The last attempt failed. Ask the agent to look at `python3 -m mealth sync`."),
-}
+FIXES = ("needs_authorization", "needs_key", "scope", "rate_limit", "network", "deferred", "icloud", "not_an_export",
+         "no_map", "other")  # what went wrong; the words are in the language dictionaries under «fix»
 RECONNECT = {"needs_authorization", "needs_key", "scope"}
 
 
@@ -86,8 +73,7 @@ def status(config, store, pulse_path=None, now: datetime | None = None, has=_has
             info.update(_one(name, entry, config, store, pulse_path, now, has))
         error = info.get("error")
         if error:
-            ru, en = FIXES.get(error, FIXES["other"])
-            info["fix"] = ru if language == "ru" else en
+            info["fix"] = i18n.say(language, "fix." + (error if error in FIXES else "other"))
             if error in RECONNECT:
                 info["fix_command"] = f'cd "{command["project"]}" && python3 -m mealth connect {name}'
         result[name] = {**pages[name], **info}

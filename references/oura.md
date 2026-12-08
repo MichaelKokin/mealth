@@ -1,6 +1,6 @@
 # Oura Ring — Oura API v2
 
-**Leading the person:** `python3 -m mealth guide oura` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Connect page (`/#connect`) shows the same with «Copy» buttons.
+**Leading the person:** `python3 -m mealth guide oura` prints each step with minutes, the exact click path, ready-to-copy values with this Mac's ports, and the known pitfalls; check those before asking. The Agent page (`/#agent`) shows the same with «Copy» buttons.
 
 Checked 2026-12-06 against the official OpenAPI spec (`cloud.ouraring.com/v2/static/json/openapi-1.43.json`, the
 spec behind https://cloud.ouraring.com/v2/docs) and https://cloud.ouraring.com/docs/authentication.

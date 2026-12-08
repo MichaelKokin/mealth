@@ -23,7 +23,7 @@ a Python package (`scripts/mealth`, standard library only, Python 3.9+), a Bluet
 - **One action at a time.** Before it, one line: `Step 2 of 6 · ~3 min` and *why* in one sentence. Then the exact
   clicks and the values to copy. Never several actions in one message, never "read the docs", never send them to a
   file or to this skill.
-- **Check pitfalls before you ask.** Before any person action, run `python3 -m mealth guide <source> --lang <ru|en>`
+- **Check pitfalls before you ask.** Before any person action, run `python3 -m mealth guide <source> --lang <code>`
   in their project folder. It prints the steps with minutes, exact click paths, ready-to-copy values (with the real
   ports) and known pitfalls. Check every pitfall you can check from the Mac yourself first (ports, Python, a file
   already in Downloads, an iCloud placeholder, the membership question). Mention only the pitfalls that apply.
@@ -31,10 +31,10 @@ a Python package (`scripts/mealth`, standard library only, Python 3.9+), a Bluet
   line what you saw. If it failed, say what to do next; do not ask them to investigate.
 - **Use their waiting time.** While the iPhone prepares the export, you install and start the page. While a sync
   runs, you prepare the next step.
-- **The Connect page.** Once the page runs, tell the person once: `http://127.0.0.1:<port>/#connect` shows every
+- **The Agent page.** Once the page runs, tell the person once: `http://127.0.0.1:<port>/#agent` shows every
   source with its status (connected / your turn / agent's turn / error and its fix), buttons to the vendor pages, and
   «Copy» buttons for every value a form asks for. It is the copy surface for vendor forms, not homework.
-- Speak the person's language. Short sentences.
+- Speak the person's language, the one they chose for the page. Short sentences.
 
 ## Rules that never bend
 
@@ -69,13 +69,17 @@ a Python package (`scripts/mealth`, standard library only, Python 3.9+), a Bluet
 
 Ask everything in **one** message with sensible defaults, so the person can answer in a few words:
 
-1. Folder (suggest `~/MEALTH`), page language, and the time zone you found — "right?"
+1. Folder (suggest `~/MEALTH`), the time zone you found — "right?" — and the page language: English (the default),
+   Russian or Spanish, or any other they name (you add it, see «Languages» below).
 2. What they wear or step on: ring, watch, band, chest strap, scale, cuff, glucose sensor (brand, model if known).
    iPhone or Android.
 3. Which numbers matter: sleep, weight and body fat, resting pulse and HRV, steps, calories, recovery/readiness.
 4. Food diary: none / an app that writes to Apple Health / an AI chat / notes.
 5. Anything not to show, or not to collect at all. Not to show → `"hide"` (the rows stay in the store); not to
    collect → `"skip"` (importers and syncs drop it before the store).
+6. For «About me», all optional: the name to show, the birth year or date (for the age), and the height and any tape
+   measurements they know (neck, chest, waist, hips, upper arm, thigh, calf). The figure on «About me» is drawn from
+   these numbers; without them it shows an average outline and says what it needs.
 
 Ask a follow-up only when the answer changes the plan (an Oura membership, whether a strap broadcasts pulse). Whether
 a device already writes to Apple Health does not need asking: the export shows it, every record names its source.
@@ -106,24 +110,30 @@ Show a table with a "your time" column from `mealth guide`, for example:
 Promise actions and waiting separately, never one sum, and add ~1 minute per source for comparing three cards.
 Add: what will run in the background (if anything), where the data lives (`<project>/data/`, never in git), the
 Keychain item names, how to undo each part, and the total "your time". Start only after "yes". Write the chosen
-sources, in order, into `mealth.json` as `"plan"`: the Connect page follows it.
+sources, in order, into `mealth.json` as `"plan"`: the Agent page follows it.
 
 ## Step 3 — First numbers (target ≤ 15 min of their time)
 
 1. **Install the core** (seconds, no person time):
    ```bash
    mkdir -p <project> && rsync -a --exclude __pycache__ <this-skill>/scripts/mealth <project>/
-   cd <project> && python3 -m mealth init --timezone <Zone/Name> --language <ru|en>
+   cd <project> && python3 -m mealth init --timezone <Zone/Name> --language <code> --name "<name>" --born <YYYY-MM-DD>
    ```
-   Write the plan's choices into `mealth.json` (`references/configuration.md`): `plan`, ports if taken, `prefer`,
-   `hide`, `skip`.
+   `--name` and `--born` only if given (an empty value removes them later). `init` also creates `records/medical` and
+   `records/labs` and keeps `data/` and `records/` out of git. Write the plan's choices into `mealth.json`
+   (`references/configuration.md`): `plan`, ports if taken, `prefer`, `hide`, `skip`. Measurements the person told
+   you go in as they said them, with the day they were taken and where they come from:
+   ```bash
+   python3 -m mealth body add --day <YYYY-MM-DD> --height 178 --waist 84 --source "tape measure"
+   ```
+   (`--chest --hips --neck --upper_arm --thigh --calf`, all in cm). A scale's weight and body fat come from the scale.
 2. **Ask for the export right away** — the iPhone needs minutes to prepare it. `python3 -m mealth guide apple_health`
    gives the steps: turn on the device apps in Health → Export All Health Data → AirDrop to the Mac. **While it
    prepares**, start the page with `python3 -m mealth serve` in your own background shell and give the person the
-   link with `#connect`.
+   link with `#agent`.
 3. **Import:** `python3 -m mealth import-apple --find` lists exports in Downloads and iCloud Drive with size and age;
    then `python3 -m mealth import-apple <file>`. It finds the data by content (names are localized), downloads an
-   iCloud placeholder first, prints progress, and records the result for the Connect page.
+   iCloud placeholder first, prints progress, and records the result for the Agent page.
 4. **Check, then let the person compare.** Confirm the import by its counts, sources and dates. Point the person to
    three cards on the page (each shows its source and date) and ask whether they match the vendor's app. Note the
    stopwatch time: these are the first real numbers.
@@ -132,7 +142,7 @@ sources, in order, into `mealth.json` as `"plan"`: the Connect page follows it.
 
 For each: `python3 -m mealth guide <source>`, check its pitfalls (membership, form fields, redirect, scopes), then
 lead the person step by step. The redirect address is `http://localhost:<callback_port>/callback` (default 8781);
-every value is also on the Connect page with a «Copy» button. The person runs `python3 -m mealth connect <source>`
+every value is also on the Agent page with a «Copy» button. The person runs `python3 -m mealth connect <source>`
 in their own Terminal; it saves the keys and loads the first days right there. You check `status` (count and
 dates; if the first load failed, run `python3 -m mealth sync <source>` yourself) and ask the
 person to compare three cards on the page with the vendor's app.
@@ -151,22 +161,62 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 
 ## Step 6 — Hand over
 
-- Open `http://127.0.0.1:<port>/`. Check: the day's tiles (morning score, sleep, load, food), each over
-  the person's own usual range, every card with source and date, partial days marked, calculations marked, the
-  Connect page all green or with an honest error and its fix.
+- Open `http://127.0.0.1:<port>/`. Check «About me» (the figure with a pin per measurement, the profile card), then
+  «Charts»: the day's tiles (morning score, sleep, load, food), each over the person's own usual range, every card
+  with source and date, partial days marked, calculations marked. The Agent page is all green or shows an honest
+  error and its fix.
+- Show the person where medical documents and lab results go: «Medical record» and «Labs» name their folder
+  (`records/medical`, `records/labs`) with a «Copy the path» button, and list the files found there. This version
+  lists the files and does not read them; do not open them or paste them into the chat unless the person asks
+  about a specific one.
 - With a morning score (WHOOP recovery, Oura readiness, Garmin Body Battery) the page also shows «Charge», «What is
   different today» and «What goes with …» (`references/insights.md`): what each source gives, what is skipped and
   why. Apple Health alone has no morning score, so these cards stay hidden; say so instead of promising them.
-- Show the day journal under the tiles once: one tap per habit for yesterday or today, «none of these» when nothing
+- Show the day journal under the tiles on «Charts» once: one tap per habit for yesterday or today, «none of these» when nothing
   happened, since an unmarked day does not count. The marks are the person's own; never mark them yourself.
 - Tell the person where the data is, the Keychain item names, how to revoke each vendor app, how to remove services,
   and that deleting the project folder removes everything local. Leave a short `README.md` in their folder with the
   commands they will use again.
 - Show the stopwatch table «step · what the person did · minutes» and the total.
 
+## The page
+
+One header with the sections, the live pulse when a strap sends it, and the language menu.
+
+| Section | What it shows |
+| --- | --- |
+| About me | a figure drawn from the height and tape measurements, and a card: body (height, weight, BMI, body fat), measurements, today live (pulse, steps, calories, morning score), sleep |
+| Overview | what the years-long view will hold, and right now: days of device data and the files in each records folder |
+| Body | every measurement as a card; a card opens its history with the source of each reading, and how to add one |
+| Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all |
+| Medical record, Labs | what goes in the folder, what will appear, the folder path, and the files already there |
+| Agent | the sources, their status, steps and the values to copy |
+
+Older links `#today` and `#connect` open «Charts» and «Agent».
+
+## Languages
+
+Every word of the page, the guide and the terminal output lives in `scripts/mealth/web/lang/<code>.json`; English
+(`en.json`) is the reference, Russian and Spanish ship with it. The choice is kept in `mealth.json` (`language`), and
+the header's menu changes it. Numbers, dates and units are written by `Intl` in that language.
+
+To add a language the person asks for (say German):
+
+1. Copy `en.json` to `de.json` in this skill's `scripts/mealth/web/lang/` (an IETF code: `de`, `pt-BR`).
+2. Translate every value; keep every key, every `{placeholder}` and the order of list items. A value with `one` and
+   `other` is a plural: give it the language's own CLDR categories (`one`, `few`, `many`, `other` as the language has
+   them). Set `_meta.name` to the language's own name (`Deutsch`) and `_meta.locale` (`de-DE`).
+3. Run this skill's tests: they check that the new file has every key in the same shape with the same
+   placeholders. Then copy it into the project's `mealth/web/lang/` and run `python3 -m mealth init --language de`
+   there, or pick it in the page's menu.
+
+A key the translation lacks falls back to English, so a half-done file still works. The terminal's guide uses a small
+plural table for English, Russian and Spanish (`i18n.plural_form`); for a language with other plural rules, add them
+there too.
+
 ## When something fails
 
-The Connect page shows the error and its fix; `data/state.json` holds the last result per source.
+The Agent page shows the error and its fix; `data/state.json` holds the last result per source.
 
 - `needs_authorization` → token revoked or expired: the person runs `connect` again.
 - `scope` (HTTP 403) → a scope was not granted, or the Oura membership lapsed. `rate_limit` (429) → wait.

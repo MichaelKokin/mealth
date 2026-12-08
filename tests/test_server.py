@@ -90,7 +90,7 @@ class ServerTests(unittest.TestCase):
         import struct
         response, body = self.get("/decor/grain.svg")
         self.assertEqual((response.status, response.getheader("Content-Type")), (200, "image/svg+xml"))
-        for name in ("pulse", "ribbon", "pearls"):
+        for name in ("pulse", "ribbon", "pearls", "heart", "capsule", "drop"):
             response, body = self.get(f"/decor/{name}.webp")
             self.assertEqual((response.status, response.getheader("Content-Type")), (200, "image/webp"))
             chunks, i = [], 12
@@ -175,6 +175,43 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.post("/api/summary", {})[0], 404)
         self.assertEqual(self.store.rows("eaten_kcal"), before)
         self.assertNotIn(today, json.loads(self.get("/api/journal")[1])["days"])
+
+    def test_the_page_scripts_and_dictionaries_are_served(self):
+        _, page = self.get("/")
+        for name in server.SCRIPTS:
+            self.assertIn(f'src="/{name}"'.encode(), page)
+            response, body = self.get(f"/{name}")
+            self.assertEqual((response.status, response.getheader("Content-Type").split(";")[0]), (200, "text/javascript"), name)
+        response, body = self.get("/lang/es.json")
+        self.assertEqual((response.status, json.loads(body)["_meta"]["locale"].split("-")[0]), (200, "es"))
+        for path in ("/lang/xx.json", "/lang/../server.py", "/lang/%2e%2e/i18n.json", "/lang/en"):
+            self.assertEqual(self.get(path)[0].status, 404, path)
+        data = json.loads(self.get("/api/summary")[1])
+        self.assertEqual([item["code"] for item in data["languages"]], ["en", "es", "ru"])
+        self.assertEqual(data["profile"], {"name": None, "born": None})
+
+    def test_the_language_picked_in_the_header_is_kept(self):
+        try:
+            self.assertEqual(self.post("/api/language", {"language": "es"}), (200, {"language": "es"}))
+            self.assertEqual(json.loads((self.config.root / "mealth.json").read_text())["language"], "es")
+            data = json.loads(self.get("/api/summary")[1])
+            self.assertEqual((data["language"], {c["metric"]: c["label"] for c in data["cards"]}["weight"]), ("es", "Peso"))
+            for bad in ({"language": "xx"}, {"language": "../en"}, {"language": 7}, {}):
+                self.assertEqual(self.post("/api/language", bad)[0], 400, bad)
+            self.assertEqual(self.post("/api/language", {"language": "en"}, origin="http://evil.example")[0], 403)
+            self.assertEqual(self.config.language, "es")
+        finally:
+            self.config.data["language"] = "ru"
+            self.config.save()
+
+    def test_records_are_listed_without_their_contents(self):
+        folder = self.config.records_dir / "medical"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "letter.pdf").write_bytes(b"%PDF-1.4 demo letter")
+        data = json.loads(self.get("/api/records")[1])
+        self.assertEqual([item["name"] for item in data["medical"]["files"]], ["letter.pdf"])
+        self.assertNotIn("demo letter", json.dumps(data))
+        self.assertFalse(data["labs"]["exists"])
 
     def today(self):
         return datetime.now(self.config.tz).date().isoformat()

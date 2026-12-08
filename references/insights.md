@@ -55,7 +55,7 @@ training are skipped, and the page says so.
 
 ## The day's tiles above them
 
-«Сегодня» opens with up to four tiles: the morning score, sleep, load (WHOOP strain on its 0–21 scale; without WHOOP,
+«Charts» opens with up to four tiles: the morning score, sleep, load (WHOOP strain on its 0–21 scale; without WHOOP,
 steps, or else active calories) and food. Each is a number over a line: the band is the person's own usual range, the
 25th to 75th percentile of the 28 days before that day (needs 7), the dot is the day's value (hollow when the latest
 value is from an earlier day), the tick is the food target. Everything is drawn in the page's one accent colour; only
@@ -76,7 +76,7 @@ in `data/journal.json` (0600, written atomically under a lock; the demo uses `da
 - A habit of day D goes with the score of the morning D + 1, by the same Welch comparison and the same 10/10 minimum
   as the other factors. A habit never marked in the period gets no row. Until a single evening is kept, the card says
   that habits appear once the person starts marking them.
-- **«From your own data»** under the day's line on «Сегодня» lists only factors with `today: true` and a clear
+- **«From your own data»** under the day's line on «Charts» lists only factors with `today: true` and a clear
   difference (lower or higher), as facts about the person's own days: «Вчера: ужин после 21:00 — после таких дней
   твоя готовность в среднем на 4,6 балла ниже (68,0 против 72,6)». Unclear and too-small comparisons say nothing
   there, and nothing tells the person what to do.

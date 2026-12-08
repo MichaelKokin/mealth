@@ -11,6 +11,8 @@ source through its official path, and shows every number with where it came from
 - Your data and keys stay on your Mac: the page runs at `127.0.0.1`, secrets go to the macOS Keychain.
 - With WHOOP, Oura or Garmin the page also compares this morning with your own past days: the charge, what is
   different today, and what goes with your recovery. These are associations, not causes.
+- The page speaks English, Russian or Spanish (a menu in the header), and your agent can add any other language by
+  translating one dictionary file.
 
 ![The demo page with synthetic data](examples/demo.png)
 
@@ -58,7 +60,7 @@ agent checks the vendor's current official docs; if there is no official API, it
 **Your time is the measure.** The first real numbers reach the page after about 15 minutes of your actions; the
 whole main setup takes under an hour. The agent leads one step at a time: before each it says "Step 2 of 6 · ~3 min"
 and why, after it checks the result itself. It starts with the Apple Health export: years of history, no keys, no
-developer sites. It adds an API only when it gives something Health lacks. The Connect page shows each source's
+developer sites. It adds an API only when it gives something Health lacks. The Agent page shows each source's
 status, buttons to the vendor pages and a «Copy» button for every value a form asks for.
 
 You answer a few questions, sign in to vendor sites, export from the iPhone, type secrets into **your own
@@ -75,9 +77,25 @@ settings, deleting, publishing.
 - For APIs: a free developer app or personal key at the vendor (the agent tells you what to click).
 - For live pulse: Xcode Command Line Tools (`swiftc`) and a device that broadcasts standard Bluetooth heart rate.
 
+## The page
+
+| Section | What it shows |
+| --- | --- |
+| About me | a figure drawn from your height and tape measurements (not a photo), and a card with your body, measurements, today live and sleep |
+| Overview | your years at a glance: what it will hold, and right now how many days of device data and documents are in |
+| Body | every measurement as a card; tap one for its history and the source of each reading |
+| Charts | the day's tiles, the day journal, food, pulse and calories, then charts by group for 7 days up to all time |
+| Medical record | doctor letters, discharge summaries, imaging reports, vaccinations: the folder they go in and the files found |
+| Labs | lab results as the lab sent them: the folder they go in and the files found |
+| Agent | your sources, their status, the next step and the values to copy into vendor forms |
+
+Tell the agent your height and measurements ("178 cm, waist 84") and it adds them with the day and where they come
+from (`python3 -m mealth body add`). Medical documents and lab results go into `records/medical` and `records/labs`
+in your MEALTH folder. They stay on your Mac and are never added to git.
+
 ## Day journal and food
 
-Under the day's tiles on «Today» sits the day journal: eight habits (alcohol, dinner after 21:00, coffee after
+Under the day's tiles on «Charts» sits the day journal: eight habits (alcohol, dinner after 21:00, coffee after
 14:00, screen in bed, daytime nap, sauna, high stress, feeling ill). One tap marks a habit for yesterday or today, a
 second tap clears it; days up to two weeks back can be marked. If none of them happened, tap «None of these»: an
 unmarked day does not count. Once there are at least 10 days with a habit and 10 without, «What goes with …» shows
@@ -91,6 +109,13 @@ Type the chosen day's calories (`1900`) or paste the chat's line whole:
 `ДНЕВНИК … съедено …` works too). The line names its own day, and there may be several. These are the same records
 `python3 -m mealth food add` writes; the latest one for a day counts. The journal is `data/journal.json`, food goes
 into the store, all of it only on this Mac.
+
+## Languages
+
+English is the default; Russian and Spanish come with it. The agent asks during setup, and the header's menu
+switches any time (the choice is kept in `mealth.json`). Every word lives in `scripts/mealth/web/lang/<code>.json`.
+To get another language, ask your agent: it copies the English file, translates it, and the tests check that no key
+is missing. Numbers, dates and units follow the chosen language.
 
 ## Try the page without any devices
 
@@ -107,6 +132,7 @@ Open `http://127.0.0.1:8780/`. Every demo number is labelled "demo".
 SKILL.md              the instructions your agent follows
 references/           one file per source: official API, auth, fields; plus the rules
 scripts/mealth/       the dashboard: store, importers, API clients, energy balance, morning readouts, local page
+scripts/mealth/web/   the page, its language dictionaries (lang/) and decorations
 scripts/pulse/        Bluetooth heart-rate receiver for macOS (Swift) and its installer
 tests/                python3 -m unittest discover -s tests
 examples/             a sample mealth.json

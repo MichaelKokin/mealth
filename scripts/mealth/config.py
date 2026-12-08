@@ -1,17 +1,20 @@
 """Project settings in mealth.json, written by the agent after the interview with the person.
 
-The project folder holds the code (mealth/), the settings (mealth.json) and the data (data/, never in git).
+The project folder holds the code (mealth/), the settings (mealth.json), the data (data/) and the person's own medical
+records and lab results (records/); data/ and records/ are never in git.
 """
 from __future__ import annotations
 
 import copy
 import json
 import os
+import re
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULTS = {
-    "language": "ru",
+    "language": "en",
+    "profile": {},
     "timezone": None,
     "port": 8780,
     "callback_port": 8781,
@@ -20,6 +23,8 @@ DEFAULTS = {
     "hide": [],
     "skip": [],
 }
+
+BORN = re.compile(r"^(19|20)[0-9]{2}(-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]))?$")
 
 
 def system_timezone() -> str:
@@ -85,7 +90,24 @@ class Config:
 
     @property
     def language(self) -> str:
-        return "en" if self.data.get("language") == "en" else "ru"
+        """Any language with a dictionary in web/lang; English otherwise."""
+        from . import i18n
+        code = self.data.get("language")
+        return code if i18n.known(code) else i18n.DEFAULT
+
+    @property
+    def profile(self) -> dict:
+        """What «About me» shows besides the measurements: a name and the birth date (or year), both optional."""
+        value = self.data.get("profile")
+        value = value if isinstance(value, dict) else {}
+        name, born = value.get("name"), value.get("born")
+        return {"name": name.strip()[:80] if isinstance(name, str) and name.strip() else None,
+                "born": born if isinstance(born, str) and BORN.match(born) else None}
+
+    @property
+    def records_dir(self) -> Path:
+        """Medical records and lab results the person puts here for the agent: never in git, never sent anywhere."""
+        return self.root / "records"
 
     @property
     def data_dir(self) -> Path:

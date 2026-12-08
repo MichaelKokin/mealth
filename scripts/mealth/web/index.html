@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -8,15 +8,23 @@
 <link rel="icon" href="/heart.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body data-view="today">
+<body data-view="about">
 <header class="top">
-  <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true"></span><span>MEALTH</span></a>
-  <nav id="nav"><a href="#today" id="nav-today"></a><a href="#connect" id="nav-connect"></a></nav>
-  <a class="pulse-chip" id="pulse-chip" href="#today" hidden><span class="chip-heart" id="chip-heart" aria-hidden="true"></span><b id="chip-bpm"></b><small id="chip-unit"></small></a>
+  <a class="brand" href="#about"><span class="brand-mark" aria-hidden="true"></span><span>MEALTH</span></a>
+  <nav id="nav"></nav>
+  <div class="top-tools">
+    <a class="pulse-chip" id="pulse-chip" href="#charts/heart" hidden><span class="chip-heart" id="chip-heart" aria-hidden="true"></span><b id="chip-bpm"></b><small id="chip-unit"></small></a>
+    <select id="lang-pick" class="lang-pick"></select>
+  </div>
 </header>
 <div class="demo" id="demo" hidden></div>
-<main class="wrap" id="view-today"></main>
-<main class="wrap" id="view-connect" hidden></main>
+<main class="wrap view-about" id="view-about"></main>
+<main class="wrap" id="view-overview" hidden></main>
+<main class="wrap" id="view-body" hidden></main>
+<main class="wrap" id="view-charts" hidden></main>
+<main class="wrap" id="view-medical" hidden></main>
+<main class="wrap" id="view-labs" hidden></main>
+<main class="wrap" id="view-agent" hidden></main>
 <footer class="wrap sources">
   <h3 id="sources-title"></h3>
   <ul id="sources"></ul>
@@ -26,6 +34,10 @@
   <div class="detail-head"><h2 id="detail-title"></h2><button id="detail-close" type="button" class="ghost">×</button></div>
   <div id="detail-body"></div>
 </dialog>
+<script src="/base.js"></script>
+<script src="/charts.js"></script>
+<script src="/figure.js"></script>
+<script src="/pages.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
