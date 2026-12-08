@@ -19,7 +19,7 @@ MEALTH — скилл для Claude Code или Codex. Отдайте его с�
 **Claude Code**
 
 ```bash
-git clone <repository-url> ~/.claude/skills/mealth
+git clone https://github.com/MichaelKokin/mealth.git ~/.claude/skills/mealth
 ```
 
 Потом в Claude Code: *«Собери мне MEALTH»*.
@@ -27,7 +27,7 @@ git clone <repository-url> ~/.claude/skills/mealth
 **Codex**
 
 ```bash
-git clone <repository-url> ~/.agents/skills/mealth
+git clone https://github.com/MichaelKokin/mealth.git ~/.agents/skills/mealth
 ```
 
 Потом в Codex: `$mealth` или *«Собери мне MEALTH»*. Codex находит скиллы и в папке проекта `.agents/skills/`.
@@ -95,6 +95,10 @@ scripts/pulse/        приёмник Bluetooth-пульса для macOS (Swif
 tests/                python3 -m unittest discover -s tests
 examples/             пример mealth.json
 ```
+
+## Лицензия
+
+[MIT](LICENSE).
 
 ## Это не медицинское изделие
 

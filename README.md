@@ -19,7 +19,7 @@ source through its official path, and shows every number with where it came from
 **Claude Code**
 
 ```bash
-git clone <repository-url> ~/.claude/skills/mealth
+git clone https://github.com/MichaelKokin/mealth.git ~/.claude/skills/mealth
 ```
 
 Then in Claude Code: *"Set up MEALTH for me"*.
@@ -27,7 +27,7 @@ Then in Claude Code: *"Set up MEALTH for me"*.
 **Codex**
 
 ```bash
-git clone <repository-url> ~/.agents/skills/mealth
+git clone https://github.com/MichaelKokin/mealth.git ~/.agents/skills/mealth
 ```
 
 Then in Codex: `$mealth` or *"Set up MEALTH for me"*. Codex also finds skills in a project's `.agents/skills/`.
@@ -94,6 +94,10 @@ scripts/pulse/        Bluetooth heart-rate receiver for macOS (Swift) and its in
 tests/                python3 -m unittest discover -s tests
 examples/             a sample mealth.json
 ```
+
+## License
+
+[MIT](LICENSE).
 
 ## Not a medical device
 
