@@ -112,6 +112,7 @@ h1{font:300 clamp(36px,5vw,56px)/1.05 var(--font);letter-spacing:-.02em;margin-t
 .card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .card h2{font:500 16px/1.25 var(--font)}
 .card-source,.card-detail{font-size:12.5px;color:var(--quiet);margin-top:3px}
+.card-detail.card-warn{color:var(--warn)}
 .big{font:200 clamp(44px,6vw,64px)/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:10px}
 .big small{font-size:15px;font-weight:400;letter-spacing:0;color:var(--soft);margin-left:6px}
 .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:500;letter-spacing:.02em;color:var(--accent);background:var(--wash);vertical-align:middle}

@@ -12,7 +12,7 @@ from pathlib import Path
 from .timeutil import iso, utc_now
 
 ERRORS = ("needs_authorization", "needs_key", "scope", "membership", "rate_limit", "network", "deferred",
-          "icloud", "not_an_export", "no_map", "other")
+          "icloud", "not_an_export", "no_map", "no_files", "other")
 
 
 def path(config) -> Path:

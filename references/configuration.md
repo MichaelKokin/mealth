@@ -12,6 +12,9 @@ secrets: tokens and keys live in the Keychain. A full example: `examples/mealth.
 | `callback_port` | the OAuth return address `http://localhost:<port>/callback` | 8781 |
 | `sources.<name>.enabled` | `sync` with no names syncs every enabled API source | set by `connect` |
 | `sources.apple_health.export_path` | absolute path of `export.zip`; the background job re-imports when it changes | none |
+| `sources.apple_health.places` | folders where `import-apple --auto` and its background job look for a new export | Downloads and the top of iCloud Drive |
+| `sources.apple_live.folders` | folders with Health Auto Export JSON files ([apple-health.md](apple-health.md)) | the app's own iCloud folders |
+| `sources.apple_live.enabled` | `false` stops `sync` from reading Health Auto Export files | read when the folder exists |
 | `sources.garmin.map` | how Garmin reply fields become metrics ([garmin.md](garmin.md)) | none: Garmin sync refuses to guess |
 | `prefer.<metric>` | which sources or routes the page shows first for that metric, in order; `"*"` applies to every metric without its own list | the most recent reading |
 | `skip` | metric keys never collected: importers and syncs drop them before the store, e.g. `["skin_temp_deviation"]` | `[]` |

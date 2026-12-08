@@ -119,6 +119,17 @@ def looks_like_export(path: Path) -> bool:
         return False
 
 
+# AirDrop puts files in Downloads; the iPhone's "Save to Files → iCloud Drive" puts them at its top level.
+PLACES = ("~/Downloads", "~/Library/Mobile Documents/com~apple~CloudDocs")
+
+
+def places(config) -> list:
+    """Where exports are looked for: mealth.json "sources": {"apple_health": {"places": [...]}}, else Downloads and
+    the top of iCloud Drive."""
+    named = config.source("apple_health").get("places")
+    return [str(item) for item in named] if isinstance(named, list) and named else list(PLACES)
+
+
 def find_exports(places, days: int = 14, now: float | None = None) -> list:
     """Zip files with an Apple Health export in exactly these folders (not their subfolders), newest first."""
     now = now or time.time()

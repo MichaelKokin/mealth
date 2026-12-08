@@ -16,7 +16,11 @@ ROOT = _path.ROOT
 
 
 def run(args, home, check=True):
-    env = {**os.environ, "MEALTH_HOME": str(home), "PYTHONPATH": str(ROOT / "scripts")}
+    # A home of its own next to the project: the commands look in ~/Downloads, iCloud Drive and the Health Auto Export
+    # folder, and a test must never read the real ones.
+    fake_home = Path(home).parent / "home"
+    fake_home.mkdir(exist_ok=True)
+    env = {**os.environ, "MEALTH_HOME": str(home), "PYTHONPATH": str(ROOT / "scripts"), "HOME": str(fake_home)}
     result = subprocess.run([sys.executable, "-m", "mealth", *args], capture_output=True, text=True, env=env,
                             cwd=home, timeout=60)
     if check and result.returncode:

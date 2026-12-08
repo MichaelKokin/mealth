@@ -170,6 +170,11 @@ class Store:
                 result.append(_pick(rows, prefer_for(metric)))
             return result
 
+    def last_days(self) -> dict:
+        """The last day each route brought: {"Apple Health export": "2026-11-25", "Health Auto Export": "2026-12-07"}."""
+        with closing(self._connect()) as db:
+            return dict(db.execute("SELECT route, max(day) FROM observations GROUP BY route").fetchall())
+
     def sources(self) -> list:
         with closing(self._connect()) as db:
             return [dict(row) for row in db.execute(

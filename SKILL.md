@@ -40,7 +40,8 @@ a Python package (`scripts/mealth`, standard library only, Python 3.9+), a Bluet
 
 1. **The data stays on this Mac.** The page listens on `127.0.0.1` only. Do not upload, sync to a cloud, paste health
    data into web tools, or add analytics. Do not search the disk for health files: `import-apple --find` looks only
-   in Downloads and the top of iCloud Drive, where the export lands. Whatever you read goes to your model
+   in Downloads and the top of iCloud Drive, where the export lands, and `sync` reads only Health Auto Export's own
+   iCloud folder. Whatever you read goes to your model
    provider, so read as little health data as you can: check results by counts, source names and dates (`status`,
    the import summary), and let the person compare the actual values on the local page, not in the chat.
 2. **Secrets live in the macOS Keychain.** The person types Client Secrets and API keys in *their own Terminal*
@@ -131,9 +132,10 @@ sources, in order, into `mealth.json` as `"plan"`: the Agent page follows it.
    gives the steps: turn on the device apps in Health → Export All Health Data → AirDrop to the Mac. **While it
    prepares**, start the page with `python3 -m mealth serve` in your own background shell and give the person the
    link with `#agent`.
-3. **Import:** `python3 -m mealth import-apple --find` lists exports in Downloads and iCloud Drive with size and age;
-   then `python3 -m mealth import-apple <file>`. It finds the data by content (names are localized), downloads an
-   iCloud placeholder first, prints progress, and records the result for the Agent page.
+3. **Import:** `python3 -m mealth import-apple --auto` imports the newest export in Downloads or at the top of iCloud
+   Drive (`--find` lists them; `import-apple <file>` takes one exact file). It finds the data by content (names are
+   localized), downloads an iCloud placeholder first, prints progress, and records the result for the Agent page.
+   With the services on, a later export is imported by itself as soon as it lands.
 4. **Check, then let the person compare.** Confirm the import by its counts, sources and dates. Point the person to
    three cards on the page (each shows its source and date) and ask whether they match the vendor's app. Note the
    stopwatch time: these are the first real numbers.
@@ -151,6 +153,9 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 
 ## Step 5 — Optional parts
 
+- **Apple Health every day** → `python3 -m mealth guide apple_live`, `references/apple-health.md`. The paid iPhone app
+  Health Auto Export writes each day to iCloud; `sync` reads those files by itself, so the page stays fresh without
+  exports. Offer it when the person wants that; the files pass through iCloud, so only with their consent.
 - **Food diary** → `references/food-diary.md`. Without an app that writes to Apple Health, the page's food field takes
   the day's calories or a pasted «ДНЕВНИК …» line from a chat; show it to the person once.
 - **Calories spent by energy balance** → `references/energy-balance.md` (≥7 complete diary days and ≥6 weigh-in days

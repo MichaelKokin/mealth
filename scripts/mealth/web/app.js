@@ -97,14 +97,14 @@ function todayModel(cards, energy) {
     const range = usualRange(steps, steps.day);
     tiles.push({ name: tr("today.tileSteps"), value: whole(steps.value), detail: range ? tr("today.usually", { value: whole(range.mid) }) : tr("today.stepsWord"),
       row: steps, now: steps.value, max: Math.max(10000, steps.value, range ? range.high : 0) * 1.15, usual: range, old: stale(steps),
-      partial: steps.day === today });
+      partial: unfinished(steps) });
     if (steps.day === today) lines.push(range ? tr("today.lineStepsUsual", { value: whole(steps.value), usual: whole(range.mid) })
       : tr("today.lineSteps", { value: whole(steps.value) }));
   } else if (fresh(cards.active_kcal)) {
     const active = cards.active_kcal, range = usualRange(active, active.day);
     tiles.push({ name: active.label, value: whole(active.value), detail: range ? tr("today.usually", { value: kcal(range.mid) }) : tr("today.activeKcal"),
       row: active, now: active.value, max: Math.max(800, active.value, range ? range.high : 0) * 1.15, usual: range, old: stale(active),
-      partial: active.day === today });
+      partial: unfinished(active) });
     if (active.day === today) lines.push(range ? tr("today.lineActiveUsual", { value: kcal(active.value), usual: kcal(range.mid) })
       : tr("today.lineActive", { value: kcal(active.value) }));
   }
@@ -687,7 +687,7 @@ function chartCard(card, rows, from, until) {
   node.dataset.metric = card.metric;
   const points = rows.filter((row) => row.day >= from && row.day <= until && Number.isFinite(row.value) && row.source)
     .map((row) => ({ t: Date.parse(row.day), v: row.value, day: row.day, source: row.source,
-      open: row.day === today || row.note === "day not over" }));
+      open: unfinished(row) }));
   const title = el("button", "chart-title", card.label);
   title.type = "button";
   title.addEventListener("click", () => openDetail(card));
@@ -846,14 +846,18 @@ function sourceCard(name, info) {
     el("div", null, el("h2", null, info.name), el("p", "devices", info.devices)),
     el("div", "source-status", el("span", `pill ${status}`, tr(`agent.status.${status}`)), el("span", "source-progress", progress))));
   if (status === "connected") {
-    const bits = [info.last_ok ? (info.rows ? tr("agent.dataFromRows", { day: relDay(info.last_ok.slice(0, 10)), rows: tr("app.rows", { count: info.rows }) })
+    // Daily files say when the last one came; the time of the last read would look like fresh data.
+    const bits = [info.last_ok && !info.last_file ? (info.rows ? tr("agent.dataFromRows", { day: relDay(info.last_ok.slice(0, 10)), rows: tr("app.rows", { count: info.rows }) })
       : tr("agent.dataFrom", { day: relDay(info.last_ok.slice(0, 10)) })) : null,
-    info.exported_at ? tr("agent.exportFrom", { day: shortDay(info.exported_at.slice(0, 10)) }) : null].filter(Boolean);
+    info.exported_at ? tr("agent.exportFrom", { day: shortDay(info.exported_at.slice(0, 10)) }) : null,
+    info.last_file ? tr("agent.liveFrom", { day: `${relDay(zoneDay(info.last_file))}, ${fmtTime(info.last_file)}` }) : null].filter(Boolean);
     if (bits.length) node.append(el("p", "card-detail", bits.join(" · ")));
+    if (info.stale) node.append(el("p", "card-detail card-warn", tr("agent.liveStale")));
     if (info.found_sources && info.found_sources.length) node.append(el("p", "card-detail", tr("agent.foundIn", { list: info.found_sources.join(", ") })));
   }
   node.append(el("div", "facts", el("p", null, el("b", null, tr("agent.adds") + ". "), info.adds),
     info.needs ? el("p", null, el("b", null, tr("agent.needs") + ". "), info.needs) : null));
+  if (status === "agent" && info.waiting) node.append(el("p", "card-detail", tr("agent.liveWaiting", { count: info.waiting })));
   if (status === "error") {
     const fix = el("div", "fix", el("h3", null, tr("agent.fixTitle")), el("p", null, info.fix));
     if (info.fix_command) fix.append(copyRow(tr("app.terminal"), info.fix_command));

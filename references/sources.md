@@ -33,7 +33,8 @@ page again and adjust if it changed. "Not verified" means we did not find it sta
 
 | Path | Person does | Agent does |
 | --- | --- | --- |
-| Apple Health export | taps Export on the iPhone, saves the zip to iCloud Drive or AirDrops it | `import-apple` |
+| Apple Health export | taps Export on the iPhone, saves the zip to iCloud Drive or AirDrops it | `import-apple --auto` (or the service, by itself) |
+| Apple Health every day | installs Health Auto Export (paid automations) and turns on one automation to iCloud Drive | nothing: `sync` reads the files |
 | OAuth API (Oura, WHOOP, Withings) | creates a free developer app on the vendor site, types Client ID / Secret in Terminal, presses Allow | `connect` instructions, `sync`, checks |
 | Garmin Personal API | creates a personal API key, pastes it in Terminal | `garmin inspect`, writes the mapping, `sync` |
 | Bluetooth pulse | turns on broadcast on the device, allows Bluetooth for "MEALTH Pulse" | builds and installs the receiver |

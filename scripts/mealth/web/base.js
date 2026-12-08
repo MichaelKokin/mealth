@@ -100,6 +100,11 @@ const fullDay = (day) => dateText(day, { day: "numeric", month: "long", year: "n
 function fmtTime(iso) {
   return iso ? new Date(iso).toLocaleTimeString(localeTag, { hour: "2-digit", minute: "2-digit", timeZone: zone }) : "";
 }
+// A total that was still growing: today's, or a day an export or a daily file caught before it ended.
+const unfinished = (row) => Boolean(row) && (row.day === today || /(^|; )day not over$/.test(row.note || ""));
+// The day of an ISO moment in the person's own zone, as YYYY-MM-DD.
+const zoneDay = (iso) => (iso ? new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit",
+  day: "2-digit" }).format(new Date(iso)) : "");
 function relDay(day) {
   if (day === today) return tr("app.today");
   if (day === addDays(today, -1)) return tr("app.yesterday");

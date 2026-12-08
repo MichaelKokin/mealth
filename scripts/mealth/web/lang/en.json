@@ -592,6 +592,9 @@
     "Device history comes from the Agent page: an Apple Health export alone gives years at once"
    ],
    "devices": "Device data: {days} since {date}",
+   "appleLive": "Apple Health every day: last data {day}",
+   "appleExport": "Apple Health: export of {date}",
+   "appleOld": "Apple Health: the last export is of {date}. Fresh data every day without exports: Health Auto Export →",
    "noDevices": "Device data: none yet",
    "medical": "Medical record: {files}",
    "labs": "Labs: {files}"
@@ -651,6 +654,12 @@
   "dataFrom": "Latest data {day}",
   "dataFromRows": "Latest data {day} · {rows}",
   "exportFrom": "export of {day}",
+  "liveFrom": "last file {day}",
+  "liveStale": "no new file for over two days: open Health Auto Export on the iPhone",
+  "liveWaiting": {
+   "one": "{count} file downloading from iCloud",
+   "other": "{count} files downloading from iCloud"
+  },
   "foundIn": "Found in the export: {list}",
   "fixTitle": "What happened and how to fix it",
   "formsTitle": "Addresses for vendor forms",
@@ -701,7 +710,7 @@
      "why": "The file is hundreds of megabytes: AirDrop is faster than mail or messengers."
     },
     {
-     "do": "Agent: import-apple --find, then import-apple <file>; checks counts, sources and dates, and asks you to compare three cards on the page with the devices' apps."
+     "do": "Agent: import-apple --auto imports the newest export from Downloads or iCloud Drive; checks counts, sources and dates, and asks you to compare three cards on the page with the devices' apps. With the services on, a new export is imported by itself as soon as it lands."
     }
    ],
    "pitfalls": [
@@ -710,9 +719,35 @@
     "Fallback: Save to Files → iCloud Drive. The file then passes through iCloud: only with the person's consent, and delete it from iCloud after the import.",
     "A file in iCloud Drive may not be downloaded to the Mac yet: import-apple downloads it.",
     "On an iPhone in another language the files have other names: the import finds the data by its content.",
-    "The export is a snapshot. For fresh data without re-exporting, connect the device's API.",
+    "The export is a snapshot. Fresh data every day: Health Auto Export (next card) or the device's API.",
     "Oura writes to Health only if the Oura app allows it: menu ☰ → Settings → Data sharing: Apple Health → Connect to Health. Sleep with stages, heart rate and steps go there; night HRV and readiness only through the Oura API.",
     "Withings scales write to Health from the Withings app: Profile → gear → Export health data to Apple Health. Accounts created after 13 October 2026 need Withings+ for that — then the free path is the Withings API."
+   ]
+  },
+  "apple_live": {
+   "name": "Apple Health every day",
+   "devices": "The same as Apple Health: iPhone, Apple Watch and everything that writes to Health",
+   "adds": "Yesterday's and today's steps, sleep, heart and weight without a new export. The iPhone puts a file in iCloud by itself; MEALTH picks it up by itself.",
+   "needs": "An iPhone and the Health Auto Export app; its automations are a paid feature.",
+   "steps": [
+    {
+     "do": "On the iPhone install Health Auto Export and let it read Health: turn on all categories.",
+     "why": "Health is read by an app on the iPhone; MEALTH cannot reach it."
+    },
+    {
+     "do": "In the app: Automations → new automation → iCloud Drive. Format JSON, data Health Metrics (all), aggregation on; turn the automation on. Any name will do.",
+     "why": "Every day the app puts a file in its iCloud folder, and MEALTH finds it on this Mac by itself: nothing to copy or paste."
+    },
+    {
+     "do": "Agent: sync apple_live; checks the last file, the days and the sources. With the services on, this then runs every 15 minutes by itself."
+    }
+   ],
+   "pitfalls": [
+    "Automations are the app's paid part. Without them only its manual export is left, and then the full Health export is simpler.",
+    "iOS runs automations when it chooses: files may come late or several at once. The Agent page shows when the last one came.",
+    "The files pass through iCloud (Apple's servers): only with the person's consent.",
+    "iCloud may move old files off the Mac. MEALTH reads each file once and keeps its numbers; a new file still in iCloud is downloaded by itself.",
+    "With aggregation the app merges devices minute by minute without counting twice: such steps are signed «Apple Health», with the devices in the note."
    ]
   },
   "oura": {
@@ -892,6 +927,7 @@
   "icloud": "The file is still in iCloud. In Finder open iCloud Drive, click the cloud next to the file, then import again.",
   "not_an_export": "This is not an Apple Health export. Use the zip from Health as it is, not unpacked.",
   "no_map": "The key is connected. The agent has not mapped Garmin's fields yet — that's its step.",
+  "no_files": "No Health Auto Export files on this Mac yet. Check that the automation is on and writes to iCloud Drive; the first file comes after its first run.",
   "other": "The last attempt failed. Ask the agent to look at `python3 -m mealth sync`."
  }
 }

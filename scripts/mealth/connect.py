@@ -19,7 +19,7 @@ ACCOUNTS = {"oura": ("MEALTH Oura", "oauth"), "whoop": ("MEALTH WHOOP", "oauth")
             "withings": ("MEALTH Withings", "oauth"), "garmin": ("MEALTH Garmin", "personal-api")}
 
 FIXES = ("needs_authorization", "needs_key", "scope", "rate_limit", "network", "deferred", "icloud", "not_an_export",
-         "no_map", "other")  # what went wrong; the words are in the language dictionaries under «fix»
+         "no_map", "no_files", "other")  # what went wrong; the words are in the language dictionaries under «fix»
 RECONNECT = {"needs_authorization", "needs_key", "scope"}
 
 
@@ -93,6 +93,17 @@ def _one(name, entry, config, store, pulse_path, now, has) -> dict:
         if entry.get("ok"):
             return {"status": "connected", "step": 4, "exported_at": entry.get("exported_at"),
                     "found_sources": entry.get("sources", [])}
+        return {"status": "waiting", "step": 0}
+    if name == "apple_live":
+        steps = len(guide.sources(config)[name]["steps"])
+        if error:
+            return {"status": "error", "error": error, "step": 1, "last_file": entry.get("last_file")}
+        if entry.get("ok"):
+            hours = _age_hours(entry.get("last_file"), now)
+            return {"status": "connected", "step": steps, "last_file": entry.get("last_file"),
+                    "last_day": entry.get("last_day"), "stale": hours is not None and hours > 48}
+        if entry.get("waiting"):
+            return {"status": "agent", "step": steps - 1, "waiting": entry.get("waiting")}
         return {"status": "waiting", "step": 0}
     if name in ACCOUNTS:
         saved = has(name)

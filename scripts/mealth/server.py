@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import connect, demo, energy, food_log, i18n, insights, journal, metrics, pulse, records
 from .store import Store
-from .timeutil import iso, utc_now
+from .timeutil import iso, parse_time, utc_now
 
 WEB = Path(__file__).resolve().parent / "web"
 SCRIPTS = ("base.js", "charts.js", "figure.js", "pages.js", "app.js")  # in this order: each may use the ones before
@@ -52,10 +52,22 @@ def summary(store: Store, config) -> dict:
                                  catalog.index(card["metric"]) if card["metric"] in catalog else 999))
     plan = config.data.get("plan") or []
     demo_mode = getattr(config, "demo", False)
+    apple = {}
+    if not demo_mode:  # how fresh Apple Health is: the last export and the last daily file
+        from . import state
+        routes = store.last_days()
+        exported = (state.load(config).get("apple_health") or {}).get("exported_at")
+        try:
+            apple = {"export": parse_time(exported).astimezone(config.tz).date().isoformat() if exported else None,
+                     "live": routes.get("Health Auto Export")}
+        except ValueError:
+            apple = {"export": None, "live": routes.get("Health Auto Export")}
+        if not apple["export"] and routes.get("Apple Health export"):
+            apple["export"] = routes["Apple Health export"]
     return {"language": language, "languages": i18n.available(), "timezone": config.timezone_name,
             "generated_at": iso(utc_now()), "today": today.isoformat(),
             "groups": [{"key": key, "label": i18n.say(language, "groups." + key)} for key in metrics.GROUPS],
-            "cards": cards, "sources": store.sources(), "demo": demo_mode,
+            "cards": cards, "sources": store.sources(), "demo": demo_mode, "apple": apple,
             "profile": demo.PROFILE if demo_mode else config.profile,
             "food_field": (not plan or "food" in plan) and "eaten_kcal" not in config.skipped() | hidden}
 

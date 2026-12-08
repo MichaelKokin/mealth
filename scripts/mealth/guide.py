@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from . import i18n
 
-ORDER = ("apple_health", "oura", "garmin", "withings", "whoop", "pulse", "food")
+ORDER = ("apple_health", "apple_live", "oura", "garmin", "withings", "whoop", "pulse", "food")
 
 
 def _t(key: str, params: dict | None = None) -> dict:
@@ -66,6 +66,30 @@ def sources(config) -> dict:
                 _t("apple_health.pitfalls.5"),
                 _t("apple_health.pitfalls.6"),
                 _t("apple_health.pitfalls.7"),
+            ],
+        },
+        "apple_live": {
+            "name": _t("apple_live.name"),
+            "devices": _t("apple_live.devices"),
+            "adds": _t("apple_live.adds"),
+            "needs": _t("apple_live.needs"),
+            "steps": [
+                {"who": "person", "minutes": 2, "url": "https://apps.apple.com/app/id1115567069",
+                 "do": _t("apple_live.steps.0.do"),
+                 "why": _t("apple_live.steps.0.why")},
+                {"who": "person", "minutes": 3,
+                 "do": _t("apple_live.steps.1.do"),
+                 "why": _t("apple_live.steps.1.why")},
+                {"who": "agent", "minutes": 1,
+                 "do": _t("apple_live.steps.2.do"),
+                 "check": "python3 -m mealth sync apple_live"},
+            ],
+            "pitfalls": [
+                _t("apple_live.pitfalls.0"),
+                _t("apple_live.pitfalls.1"),
+                _t("apple_live.pitfalls.2"),
+                _t("apple_live.pitfalls.3"),
+                _t("apple_live.pitfalls.4"),
             ],
         },
         "oura": {

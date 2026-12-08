@@ -22,9 +22,11 @@ downloaded first (`brctl download`); if it does not arrive, the Agent page says 
 Then: `python3 -m mealth import-apple "<path>/export.zip"`. Re-importing the same or a newer file is safe: rows are
 keyed by metric, day, time and source, so nothing doubles.
 
-To re-import automatically whenever the person replaces the file, set
-`"sources": {"apple_health": {"export_path": "<absolute path to export.zip>"}}` in `mealth.json`; the `services`
-command then installs a launchd job that watches that file (only after the person agrees).
+`python3 -m mealth import-apple --auto` imports the newest export in those two places, once: a file already imported
+(same size and time) is left alone, and with nothing there it prints nothing. That is what the background job runs:
+`services install --yes` (only after the person agrees) adds `local.mealth.apple`, which watches Downloads and the top
+of iCloud Drive and imports a new export as soon as it lands. Other folders: `"sources": {"apple_health": {"places":
+["~/…"]}}`. To watch one exact file instead, set `"sources": {"apple_health": {"export_path": "<absolute path>"}}`.
 
 ## What is imported
 
@@ -45,9 +47,36 @@ counted under `unknown_unit:…` in the result and skipped, never guessed.
 
 ## Things to tell the person
 
-- The export is a snapshot. Without an API, the page is as fresh as the last export.
+- The export is a snapshot: the page is as fresh as the last export, unless Health Auto Export sends the days
+  after it (below) or an API does.
 - Several sources often write the same thing (iPhone and watch steps). They stay separate; choose with `prefer`.
 - A device's app decides what it writes to Health. Check on the iPhone: Health → profile → Apps → <app> → which
   types are turned on. Body fat must be on for the energy balance.
-- Third-party apps can push Health data to files automatically (for example Health Auto Export). That would need a
-  new adapter, is paid software, and sends data through the app; offer it only if the person asks.
+
+## Every day: Health Auto Export (`apple_live`)
+
+Apple gives no way to read Health from a Mac every day. The iPhone app Health Auto Export can: an automation writes
+the day's data as JSON to iCloud Drive (files named like `HealthAutoExport-2026-12-05.json`). Its automations are a
+paid feature, and the files pass through iCloud, so offer it when the person wants Apple data fresh without exports,
+and only with their consent. `python3 -m mealth guide apple_live` prints the steps.
+
+- **Where MEALTH reads:** the app's own iCloud folder, one subfolder per automation
+  (`~/Library/Mobile Documents/iCloud~com~ifunography~HealthExport/Documents/<automation>/`), and nothing else.
+  Other folders: `"sources": {"apple_live": {"folders": ["~/…"]}}`. `"enabled": false` turns it off.
+- **When:** `python3 -m mealth sync` reads it whenever that folder exists (also `sync apple_live` alone); the `sync`
+  service does it every 15 minutes. Each file is read once per version (its time and size are kept in
+  `data/apple-live.json`), so iCloud may move old files off the Mac. A new file that is still only in iCloud is
+  asked for (`brctl download`) and read on the next run.
+- **Devices merged by the app:** with aggregation on, the app adds up devices minute by minute without counting twice
+  and names a shared minute "Apple Watch|iPhone". Such a metric becomes one stream, source `Apple Health`, with the
+  devices in its note. Without aggregation each device keeps its own row, as in the export.
+- **Unfinished days:** a file written before its day ended marks that day `day not over`; the next file of that day
+  replaces the numbers and clears the mark. Charts leave such a day out of averages.
+- **Read:** `step_count`, `active_energy`, `basal_energy_burned` (sums); `heart_rate` (the minute averages),
+  `resting_heart_rate`, `heart_rate_variability` (SDNN), `respiratory_rate`, `blood_oxygen_saturation` (means);
+  `weight_body_mass`, `body_fat_percentage`, `lean_body_mass`, `body_mass_index`, `height`, `waist_circumference`
+  (every reading with its time); `sleep_analysis` (the nightly summary: hours asleep, on the day of waking). Other
+  metrics are ignored; an unknown unit is counted, never guessed. `via` is "Health Auto Export YYYY-MM-DD", the day
+  the file was written.
+- The Agent page shows when the last file came and warns after two days without one: iOS runs automations when it
+  chooses, so files may come late or several at once.

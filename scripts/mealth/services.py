@@ -2,7 +2,10 @@
 
     local.mealth.dashboard — keeps the page running on 127.0.0.1
     local.mealth.sync      — runs `python3 -m mealth sync` every 15 minutes
-    local.mealth.apple     — imports export.zip whenever that file changes (only if a path is configured)
+    local.mealth.apple     — imports a new export.zip as soon as it lands in Downloads or at the top of iCloud Drive
+                             (or, when a path is configured, whenever that file changes)
+
+The sync also reads Health Auto Export files from iCloud when that app writes them, so Apple Health stays fresh.
 
 `python3 -m mealth services print` shows the plists without installing anything.
 """
@@ -36,6 +39,10 @@ def plists(config, python: str = sys.executable) -> dict:
     export = config.source("apple_health").get("export_path")
     if export:
         result["apple"] = job("apple", ["import-apple", export, "--if-changed"], WatchPaths=[export])
+    else:
+        from .sources import apple_health
+        watched = [str(Path(place).expanduser()) for place in apple_health.places(config)]
+        result["apple"] = job("apple", ["import-apple", "--auto"], WatchPaths=watched)
     return result
 
 

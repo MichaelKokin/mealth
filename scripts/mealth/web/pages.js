@@ -86,7 +86,8 @@ function ageOn(born, day) {
 function cardStat(card, icon, href, extra = {}) {
   if (!card) return null;
   return { label: card.label, icon, parts: valueParts(card), spark: card.spark, href,
-    title: `${card.source} · ${fullDay(card.day)}`, note: card.day === today ? null : relDay(card.day), ...extra };
+    title: `${card.source} · ${fullDay(card.day)}`,
+    note: card.day === today ? null : relDay(card.day) + (card.summed && unfinished(card) ? ` · ${tr("app.partial")}` : ""), ...extra };
 }
 
 // ——— «About me»: the figure on the left, one glass card of current numbers on the right ———
@@ -296,8 +297,14 @@ function renderRecords(kind) {
     const first = sources.map((s) => s.first_day).filter(Boolean).sort()[0];
     const span = first ? Math.round((Date.parse(today) - Date.parse(first)) / dayMs) + 1 : 0;
     const count = (info) => tr("records.files", { count: info && info.files ? info.files.length : 0 });
+    // Apple Health: the daily files when they come, else the last export, and a pointer to fresh data when it is old.
+    const apple = (summaryData && summaryData.apple) || {};
+    const appleLine = apple.live ? nowLine("calendar", tr("records.overview.appleLive", { day: relDay(apple.live) }), "#agent")
+      : apple.export ? nowLine("calendar", tr(apple.export < addDays(today, -3) ? "records.overview.appleOld"
+        : "records.overview.appleExport", { date: fullDay(apple.export) }), "#agent") : null;
     const now = el("article", "card record-card record-status", el("h2", null, tr("records.nowTitle")),
       nowLine("beats", first ? tr("records.overview.devices", { days: tr("units.days", { count: span }), date: fullDay(first) }) : tr("records.overview.noDevices"), "#charts"),
+      appleLine,
       nowLine("pill", tr("records.overview.medical", { files: count(records.medical) }), "#medical"),
       nowLine("flask", tr("records.overview.labs", { files: count(records.labs) }), "#labs"));
     parts.push(el("div", "record-grid", listCard(tr("records.whatTitle"), trList("records.overview.what")),

@@ -3,9 +3,11 @@
     python3 -m mealth init [--timezone Europe/Berlin] [--language en|ru|es|…] [--name "…"] [--born YYYY[-MM-DD]]
     python3 -m mealth status [--demo]
     python3 -m mealth connect oura|whoop|withings|garmin [--paste] [--no-sync]  (own Terminal; loads the first days)
-    python3 -m mealth sync [oura whoop withings garmin] [--days 30]
+    python3 -m mealth sync [oura whoop withings garmin apple_live] [--days 30]
+                                                 (apple_live: Health Auto Export files in iCloud, read when present)
     python3 -m mealth import-apple path/to/export.zip [--if-changed]
     python3 -m mealth import-apple --find        (exports in Downloads and the top of iCloud Drive)
+    python3 -m mealth import-apple --auto        (imports the newest of those if it is new; what the service runs)
     python3 -m mealth guide [source]             (steps, values to paste, minutes, known pitfalls)
     python3 -m mealth food add --day YYYY-MM-DD --kcal N [--protein G ...] --source "..." [--final]
     python3 -m mealth body add --day YYYY-MM-DD [--height CM] [--chest CM] [--waist CM] ... --source "tape measure"
@@ -30,6 +32,7 @@ from .http import ApiError
 from .store import ProvenanceError, Store
 
 SOURCES = ("oura", "whoop", "withings", "garmin")
+LOCAL = ("apple_live",)  # read from files on this Mac, no account and no key
 
 
 def _adapter(name):
@@ -110,15 +113,19 @@ FIRST_SYNC_DAYS = {"oura": 90, "whoop": 90, "withings": 365}
 def cmd_sync(args, cfg):
     store = Store(cfg.store_path, skip=cfg.skipped())
     from .sources.garmin import NeedsKey
-    unknown = [name for name in args.sources if name not in SOURCES]
+    unknown = [name for name in args.sources if name not in SOURCES + LOCAL]
     if unknown:
         raise ValueError("unknown source: " + ", ".join(unknown))
-    names = args.sources or [name for name in cfg.enabled_sources() if name in SOURCES]
+    names = args.sources or [name for name in cfg.enabled_sources() if name in SOURCES] + \
+        (["apple_live"] if _apple_live_wanted(cfg) else [])
     if not names:
         print("No API sources enabled in mealth.json. Apple Health is imported with import-apple.")
         return 0
     status = 0
     for name in names:
+        if name == "apple_live":
+            status = max(status, _sync_apple_live(store, cfg))
+            continue
         def token_for(provider):
             return oauth.access_token(provider, cfg.data_dir)
         try:
@@ -149,15 +156,52 @@ def cmd_sync(args, cfg):
     return status
 
 
-# AirDrop puts files in Downloads; the iPhone's "Save to Files → iCloud Drive" puts them at its top level.
-EXPORT_PLACES = ("~/Downloads", "~/Library/Mobile Documents/com~apple~CloudDocs")
+def _apple_live_wanted(cfg) -> bool:
+    """Health Auto Export is read when the person planned it, turned it on, or its iCloud folder is on this Mac."""
+    from .sources import health_auto_export as live
+    entry = cfg.source("apple_live")
+    if entry.get("enabled") is False:
+        return False
+    return bool(entry.get("enabled") or "apple_live" in (cfg.data.get("plan") or []) or live.folders(cfg))
+
+
+def _sync_apple_live(store, cfg) -> int:
+    from .sources import health_auto_export as live
+    places = live.folders(cfg)
+    if not places:
+        print("apple_live: no Health Auto Export folder in iCloud on this Mac yet")
+        state.record(cfg, "apple_live", error="no_files")
+        return 1
+    result = live.sync(store, cfg, places)
+    waiting = f", {result['waiting']} still downloading from iCloud" if result["waiting"] else ""
+    print(f"apple_live: {result['files']} new files, {result['rows']} observations{waiting}")
+    for line in result.get("errors", []):
+        print(f"  skipped {line}")
+    extra = {"last_file": result["last_file"], "waiting": result["waiting"]}
+    if result["files"]:
+        state.record(cfg, "apple_live", rows=result["rows"], extra={**extra, "last_day": result["last_day"]})
+    elif result["last_file"] is None and not result["waiting"]:
+        state.record(cfg, "apple_live", error="no_files", extra=extra)
+        return 1
+    elif result["bad"]:
+        state.record(cfg, "apple_live", error="other", detail="; ".join(result.get("errors", [])), extra=extra)
+    else:
+        state.record(cfg, "apple_live", extra=extra)  # nothing new: the last good read stays, an old error goes
+    return 1 if result["bad"] and not result["files"] else 0
 
 
 def cmd_import_apple(args, cfg):
     from .sources import apple_health
-    if args.find or not args.path:
-        found = apple_health.find_exports(EXPORT_PLACES)
-        print(json.dumps({"looked_in": list(EXPORT_PLACES), "found": found}, ensure_ascii=False, indent=1))
+    places = apple_health.places(cfg)
+    if args.auto:
+        found = [item for item in apple_health.find_exports(places) if not item["in_icloud_only"]] or \
+            apple_health.find_exports(places)
+        if not found:
+            return 0  # the service runs on every change in Downloads: nothing new is the usual answer
+        args.path, args.if_changed = found[0]["path"], True
+    elif args.find or not args.path:
+        found = apple_health.find_exports(places)
+        print(json.dumps({"looked_in": places, "found": found}, ensure_ascii=False, indent=1))
         return 0 if found else 3
     path = Path(args.path).expanduser()
     if not path.is_file():
@@ -302,12 +346,13 @@ def main(argv=None):
     p.add_argument("--port", type=int)
     p.add_argument("--no-sync", action="store_true", help="connect only, without the first load")
     p = sub.add_parser("sync")
-    p.add_argument("sources", nargs="*", metavar="source", help="oura, whoop, withings, garmin")
+    p.add_argument("sources", nargs="*", metavar="source", help="oura, whoop, withings, garmin, apple_live")
     p.add_argument("--days", type=int, default=30)
     p = sub.add_parser("import-apple")
     p.add_argument("path", nargs="?")
     p.add_argument("--if-changed", action="store_true")
     p.add_argument("--find", action="store_true", help="list exports in Downloads and the top of iCloud Drive")
+    p.add_argument("--auto", action="store_true", help="import the newest export there if it is new (the service)")
     p = sub.add_parser("food")
     food_sub = p.add_subparsers(dest="action", required=True)
     f = food_sub.add_parser("add")

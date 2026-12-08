@@ -43,7 +43,7 @@ git clone https://github.com/MichaelKokin/mealth.git ~/.agents/skills/mealth
 
 | Устройство | Путь |
 | --- | --- |
-| Apple Watch, iPhone и любые приложения, которые пишут в «Здоровье» | экспорт Apple Health |
+| Apple Watch, iPhone и любые приложения, которые пишут в «Здоровье» | экспорт Apple Health; каждый день — через приложение Health Auto Export на iPhone |
 | Кольцо Oura | Oura API v2 (OAuth) |
 | Часы Garmin, весы Garmin Index | Garmin Connect Personal API |
 | WHOOP | WHOOP Developer API v2 (OAuth) + живой пульс по Bluetooth |

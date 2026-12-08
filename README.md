@@ -43,7 +43,7 @@ The agent installs the dashboard into a folder of your choice (it suggests `~/ME
 
 | Device | Path |
 | --- | --- |
-| Apple Watch, iPhone and any app that writes to Apple Health | Apple Health export |
+| Apple Watch, iPhone and any app that writes to Apple Health | Apple Health export; every day with the iPhone app Health Auto Export |
 | Oura Ring | Oura API v2 (OAuth) |
 | Garmin watches, Garmin Index scale | Garmin Connect Personal API |
 | WHOOP | WHOOP Developer API v2 (OAuth) + live pulse over Bluetooth |
