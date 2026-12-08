@@ -17,6 +17,7 @@ secrets: tokens and keys live in the Keychain. A full example: `examples/mealth.
 | `sources.apple_live.enabled` | `false` stops `sync` from reading Health Auto Export files | read when the folder exists |
 | `sources.garmin.map` | how Garmin reply fields become metrics ([garmin.md](garmin.md)) | none: Garmin sync refuses to guess |
 | `prefer.<metric>` | which sources or routes the page shows first for that metric, in order; `"*"` applies to every metric without its own list | the most recent reading |
+| `highest` | metrics whose card and chart show, each day, the largest reading of any device: a device left on the charger counts too few steps, not too many. A `prefer.<metric>` list for that metric wins (`"*"` does not) | `["steps"]` |
 | `skip` | metric keys never collected: importers and syncs drop them before the store, e.g. `["skin_temp_deviation"]` | `[]` |
 | `plan` | the sources agreed in the plan, in order, e.g. `["apple_health", "oura"]`; the Agent page shows these first, with their status | the sources already set up |
 | `hide` | metric keys the page does not show, e.g. `["skin_temp_deviation"]`; the rows stay in the store and come back when removed from the list | `[]` |

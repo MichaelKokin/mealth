@@ -38,13 +38,17 @@ def summary(store: Store, config) -> dict:
     since = (today - timedelta(days=SPARK_DAYS)).isoformat()
     cards = []
     hidden = config.hidden()
-    for row in store.latest(config.prefer):
+    for row in store.latest(config.prefer, config.highest):
         if row["metric"] in hidden:
             continue
         info = metrics.describe(row["metric"], language)
-        spark = [{"day": item["day"], "value": item["value"]}
-                 for item in store.daily(row["metric"], since, prefer=[row["route"]])
-                 if (item["source"], item["route"]) == (row["source"], row["route"])]
+        if config.highest(row["metric"]):  # each day its largest count, whichever device it came from
+            spark = [{"day": item["day"], "value": item["value"]}
+                     for item in store.daily(row["metric"], since, highest=True)]
+        else:
+            spark = [{"day": item["day"], "value": item["value"]}
+                     for item in store.daily(row["metric"], since, prefer=[row["route"]])
+                     if (item["source"], item["route"]) == (row["source"], row["route"])]
         cards.append({**info, **row, "spark": spark, "today": row["day"] == today.isoformat()})
     order = {key: index for index, key in enumerate(metrics.GROUPS)}
     catalog = list(metrics.CATALOG)
@@ -105,7 +109,8 @@ def series(store: Store, config, metric: str, days: int) -> dict:
     if metric in config.hidden():
         return {**metrics.describe(metric, config.language), "rows": [], "hidden": True}
     since = (datetime.now(config.tz).date() - timedelta(days=max(1, min(days, 3650)))).isoformat()
-    return {**metrics.describe(metric, config.language), "rows": store.daily(metric, since, prefer=config.prefer(metric))}
+    return {**metrics.describe(metric, config.language), "rows": store.daily(metric, since, prefer=config.prefer(metric),
+                                                                         highest=config.highest(metric))}
 
 
 def demo_pulse() -> dict:

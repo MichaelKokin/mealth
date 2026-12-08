@@ -60,8 +60,8 @@ the day's data as JSON to iCloud Drive (files named like `HealthAutoExport-2026-
 Premium plan ($6.99 a year or $24.99 once, US prices; Basic has none), and the files pass through iCloud, so offer it
 when the person wants Apple data fresh without exports, and only with their consent. `python3 -m mealth guide
 apple_live` prints the steps with the app's own labels (Export → Automated → New Automation; Automation Type iCloud
-Drive, Data Type Health Metrics, Export Format JSON, Export Version 2, Summarize Data on, Date Range Day), checked
-against help.healthyapps.dev on 2026-12-08.
+Drive, Data Type Health Metrics, Export Format JSON, Export Version 2, Summarize Data on, Time Grouping Days, Date
+Range Day), checked against help.healthyapps.dev and in the app on 2026-12-08.
 
 **Why files come late.** Apple lets no app read Health while the iPhone is locked, so the app exports only while the
 iPhone is unlocked and iOS gives it background time ("a desired background cadence, not a guaranteed schedule").
@@ -79,9 +79,11 @@ Export Existing Data → Manual Upload → Begin Export.
   `data/apple-live.json`), so iCloud may move old files off the Mac. A new file that is still only in iCloud is
   asked for (`brctl download`) and read on the next run. The app writes a day's file again later; the new version
   replaces what the old one gave, and a row it no longer has (a device since merged into `Apple Health`) is removed.
-- **Devices merged by the app:** with Summarize Data on, the app adds up devices minute by minute without counting twice
-  and names a shared minute "Apple Watch|iPhone". Such a metric becomes one stream, source `Apple Health`, with the
-  devices in its note. Without aggregation each device keeps its own row, as in the export.
+- **Devices merged by the app:** with Summarize Data on, the app asks Apple Health for totals across devices and names
+  them "Apple Watch|iPhone". Such a metric becomes one stream, source `Apple Health`, with the devices in its note.
+  Use Time Grouping **Days**: each number is then Apple Health's own day total, the one the Health app shows. With
+  Minutes the app adds up minute totals, and on a real day that gave 22,907 steps where the Health app showed 20,000.
+  Without Summarize Data each device keeps its own row, as in the export.
 - **Unfinished days:** a file written before its day ended marks that day `day not over`; the next file of that day
   replaces the numbers and clears the mark. Charts leave such a day out of averages.
 - **Read:** `step_count`, `active_energy`, `basal_energy_burned` (sums); `heart_rate` (the minute averages),

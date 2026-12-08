@@ -173,6 +173,14 @@ class DocumentationTests(unittest.TestCase):
             self.assertEqual(config.enabled_sources(), ["oura"])
             self.assertEqual(config.prefer("weight"), ["Renpho"])
             self.assertEqual(config.prefer("steps"), ["Oura"])
+            # Steps show the day's largest count; "*" does not change that, a source named for steps does.
+            self.assertTrue(config.highest("steps"))
+            self.assertFalse(config.highest("weight"))
+            config.data["prefer"]["steps"] = ["Oura"]
+            self.assertFalse(config.highest("steps"))
+            config.data["highest"] = []
+            config.data["prefer"].pop("steps")
+            self.assertFalse(config.highest("steps"))
             self.assertEqual(config.timezone_name, "Europe/Berlin")
 
 

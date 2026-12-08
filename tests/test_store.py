@@ -110,6 +110,16 @@ class RouteTests(unittest.TestCase):
         by_export = self.store.daily("steps", prefer=["Apple Health export"])[0]
         self.assertEqual(by_export["value"], 7900)
 
+    def test_highest_shows_the_device_that_counted_most(self):
+        self.store.add([{"metric": "steps", "unit": "steps", "day": "2026-12-05", "source": "WHOOP", "value": 9000,
+                         "via": "WHOOP API v2"}], today=date(2026, 12, 6))
+        day = self.store.daily("steps", highest=True)[0]
+        self.assertEqual((day["source"], day["value"]), ("WHOOP", 9000))
+        self.assertEqual(sorted(other["value"] for other in day["others"]), [7900, 8100])
+        latest = {row["metric"]: row for row in self.store.latest(highest_for=lambda metric: metric == "steps")}
+        self.assertEqual(latest["steps"]["value"], 9000)
+        self.assertEqual(self.store.daily("steps")[0]["value"], 8100)  # without it: the most recent reading
+
     def test_a_newer_export_replaces_the_older_one(self):
         self.store.add([{"metric": "steps", "unit": "steps", "day": "2026-12-05", "source": "Oura", "value": 8000,
                          "via": "Apple Health export 2026-12-06"}], today=date(2026, 12, 6))

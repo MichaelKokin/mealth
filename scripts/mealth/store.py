@@ -166,14 +166,15 @@ class Store:
         with closing(self._connect()) as db:
             return [_public(row) for row in db.execute(query, args)]
 
-    def daily(self, metric: str, since: str | None = None, prefer=()) -> list:
-        """One row per day: the last reading of that day from the preferred source, with the others alongside."""
+    def daily(self, metric: str, since: str | None = None, prefer=(), highest: bool = False) -> list:
+        """One row per day: the last reading of that day from the preferred source (or, with `highest`, the source
+        that counted most), with the others alongside."""
         by_day = {}
         for row in self.rows(metric, since):
             by_day.setdefault(row["day"], []).append(row)
-        return [_pick(rows, prefer) for _, rows in sorted(by_day.items())]
+        return [_pick(rows, prefer, highest) for _, rows in sorted(by_day.items())]
 
-    def latest(self, prefer_for=lambda metric: ()) -> list:
+    def latest(self, prefer_for=lambda metric: (), highest_for=lambda metric: False) -> list:
         with closing(self._connect()) as db:
             metrics = [row[0] for row in db.execute("SELECT DISTINCT metric FROM observations ORDER BY metric")]
             result = []
@@ -181,7 +182,7 @@ class Store:
                 day = db.execute("SELECT max(day) FROM observations WHERE metric = ?", (metric,)).fetchone()[0]
                 rows = [_public(row) for row in db.execute(
                     "SELECT * FROM observations WHERE metric = ? AND day = ?", (metric, day))]
-                result.append(_pick(rows, prefer_for(metric)))
+                result.append(_pick(rows, prefer_for(metric), highest_for(metric)))
             return result
 
     def last_days(self) -> dict:
@@ -201,9 +202,10 @@ def _public(row) -> dict:
     return {key: row[key] for key in FIELDS}
 
 
-def _pick(rows: list, prefer=()) -> dict:
+def _pick(rows: list, prefer=(), highest: bool = False) -> dict:
     """Within one day: per source and route its last reading; then the preferred one, else the most recent.
-    A `prefer` entry names a source ("Oura") or a route ("Oura API v2", "Apple Health export")."""
+    A `prefer` entry names a source ("Oura") or a route ("Oura API v2", "Apple Health export").
+    With `highest` the largest value comes first: a device that was not worn counts too few steps, not too many."""
     last = {}
     for row in sorted(rows, key=lambda r: (r["time"] or "", r["fetched_at"])):
         last[(row["source"], row["route"])] = row
@@ -213,7 +215,7 @@ def _pick(rows: list, prefer=()) -> dict:
 
     def rank(row):
         place = min(order.get(row["source"].casefold(), len(order)), order.get(row["route"].casefold(), len(order)))
-        return (place, -_stamp(row))
+        return (-row["value"] if highest else 0, place, -_stamp(row))
 
     ranked = sorted(last.values(), key=rank)
     chosen = dict(ranked[0])

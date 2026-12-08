@@ -747,7 +747,7 @@
      "why": "Salud se lee desde una app del iPhone; MEALTH no llega hasta ahí."
     },
     {
-     "do": "En la app: Export → Automated → New Automation. Automation Type iCloud Drive, Data Type Health Metrics, Export Format JSON, Export Version Version 2, Summarize Data activado, Date Range Day, Sync Frequency 15 Minutes. Activa Enabled y pulsa Update. Después carga los últimos días una vez: Export Existing Data → Manual Upload → Begin Export.",
+     "do": "En la app: Export → Automated → New Automation. Automation Type iCloud Drive, Data Type Health Metrics, Export Format JSON, Export Version Version 2, Summarize Data activado, Time Grouping Days, Date Range Day, Sync Frequency 15 Minutes. Activa Enabled y pulsa Update. Después carga los últimos días una vez: Export Existing Data → Manual Upload → Begin Export.",
      "why": "Cada archivo queda en iCloud Drive → Auto Export → <nombre de la automatización> y MEALTH lo encuentra solo en este Mac: nada que copiar ni pegar."
     },
     {
@@ -761,7 +761,7 @@
     "Los días perdidos se cargan a mano: en la automatización, Export Existing Data → Manual Upload → Begin Export.",
     "Los archivos pasan por iCloud (servidores de Apple): solo con el consentimiento de la persona.",
     "iCloud puede quitar archivos antiguos del Mac. MEALTH lee cada archivo una vez y guarda sus números; un archivo nuevo que sigue en iCloud se descarga solo.",
-    "Con Summarize Data activado, la app junta los dispositivos minuto a minuto sin contar dos veces: esos pasos aparecen como «Apple Health», con los dispositivos en la nota."
+    "Con Summarize Data y Time Grouping Days, cada número es el total del día de la propia app Salud, el que muestra Salud: los pasos aparecen como «Apple Health», con los dispositivos en la nota. Con Time Grouping Minutes la app suma minutos y salía más que en Salud (22 907 frente a 20 000 pasos en un día real)."
    ]
   },
   "oura": {

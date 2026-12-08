@@ -20,6 +20,7 @@ DEFAULTS = {
     "callback_port": 8781,
     "sources": {},
     "prefer": {},
+    "highest": ["steps"],
     "hide": [],
     "skip": [],
 }
@@ -134,6 +135,12 @@ class Config:
     def prefer(self, metric: str) -> list:
         value = self.data.get("prefer", {}).get(metric) or self.data.get("prefer", {}).get("*") or []
         return [item for item in value if isinstance(item, str)]
+
+    def highest(self, metric: str) -> bool:
+        """Show the day's largest reading for this metric, unless prefer names a source for it."""
+        listed = self.data.get("highest")
+        listed = DEFAULTS["highest"] if listed is None else listed
+        return isinstance(listed, list) and metric in listed and not self.data.get("prefer", {}).get(metric)
 
     def hidden(self) -> set:
         """Metrics the person asked not to show. They stay in the store; the page leaves them out."""
