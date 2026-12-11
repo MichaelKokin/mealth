@@ -140,7 +140,7 @@ Glucose    5.8    mmol/L    3.9 - 5.5    see note 2""")
 
     def test_the_text_the_reader_gives_for_the_demo_reports_reads_whole(self):
         reports = demo_labs.reports(TODAY)
-        self.assertEqual(len(reports), 5)
+        self.assertEqual(len(reports), 8)
         for name, pdf, pages in reports:
             self.assertTrue(pdf.startswith(b"%PDF-1.4") and b"DEMO" in pdf and "DEMO" in pages[0])
             result = parse(pages[0])
@@ -366,14 +366,14 @@ class QueueTests(unittest.TestCase):
         self.config.save()
         count = demo_labs_fill(self.config)
         data = labs.summary(self.config, demo=True)
-        self.assertEqual(count, 5)
-        self.assertEqual(len([f for f in data["files"] if f["status"] == "read"]), 5)
+        self.assertEqual(count, 8)
+        self.assertEqual(len([f for f in data["files"] if f["status"] == "read"]), 8)
         series = {}
         for row in data["results"]:
             series.setdefault(row["series"], []).append(row)
         self.assertGreaterEqual(sum(len(rows) >= 3 for rows in series.values()), 8)
         self.assertEqual({row["main_unit"] for row in series["glucose"]}, {"mg/dL"})
-        self.assertEqual([row["status"] for row in series["glucose"]], ["in", "high", "high", "high"])
+        self.assertEqual([row["status"] for row in series["glucose"]], ["in", "in", "in", "in", "high", "high", "high"])
         self.assertGreaterEqual(len({row["group"] for row in data["results"]}), 13)
         self.assertEqual(series["urine_protein"][0]["status"], "differs")
         newest = data["days"][0]

@@ -87,10 +87,10 @@ It is built locally and never downloaded, so it is not notarised and needs no Ga
 | Section | What it shows |
 | --- | --- |
 | About me | a figure drawn from your height and tape measurements (not a photo), and a card with your body, measurements, today live and sleep |
-| Overview | a short state of things from all sources: what changed, what is due, topics for the next visit, what data is missing, each sentence linked to its source |
+| Overview | «Health since YYYY»: key numbers with their change over the years, a short state of things from all sources with each sentence linked to its source, illness and treatment by topic across the years, weight and body composition, key lab tests, heart, sleep and steps, and a list by year |
 | Body | every measurement as a card; tap one for its history and the source of each reading |
 | Charts | the day's tiles, this week against the week before, the day journal, food, pulse and calories, then charts by group for 7 days up to all time, month by month, workouts and eaten against spent by day; «All values» opens a chart with its statistics, a date opens every number of that day |
-| Medical record | entries read from your documents (you confirm each), dates they name, conditions, medicines, allergies, vaccinations, a timeline, and your own answers |
+| Medical record | entries read from your documents (you confirm each), «What matters now» (visits to book, rechecks, questions for the doctor, missing results), topics by body system with a status and a strip of years, conditions, medicines, allergies, vaccinations, a timeline, and your own answers |
 | Labs | lab results read from your PDFs and photos on this Mac: what changed since the same lab's previous test, topics and questions for your doctor, what is outside the lab's range, every test by body system; rows the reader was not sure about wait for you to confirm |
 | Agent | your sources, their status, the next step and the values to copy into vendor forms |
 

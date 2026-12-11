@@ -7,7 +7,7 @@ It reads, with a few small exceptions the page itself writes: a tap in the day j
 day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`), the language
 chosen in the header (POST /api/language, kept in mealth.json), the person's decision on a lab row in the review queue
 (POST /api/labs/review) and «Read new files» on «Labs» (POST /api/labs/scan), and the same two for a document on «Medical
-record» (POST /api/medical/review, /api/medical/scan) with the questionnaire's answers (POST /api/medical/profile). All
+record» (POST /api/medical/review, /api/medical/scan) with the questionnaire's answers (POST /api/medical/profile) and a topic's status the person chose (POST /api/medical/topic). All
 accept only JSON from the page's own origin, and only a little of it. GET /api/labs/file and /api/medical/file show a file
 from records/labs or records/medical, and nothing outside them. The words of the page and of this module come from the language dictionaries (web/lang).
 """
@@ -34,7 +34,7 @@ STATIC = {"/": "index.html", "/style.css": "style.css", "/icon.svg": "icon.svg",
 SPARK_DAYS = 30
 WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256,  # the page's only writes, largest body in bytes
           "/api/labs/review": 2048, "/api/labs/scan": 64, "/api/medical/review": 16384, "/api/medical/scan": 64,
-          "/api/medical/profile": 32768}
+          "/api/medical/profile": 32768, "/api/medical/topic": 256}
 FILE_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".heic": "image/heic",
               ".heif": "image/heif", ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -258,6 +258,9 @@ def make_handler(store: Store, config, port: int):
                                            fields if isinstance(fields, dict) else None, getattr(config, "demo", False))
                 elif path == "/api/medical/scan":
                     reply = medical.scan_in_background(config, getattr(config, "demo", False))
+                elif path == "/api/medical/topic":
+                    reply = {"topic_status": medical.set_topic_status(config, str(values.get("topic") or ""), values.get("status") or None,
+                                                                      getattr(config, "demo", False))}
                 elif path == "/api/medical/profile":
                     reply = {"profile": medical.set_profile(config, values.get("profile"), getattr(config, "demo", False))}
                 else:
@@ -269,7 +272,7 @@ def make_handler(store: Store, config, port: int):
                 self.send_json({"error": "not found"}, 404)
                 return
             except (ValueError, TypeError) as error:
-                self.send_json({"error": "bad request", **({"field": str(error)} if path in ("/api/labs/review", "/api/medical/review", "/api/medical/profile") else {})}, 400)
+                self.send_json({"error": "bad request", **({"field": str(error)} if path in ("/api/labs/review", "/api/medical/review", "/api/medical/profile", "/api/medical/topic") else {})}, 400)
                 return
             except OSError:
                 self.send_json({"error": "not saved"}, 500)

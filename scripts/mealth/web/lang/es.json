@@ -1442,16 +1442,6 @@
    "vaccination": "Vacunación",
    "other": "Otro documento"
   },
-  "dueTitle": "Fechas que nombran los documentos",
-  "dueLede": "Controles y análisis repetidos tal como los escriben los documentos. La fecha es la del propio documento, o se cuenta desde su fecha cuando dice «en 3 meses».",
-  "duePassed": "Fecha pasada · {date}",
-  "dueOn": "Hasta el {date}",
-  "basis": {
-   "given": "fecha del documento",
-   "written": "fecha escrita en la línea",
-   "interval": "contado desde el {date}"
-  },
-  "noDue": "Ningún documento confirmado nombra una fecha todavía.",
   "conditionsTitle": "Afecciones",
   "medicinesTitle": "Medicamentos y suplementos",
   "allergiesTitle": "Alergias",
@@ -1461,7 +1451,7 @@
   "noneYet": "Nada todavía.",
   "asWritten": "palabras del documento",
   "timelineTitle": "Cronología",
-  "timelineLede": "Consultas, informes y pruebas de imagen por año. Cada entrada cita su documento y abre el archivo. Los análisis están en «Análisis».",
+  "timelineLede": "Visitas, informes e imágenes por años. Abre una fecha para leer lo que dice su documento.",
   "allTypes": "Todos los tipos",
   "allSpecialists": "Todos los especialistas",
   "nothingFound": "No hay entradas de este tipo.",
@@ -1532,7 +1522,85 @@
   },
   "scan": "Leer archivos nuevos",
   "scanning": "Leyendo…",
-  "private": "Los documentos se quedan en este Mac. MEALTH los cita tal como están y no añade interpretación: no es una opinión médica."
+  "private": "Los documentos se quedan en este Mac. MEALTH los cita tal como están y no añade interpretación: no es una opinión médica.",
+  "agentLine": "Resumen de los documentos hecho por {model} el {date}, actualizado el {updated}. No es una opinión médica: cada tema enlaza a sus documentos.",
+  "rulesLine": "Documentos ordenados por las reglas de la página, actualizado el {updated}. No es una opinión médica: cada tema enlaza a sus documentos.",
+  "nowTitle": "Lo importante ahora",
+  "nowLede": "Fechas que nombran los documentos, resultados sin análisis posterior y los temas de los análisis para el médico. Cada tarjeta lleva a su tema.",
+  "noNow": "Aún nada: los documentos no nombran fechas y los análisis no tienen temas.",
+  "kinds": {
+   "book": "Pedir cita",
+   "recheck": "Volver a comprobar",
+   "ask": "Pregunta para el médico",
+   "missing": "Sin resultado"
+  },
+  "cards": {
+   "book": "{title}, {date}: «{what}» — hasta el {due}.",
+   "recheck": "{title}, {date}: «{what}» — hasta el {due}.",
+   "missing": "{title}, {date}: «{what}» — la fecha era el {due}; no hay un documento ni un análisis posterior de este tema.",
+   "ask": "{group}: {question}",
+   "staleLab": "{name}: el último resultado, del {date}, estaba fuera del rango del laboratorio y no hay un análisis posterior."
+  },
+  "openTopic": "{topic} →",
+  "miniCount": {
+   "one": "{count} análisis desde {year}",
+   "other": "{count} análisis desde {year}"
+  },
+  "topicsTitle": "Temas",
+  "topicsLede": "Cada entrada y cada análisis se archivan por sistema del cuerpo. El estado dice lo que muestran las fechas y los rangos; puedes cambiarlo.",
+  "topicNames": {
+   "liver": "Hígado",
+   "lipids": "Colesterol y grasas",
+   "sugar": "Azúcar",
+   "heart": "Corazón y tensión",
+   "vitamins": "Vitaminas y hierro",
+   "thyroid": "Tiroides",
+   "stomach": "Estómago",
+   "bowel": "Intestino",
+   "gallbladder": "Vesícula y páncreas",
+   "kidney": "Riñones y orina",
+   "allergy": "Alergia y respiración",
+   "lungs": "Resfriados y pulmones",
+   "joints": "Articulaciones y huesos",
+   "skin": "Piel, ojos y dientes",
+   "medicines": "Medicamentos",
+   "vaccines": "Vacunas",
+   "other": "Otros"
+  },
+  "statuses": {
+   "open": "Hay preguntas",
+   "watch": "En seguimiento",
+   "calm": "Tranquilo",
+   "past": "En el pasado"
+  },
+  "statusBy": {
+   "rules": "según las reglas de la página",
+   "agent": "según el agente",
+   "person": "elegido por ti"
+  },
+  "statusAuto": "Como lo dejaron las reglas o el agente",
+  "statusLabel": "Estado de {topic}",
+  "events": {
+   "finding": "hallazgo",
+   "treatment": "tratamiento",
+   "exam": "exploración",
+   "resolved": "terminado",
+   "lab_in": "análisis dentro del rango",
+   "lab_out": "análisis fuera del rango"
+  },
+  "topicMeta": {
+   "one": "{count} entrada · desde {year}",
+   "other": "{count} entradas · desde {year}"
+  },
+  "topicLabsOnly": "solo análisis · desde {year}",
+  "lastExam": "último documento {date}",
+  "lastLab": "último análisis {date}",
+  "topicEntries": "{topic}: las entradas",
+  "noTopicEntries": "Por ahora aquí solo hay análisis: mira «Análisis».",
+  "close": "Cerrar",
+  "stripYear": "{year}: {what}",
+  "stripNone": "{year}: nada",
+  "openEntry": "Abrir la entrada"
  },
  "overview": {
   "title": "Resumen",
@@ -1586,6 +1654,26 @@
   "refMedical": "historial médico",
   "refLabs": "análisis",
   "refAgent": "página «Agente»",
-  "nowTitle": "Fuentes ahora"
+  "nowTitle": "Fuentes ahora",
+  "historyTitle": "Salud desde {year}",
+  "historyLine": "Reunido a partir de {entries} visitas y exploraciones, {labs} fechas de análisis y {weighins} pesajes. Resume documentos y cifras; no es una opinión médica.",
+  "agentTitle": "En breve",
+  "wasIn": "era {value} en {when}",
+  "outside": "fuera del rango del laboratorio",
+  "lanesTitle": "Enfermedades y tratamiento",
+  "lanesLede": "Una fila por tema del historial médico, los años abajo. Señala una marca para verla, haz clic para abrirla.",
+  "weightTitle": "Peso y composición corporal",
+  "weightLede": "Medianas mensuales de la báscula. Las marcas bajo el gráfico son hallazgos y tratamientos de los documentos.",
+  "fatTitle": "Grasa corporal",
+  "yearMedians": "Mediana por año",
+  "labsTitle": "Análisis a lo largo de los años",
+  "labsLede": "Análisis clave en una misma escala de tiempo; el rango del laboratorio va sombreado y los resultados fuera de él, marcados.",
+  "labsOutside": "fuera del rango del laboratorio en {out} de {count} análisis · desde {year}",
+  "devicesTitle": "Corazón, sueño y pasos con {source}",
+  "devicesLede": "Cada día es un punto y la línea es la media de 30 días, en el último año.",
+  "byYearTitle": "Por años",
+  "yearLine": "visitas y exploraciones: {entries} · fechas de análisis: {labs}",
+  "yearWeight": "peso de unos {weight}",
+  "noHistory": "Aún no hay nada a lo largo de los años: los documentos, los análisis y los pesajes irán llenando esta página."
  }
 }

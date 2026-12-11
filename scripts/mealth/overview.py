@@ -12,7 +12,7 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import daily, labs, medical, metrics, story, wording
+from . import daily, history, labs, medical, metrics, story, topics, wording
 
 SECTIONS = ("changed", "due", "topics", "missing")
 RECENT_DAYS, LAB_RECENT_DAYS, AHEAD_DAYS, OLD_LAB_DAYS, DEVICE_OLD_DAYS = 90, 120, 120, 365, 3
@@ -132,6 +132,60 @@ def known_refs(store, config, demo: bool = False) -> set:
     return known
 
 
+def _sentence(text, refs, known: set, where: str) -> dict:
+    text = str(text or "").strip()
+    if not text or len(text) > SENTENCE:
+        raise ValueError(f"{where}: text")
+    if not refs or not isinstance(refs, list):
+        raise ValueError(f"{where}: «{text[:40]}» names no source")
+    missing = [ref for ref in refs if ref not in known]
+    if missing:
+        raise ValueError(f"{where}: unknown source {missing[0]}")
+    found = wording.problems(text)
+    if found:
+        raise ValueError(f"{where}: «{text[:40]}» uses {found[0]!r}: no advice, no diagnosis (quote the document instead)")
+    return {"text": text, "refs": list(dict.fromkeys(str(ref) for ref in refs))}
+
+
+def clean_record(payload: dict, known: set) -> dict:
+    """Optional parts for «Medical record»: each topic's status and summary, and the cards «What matters now»."""
+    out = {}
+    given = payload.get("topics") or {}
+    if not isinstance(given, dict) or set(given) - set(topics.IDS):
+        raise ValueError("topics")
+    kept = {}
+    for topic, item in given.items():
+        if not isinstance(item, dict) or (item.get("status") and item["status"] not in topics.STATUSES):
+            raise ValueError(f"topics: {topic}")
+        row = {"status": item["status"]} if item.get("status") else {}
+        if item.get("summary"):
+            row["summary"] = _sentence(item["summary"], item.get("refs"), known, f"topics: {topic}")
+        kept[topic] = row
+    if kept:
+        out["topics"] = kept
+    cards = payload.get("actions") or []
+    if not isinstance(cards, list) or len(cards) > 12:
+        raise ValueError("actions")
+    kept_cards = []
+    for card in cards:
+        if not isinstance(card, dict) or card.get("kind") not in topics.KINDS or card.get("topic", "other") not in topics.IDS:
+            raise ValueError("actions: kind")
+        row = {"kind": card["kind"], "topic": card.get("topic", "other"), **_sentence(card.get("text"), card.get("refs"), known, "actions")}
+        title = str(card.get("title") or "").strip()[:80]
+        if title:
+            if wording.problems(title):
+                raise ValueError("actions: title")
+            row["title"] = title
+        if card.get("lab"):
+            if f"lab:{card['lab']}" not in known:
+                raise ValueError("actions: lab")
+            row["lab"] = card["lab"]
+        kept_cards.append(row)
+    if kept_cards:
+        out["actions"] = kept_cards
+    return out
+
+
 def clean(payload: dict, known: set) -> dict:
     """The agent's overview: four sections of short sentences, each with at least one known source, no advice words."""
     if not isinstance(payload, dict) or not isinstance(payload.get("sections"), dict):
@@ -144,29 +198,15 @@ def clean(payload: dict, known: set) -> dict:
         items = payload["sections"].get(section) or []
         if not isinstance(items, list) or len(items) > SENTENCES:
             raise ValueError(section)
-        kept = []
-        for item in items:
-            text = str((item or {}).get("text") or "").strip()
-            refs = (item or {}).get("refs") or []
-            if not text or len(text) > SENTENCE:
-                raise ValueError(f"{section}: text")
-            if not refs or not isinstance(refs, list):
-                raise ValueError(f"{section}: «{text[:40]}» names no source")
-            missing = [ref for ref in refs if ref not in known]
-            if missing:
-                raise ValueError(f"{section}: unknown source {missing[0]}")
-            found = wording.problems(text)
-            if found:
-                raise ValueError(f"{section}: «{text[:40]}» uses {found[0]!r}: no advice, no diagnosis (quote the document instead)")
-            kept.append({"text": text, "refs": list(dict.fromkeys(str(ref) for ref in refs))})
-        out[section] = kept
+        out[section] = [_sentence((item or {}).get("text"), (item or {}).get("refs"), known, section) for item in items]
     return out
 
 
 def save(store, config, payload: dict, demo: bool = False, model: str | None = None) -> dict:
-    sections = clean(payload, known_refs(store, config, demo))
+    known = known_refs(store, config, demo)
+    sections = clean(payload, known)
     kept = {"written": labs.now(), "model": str(model or payload.get("model") or "agent")[:60],
-            "language": str(payload.get("language") or config.language)[:12], "sections": sections}
+            "language": str(payload.get("language") or config.language)[:12], "sections": sections, **clean_record(payload, known)}
     path = path_for(config, demo)
     labs.write_private(path, kept)
     history = config.data_dir / ("demo-overview-history" if demo else "overview-history")
@@ -185,7 +225,8 @@ def build(store, config, demo: bool = False, today: date | None = None) -> dict:
     except (OSError, ValueError):
         written = None
     found = facts(store, config, demo, today)
-    return {"agent": written, "facts": found, "daily": daily.status(config, demo), "refs": describe(config, demo)}
+    return {"agent": written, "facts": found, "daily": daily.status(config, demo), "refs": describe(config, demo),
+            "history": history.build(store, config, demo, today)}
 
 
 def describe(config, demo: bool = False) -> dict:

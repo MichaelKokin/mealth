@@ -227,7 +227,12 @@ class PageScriptTests(unittest.TestCase):
             self.assertEqual(wording.problems(text), [], code)
             out = self.run_page(f"(use('{code}'), [ovFactText({{key: 'labDay', params: {{date: '2026-11-16', tests: 45, outside: 6, further: 3, closer: 3}}}}),"
                                 " ovFactText({key: 'waiting', params: {count: 3}}), tr('medical.types.imaging'), tr('overview.sections.due'),"
-                                " tr('medical.profile.family'), tr('medical.reasons.not_in_text')])")
+                                " tr('medical.profile.family'), tr('medical.reasons.not_in_text'),"
+                                " medCardText({kind: 'missing', key: 'missing', params: {title: 'X', date: '2026-01-01', what: 'w', due: '2026-02-01'}}),"
+                                " medCardText({kind: 'ask', key: 'ask', params: {group: 'lipids', state: 'further', series: ['ldl']}}),"
+                                " tr('medical.kinds.recheck'), tr('medical.statuses.past'), tr('medical.events.lab_out'), tr('medical.topicNames.gallbladder'),"
+                                " tr('medical.topicMeta', {count: 2, year: 2020}), tr('overview.historyTitle', {year: 2019}),"
+                                " tr('overview.labsOutside', {out: 3, count: 7, year: 2020}), tr('overview.devicesTitle', {source: 'Oura'})])")
             self.assertFalse(any("{" in line or line.startswith(("medical.", "overview.")) for line in out), out)
 
     def test_every_section_has_a_name_in_every_language_and_old_links_still_open(self):

@@ -1426,16 +1426,6 @@
    "vaccination": "Vaccination",
    "other": "Other document"
   },
-  "dueTitle": "Dates the documents name",
-  "dueLede": "Follow-ups and repeat tests as the documents write them. The date is the document's own, or counted from the document's date when it says «in 3 months».",
-  "duePassed": "Date passed · {date}",
-  "dueOn": "By {date}",
-  "basis": {
-   "given": "date from the document",
-   "written": "date written in the line",
-   "interval": "counted from {date}"
-  },
-  "noDue": "No confirmed document names a date yet.",
   "conditionsTitle": "Conditions",
   "medicinesTitle": "Medicines and supplements",
   "allergiesTitle": "Allergies",
@@ -1445,7 +1435,7 @@
   "noneYet": "Nothing yet.",
   "asWritten": "the document's wording",
   "timelineTitle": "Timeline",
-  "timelineLede": "Visits, reports and imaging by year. Each entry quotes its document and opens the file. Lab results are on «Labs».",
+  "timelineLede": "Visits, reports and imaging by year. Open a date to read what its document says.",
   "allTypes": "All kinds",
   "allSpecialists": "All specialists",
   "nothingFound": "No entries of this kind.",
@@ -1516,7 +1506,85 @@
   },
   "scan": "Read new files",
   "scanning": "Reading…",
-  "private": "The documents stay on this Mac. MEALTH quotes them as written and adds no interpretation: it is not a medical opinion."
+  "private": "The documents stay on this Mac. MEALTH quotes them as written and adds no interpretation: it is not a medical opinion.",
+  "agentLine": "Retold from the documents by {model} on {date}, updated {updated}. This is not a medical opinion: every topic links to its source documents.",
+  "rulesLine": "Arranged from the documents by the page's own rules, updated {updated}. This is not a medical opinion: every topic links to its source documents.",
+  "nowTitle": "What matters now",
+  "nowLede": "Dates the documents name, results with no later test and the labs' topics for the doctor. Each card leads to its topic.",
+  "noNow": "Nothing here yet: no dates from the documents and no topics from the labs.",
+  "kinds": {
+   "book": "Book a visit",
+   "recheck": "Recheck",
+   "ask": "Question for the doctor",
+   "missing": "No result yet"
+  },
+  "cards": {
+   "book": "{title}, {date}: «{what}» — by {due}.",
+   "recheck": "{title}, {date}: «{what}» — by {due}.",
+   "missing": "{title}, {date}: «{what}» — the date was {due}; no later document or test of this topic is here.",
+   "ask": "{group}: {question}",
+   "staleLab": "{name}: the last result, {date}, was outside the lab's range, and no later test is here."
+  },
+  "openTopic": "{topic} →",
+  "miniCount": {
+   "one": "{count} test since {year}",
+   "other": "{count} tests since {year}"
+  },
+  "topicsTitle": "Topics",
+  "topicsLede": "Every entry and lab test is filed under a body system. The status says what the dates and ranges show; you can change it.",
+  "topicNames": {
+   "liver": "Liver",
+   "lipids": "Cholesterol and fats",
+   "sugar": "Sugar",
+   "heart": "Heart and blood pressure",
+   "vitamins": "Vitamins and iron",
+   "thyroid": "Thyroid",
+   "stomach": "Stomach",
+   "bowel": "Bowel",
+   "gallbladder": "Gallbladder and pancreas",
+   "kidney": "Kidneys and urine",
+   "allergy": "Allergy and breathing",
+   "lungs": "Colds and lungs",
+   "joints": "Joints and bones",
+   "skin": "Skin, eyes and teeth",
+   "medicines": "Medicines",
+   "vaccines": "Vaccinations",
+   "other": "Other"
+  },
+  "statuses": {
+   "open": "Open questions",
+   "watch": "Being watched",
+   "calm": "Calm",
+   "past": "In the past"
+  },
+  "statusBy": {
+   "rules": "by the page's rules",
+   "agent": "by the agent",
+   "person": "chosen by you"
+  },
+  "statusAuto": "As the rules or the agent set it",
+  "statusLabel": "Status of {topic}",
+  "events": {
+   "finding": "finding",
+   "treatment": "treatment",
+   "exam": "examination",
+   "resolved": "ended",
+   "lab_in": "test within the range",
+   "lab_out": "test outside the range"
+  },
+  "topicMeta": {
+   "one": "{count} entry · since {year}",
+   "other": "{count} entries · since {year}"
+  },
+  "topicLabsOnly": "lab tests only · since {year}",
+  "lastExam": "last document {date}",
+  "lastLab": "last test {date}",
+  "topicEntries": "{topic}: the entries",
+  "noTopicEntries": "Only lab tests are filed here so far: see «Labs».",
+  "close": "Close",
+  "stripYear": "{year}: {what}",
+  "stripNone": "{year}: nothing",
+  "openEntry": "Open the entry"
  },
  "overview": {
   "title": "Overview",
@@ -1570,6 +1638,26 @@
   "refMedical": "medical record",
   "refLabs": "labs",
   "refAgent": "Agent page",
-  "nowTitle": "Sources right now"
+  "nowTitle": "Sources right now",
+  "historyTitle": "Health since {year}",
+  "historyLine": "Put together from {entries} visits and examinations, {labs} lab dates and {weighins} weigh-ins. It retells documents and numbers; it is not a medical opinion.",
+  "agentTitle": "In short",
+  "wasIn": "was {value} in {when}",
+  "outside": "outside the lab's range",
+  "lanesTitle": "Illness and treatment",
+  "lanesLede": "One row per topic of the medical record, years along the bottom. Point at a mark to see it, click to open it.",
+  "weightTitle": "Weight and body composition",
+  "weightLede": "Monthly medians from the scales. The marks under the chart are findings and treatment from the documents.",
+  "fatTitle": "Body fat",
+  "yearMedians": "Median by year",
+  "labsTitle": "Lab tests over the years",
+  "labsLede": "Key tests on one time scale; the lab's range is shaded, results outside it are marked.",
+  "labsOutside": "outside the lab's range in {out} of {count} tests · since {year}",
+  "devicesTitle": "Heart, sleep and steps with {source}",
+  "devicesLede": "Every day as a dot, the 30-day average as a line, over the last year.",
+  "byYearTitle": "By year",
+  "yearLine": "visits and examinations: {entries} · lab dates: {labs}",
+  "yearWeight": "weight about {weight}",
+  "noHistory": "Nothing over the years yet: documents, lab files and weigh-ins will build this page."
  }
 }

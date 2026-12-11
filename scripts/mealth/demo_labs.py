@@ -15,6 +15,28 @@ LAB_B = "Riverside Demo Clinic Lab (made up)"
 
 # days before today, lab, file name, layout, rows: (name, value, unit, range); a row with one cell is a section heading
 REPORTS = (
+    # three older yearly check-ups at the first lab, so «Overview» has years to draw
+    (2180, LAB_A, "2020-demo-northfield-annual.pdf", "us", (
+        ("Glucose, fasting", "88", "mg/dL", "70-99"), ("Hemoglobin A1c", "5.2", "%", "4.0-5.6"),
+        ("Total cholesterol", "189", "mg/dL", "<200"), ("LDL cholesterol", "112", "mg/dL", "<130"),
+        ("HDL cholesterol", "51", "mg/dL", ">40"), ("Triglycerides", "104", "mg/dL", "<150"),
+        ("Creatinine", "0.95", "mg/dL", "0.70-1.30"), ("ALT", "27", "U/L", "7-40"), ("AST", "22", "U/L", "8-40"),
+        ("Hemoglobin", "14.9", "g/dL", "13.5-17.5"), ("Ferritin", "112", "ng/mL", "30-400"),
+        ("Vitamin D, 25-OH", "26 L", "ng/mL", "30-100"), ("TSH", "1.9", "mIU/L", "0.40-4.00"))),
+    (1460, LAB_A, "2022-demo-northfield-annual.pdf", "us", (
+        ("Glucose, fasting", "90", "mg/dL", "70-99"), ("Hemoglobin A1c", "5.3", "%", "4.0-5.6"),
+        ("Total cholesterol", "203 H", "mg/dL", "<200"), ("LDL cholesterol", "126", "mg/dL", "<130"),
+        ("HDL cholesterol", "49", "mg/dL", ">40"), ("Triglycerides", "138", "mg/dL", "<150"),
+        ("Creatinine", "0.97", "mg/dL", "0.70-1.30"), ("ALT", "36", "U/L", "7-40"), ("AST", "25", "U/L", "8-40"),
+        ("Hemoglobin", "14.7", "g/dL", "13.5-17.5"), ("Ferritin", "96", "ng/mL", "30-400"),
+        ("Vitamin D, 25-OH", "29 L", "ng/mL", "30-100"), ("TSH", "2.0", "mIU/L", "0.40-4.00"))),
+    (800, LAB_A, "2024-demo-northfield-annual.pdf", "us", (
+        ("Glucose, fasting", "95", "mg/dL", "70-99"), ("Hemoglobin A1c", "5.4", "%", "4.0-5.6"),
+        ("Total cholesterol", "207 H", "mg/dL", "<200"), ("LDL cholesterol", "134 H", "mg/dL", "<130"),
+        ("HDL cholesterol", "47", "mg/dL", ">40"), ("Triglycerides", "126", "mg/dL", "<150"),
+        ("Creatinine", "1.00", "mg/dL", "0.70-1.30"), ("ALT", "42 H", "U/L", "7-40"), ("AST", "26", "U/L", "8-40"),
+        ("Hemoglobin", "14.6", "g/dL", "13.5-17.5"), ("Ferritin", "79", "ng/mL", "30-400"),
+        ("Vitamin D, 25-OH", "31", "ng/mL", "30-100"), ("TSH", "2.3", "mIU/L", "0.40-4.00"))),
     (430, LAB_A, "2025-demo-northfield-checkup.pdf", "us", (
         ("Glucose, fasting", "92", "mg/dL", "70-99"), ("Hemoglobin A1c", "5.4", "%", "4.0-5.6"),
         ("Total cholesterol", "212 H", "mg/dL", "<200"), ("LDL cholesterol", "138 H", "mg/dL", "<130"),

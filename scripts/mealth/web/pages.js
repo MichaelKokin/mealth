@@ -829,15 +829,6 @@ function medQueueItem(item) {
     el("p", "queue-source", tr("medical.proposed")), missing, form, page, note);
 }
 
-function medDueCard(item) {
-  const card = el("a", item.passed ? "med-due passed" : "med-due");
-  card.href = `#medical/entry-${item.entry}`;
-  card.append(el("span", "med-due-when", tr(item.passed ? "medical.duePassed" : "medical.dueOn", { date: fullDay(item.due) })),
-    el("p", "med-due-what", `«${item.what}»`),
-    el("small", null, [item.title, yearDay(item.date), tr(`medical.basis.${item.basis}`, { date: yearDay(item.date) })].join(" · ")));
-  return card;
-}
-
 function medSource(item) {
   if (item.source === "questionnaire") return el("small", "med-source", tr("medical.fromAnswers"));
   const link = el("a", "med-source", tr("medical.fromDocument", { date: yearDay(item.date) }));
@@ -868,31 +859,6 @@ function medEntryCard(entry) {
   const marks = [entry.fixed ? tr("medical.fixed") : "", (entry.unquoted || []).length ? tr("medical.notInText") : ""].filter(Boolean);
   card.append(el("p", "med-entry-links", medFileLink(entry.file, entry.page), marks.length ? el("small", "med-mark", marks.join(" · ")) : null));
   return card;
-}
-
-function medTimeline(data) {
-  const block = el("section", "lab-block med-timeline");
-  const pick = (key, options, all) => {
-    const select = el("select");
-    select.setAttribute("aria-label", all);
-    select.append(Object.assign(el("option", null, all), { value: "" }), ...options.map(([value, label]) => Object.assign(el("option", null, label), { value })));
-    select.value = options.some(([value]) => value === medFilter[key]) ? medFilter[key] : "";
-    select.addEventListener("change", () => { medFilter[key] = select.value; block.replaceWith(medTimeline(data)); });
-    return select;
-  };
-  const filters = el("div", "med-filters", pick("type", data.types.map((type) => [type, tr(`medical.types.${type}`)]), tr("medical.allTypes")),
-    data.specialties.length ? pick("specialty", data.specialties.map((s) => [s, s]), tr("medical.allSpecialists")) : null);
-  const shown = data.entries.filter((e) => (!medFilter.type || e.type === medFilter.type) && (!medFilter.specialty || e.specialty === medFilter.specialty));
-  const years = [];
-  for (const entry of shown) {
-    const year = entry.date.slice(0, 4);
-    if (!years.length || years[years.length - 1].year !== year) years.push({ year, entries: [] });
-    years[years.length - 1].entries.push(entry);
-  }
-  block.append(el("div", "med-timeline-head", el("div", null, el("h2", null, tr("medical.timelineTitle")), el("p", "card-detail", tr("medical.timelineLede"))), filters),
-    shown.length ? el("div", "med-years", ...years.map((y) => el("div", "med-year", el("strong", "med-year-label", y.year),
-      el("div", "med-year-entries", ...y.entries.map(medEntryCard))))) : el("p", "card-detail", tr("medical.nothingFound")));
-  return block;
 }
 
 function medProfileView(profile) {
@@ -993,6 +959,131 @@ function medFilesCard(data) {
     copyRow(tr("app.terminal"), "python3 -m mealth medical scan"));
 }
 
+// A document's own date and title for a card: «Abdominal ultrasound, 15 Aug 2026».
+function medCardText(card) {
+  const p = card.params || {};
+  if (card.key === "ask") {
+    const names = (p.series || []).map((s) => tr(`labs.analytes.${s}`)).join(", ");
+    return tr("medical.cards.ask", { group: tr(`labs.groups.${p.group}`), question: tr(`labs.questions.${p.state}`, { names }) });
+  }
+  if (card.key === "staleLab") return tr("medical.cards.staleLab", { name: p.series ? tr(`labs.analytes.${p.series}`) : p.name, date: yearDay(p.date) });
+  return tr(`medical.cards.${card.kind}`, { title: p.title, date: yearDay(p.date), what: p.what, due: fullDay(p.due) });
+}
+
+const medTopicName = (id) => tr(`medical.topicNames.${id}`);
+const medDigits = (v) => (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);
+const medValue = (v) => num(v, Number.isInteger(v) ? 0 : medDigits(v));
+
+// A test's value, its range flag and its line over the years, inside a card «What matters now».
+function medMini(mini) {
+  if (!mini) return null;
+  const out = mini.status === "high" || mini.status === "low";
+  const points = mini.points.map((p) => ({ t: Date.parse(p.date), v: p.v, cls: p.out ? "out" : "" }));
+  return el("a", "med-mini", Object.assign(el("span", "med-mini-name", mini.series ? tr(`labs.analytes.${mini.series}`) : mini.name)),
+    el("span", "med-mini-value", el("strong", null, medValue(mini.value)), el("small", null, mini.unit || ""),
+      out ? el("span", "med-pill status-open", tr(`labs.${mini.status}`)) : null),
+    points.length > 1 ? ovPlot({ points, line: true, band: { low: mini.low, high: mini.high }, height: 38, bare: true }) : null,
+    el("small", "med-mini-meta", tr("medical.miniCount", { count: mini.points.length, year: mini.since })));
+}
+
+function medNowCard(card, mini, agent) {
+  const link = Object.assign(el("a", "med-now-topic", tr("medical.openTopic", { topic: medTopicName(card.topic) })), { href: `#medical/topic-${card.topic}` });
+  const text = agent ? card.text : medCardText(card);
+  const mini_ = medMini(mini);
+  if (mini_) mini_.href = "#labs";
+  return el("article", `med-now kind-${card.kind}`, el("span", `med-tag tag-${card.kind}`, tr(`medical.kinds.${card.kind}`)),
+    el("p", "med-now-text", text), mini_, link);
+}
+
+// One small bar per year, coloured by what happened that year in the topic.
+function medStrip(topic, first, last) {
+  const strip = el("div", "med-strip");
+  const byYear = Object.fromEntries(topic.strip.map((s) => [s.year, s]));
+  for (let year = first; year <= last; year += 1) {
+    const s = byYear[year] || { kind: null, kinds: [] };
+    const bar = el("span", `med-strip-bar${s.kind ? " kind-" + s.kind : ""}`);
+    bar.title = s.kind ? tr("medical.stripYear", { year, what: s.kinds.map((k) => tr(`medical.events.${k}`)).join(", ") }) : tr("medical.stripNone", { year });
+    strip.append(bar);
+  }
+  return el("div", "med-strip-row", strip, el("span", "med-strip-years", el("small", null, String(first)), el("small", null, String(last))));
+}
+
+function medStatusPick(topic) {
+  const select = el("select", `med-status status-${topic.status}`);
+  select.setAttribute("aria-label", tr("medical.statusLabel", { topic: medTopicName(topic.id) }));
+  select.append(Object.assign(el("option", null, tr("medical.statusAuto")), { value: "" }),
+    ...["open", "watch", "calm", "past"].map((s) => Object.assign(el("option", null, tr(`medical.statuses.${s}`)), { value: s })));
+  select.value = topic.status_by === "person" ? topic.status : "";
+  if (topic.status_by !== "person") select.options[0].textContent = tr(`medical.statuses.${topic.status}`);
+  select.addEventListener("click", (event) => event.stopPropagation());
+  select.addEventListener("change", async () => {
+    select.disabled = true;
+    try {
+      await postJSON("/api/medical/topic", { topic: topic.id, status: select.value || null });
+      await loadMedical(true);
+    } catch (_) { select.disabled = false; }
+  });
+  return select;
+}
+
+function medTopicCard(topic, data, entriesById) {
+  const card = el("article", `med-topic status-${topic.status}`);
+  const quote = topic.summary ? el("p", "med-topic-summary", topic.summary.text)
+    : topic.quote ? medQuote(topic.quote.lines, "med-quote med-topic-quote") : null;
+  const meta = [topic.entries.length ? tr("medical.topicMeta", { count: topic.entries.length, year: topic.since }) : tr("medical.topicLabsOnly", { year: topic.since }),
+    topic.last_exam ? tr("medical.lastExam", { date: yearDay(topic.last_exam) }) : "", topic.last_lab ? tr("medical.lastLab", { date: yearDay(topic.last_lab) }) : ""];
+  const open = Object.assign(el("a", "med-topic-open", el("h3", null, medTopicName(topic.id))), { href: `#medical/topic-${topic.id}` });
+  card.append(...[el("div", "med-topic-head", open, el("span", `med-pill status-${topic.status}`, tr(`medical.statuses.${topic.status}`))),
+    quote, medStrip(topic, data.first_year, Number(today.slice(0, 4))),
+    el("p", "med-topic-meta", meta.filter(Boolean).join(" · ")),
+    el("div", "med-topic-foot", el("small", null, tr(`medical.statusBy.${topic.status_by}`)), medStatusPick(topic))].filter(Boolean));
+  card.addEventListener("click", (event) => { if (!event.target.closest("a, select")) location.hash = `#medical/topic-${topic.id}`; });
+  return card;
+}
+
+function medTopicDetail(topic, entriesById) {
+  const entries = topic.entries.map((id) => entriesById[id]).filter(Boolean).reverse();
+  const close = Object.assign(el("a", "med-close", tr("medical.close")), { href: "#medical" });
+  const block = el("section", "lab-block med-topic-detail", el("div", "med-timeline-head", el("h2", null, tr("medical.topicEntries", { topic: medTopicName(topic.id) })), close),
+    entries.length ? el("div", "med-year-entries", ...entries.map(medEntryCard)) : el("p", "card-detail", tr("medical.noTopicEntries")));
+  block.id = `topic-${topic.id}`;
+  return block;
+}
+
+// «Timeline»: compact chips «date · title» by year; findings and treatment outlined. A chip opens its entry above.
+function medTimeline(data) {
+  const block = el("section", "lab-block med-timeline");
+  const pick = (key, options, all) => {
+    const select = el("select");
+    select.setAttribute("aria-label", all);
+    select.append(Object.assign(el("option", null, all), { value: "" }), ...options.map(([value, label]) => Object.assign(el("option", null, label), { value })));
+    select.value = options.some(([value]) => value === medFilter[key]) ? medFilter[key] : "";
+    select.addEventListener("change", () => { medFilter[key] = select.value; block.replaceWith(medTimeline(data)); });
+    return select;
+  };
+  const filters = el("div", "med-filters", pick("type", data.types.map((type) => [type, tr(`medical.types.${type}`)]), tr("medical.allTypes")),
+    data.specialties.length ? pick("specialty", data.specialties.map((s) => [s, s]), tr("medical.allSpecialists")) : null);
+  const shown = data.entries.filter((e) => (!medFilter.type || e.type === medFilter.type) && (!medFilter.specialty || e.specialty === medFilter.specialty));
+  const years = [];
+  for (const entry of shown) {
+    const year = entry.date.slice(0, 4);
+    if (!years.length || years[years.length - 1].year !== year) years.push({ year, entries: [] });
+    years[years.length - 1].entries.push(entry);
+  }
+  const opened = routeDetail && routeDetail.startsWith("entry-") ? data.entries.find((e) => `entry-${e.id}` === routeDetail) : null;
+  const chip = (entry) => {
+    const a = el("a", `med-chip event-${entry.event}${opened === entry ? " on" : ""}`, el("time", null, shortDay(entry.date)), el("span", null, entry.title));
+    a.href = `#medical/entry-${entry.id}`;
+    a.title = [tr(`medical.types.${entry.type}`), medTopicName(entry.topic), tr(`medical.events.${entry.event}`)].join(" · ");
+    return a;
+  };
+  block.append(el("div", "med-timeline-head", el("div", null, el("h2", null, tr("medical.timelineTitle")), el("p", "card-detail", tr("medical.timelineLede"))), filters));
+  if (opened) block.append(el("div", "med-opened", medEntryCard(opened), Object.assign(el("a", "med-close", tr("medical.close")), { href: "#medical" })));
+  block.append(shown.length ? el("div", "med-chip-years", ...years.map((y) => el("div", "med-chip-year", el("strong", "med-year-label", y.year),
+    el("div", "med-chips", ...y.entries.map(chip))))) : el("p", "card-detail", tr("medical.nothingFound")));
+  return block;
+}
+
 function renderMedical() {
   const view = $("view-medical");
   const head = sectionHead(tr("nav.medical"), tr("records.medical.title"), tr("records.medical.lede"));
@@ -1004,6 +1095,11 @@ function renderMedical() {
   toFiles.type = "button";
   toFiles.addEventListener("click", () => files.scrollIntoView({ behavior: "smooth", block: "start" }));
   const first = data.entries.length ? data.entries[data.entries.length - 1].date.slice(0, 4) : null;
+  const updated = data.updated ? yearDay(String(data.updated).slice(0, 10)) : "—";
+  if (data.entries.length) {
+    parts.push(el("p", "med-retold", data.agent ? tr("medical.agentLine", { model: data.agent.model, date: yearDay(zoneDay(data.agent.written)), updated })
+      : tr("medical.rulesLine", { updated })));
+  }
   parts.push(el("div", "lab-latest-line", el("p", "lab-latest", statIcon("pill"), el("span", null, [tr("medical.entries", { count: data.entries.length }),
     first ? tr("medical.since", { year: first }) : "", tr("medical.documents", { count: data.files.length }),
     data.queue.length ? tr("medical.waitingCount", { count: data.queue.length }) : ""].filter(Boolean).join(" · "))), toFiles));
@@ -1015,9 +1111,21 @@ function renderMedical() {
     parts.push(el("div", "record-grid", listCard(tr("records.whatTitle"), trList("records.medical.what")),
       listCard(tr("records.putTitle"), trList("records.medical.put"))));
   }
-  const due = data.followups.filter((f) => f.passed || f.due <= addDays(today, 400));
-  parts.push(el("section", "lab-block", el("h2", null, tr("medical.dueTitle")), el("p", "card-detail", tr("medical.dueLede")),
-    due.length ? el("div", "med-due-grid", ...due.map(medDueCard)) : el("p", "card-detail", tr("medical.noDue"))));
+  const agentCards = data.agent_actions || [];
+  const cards = agentCards.length ? agentCards : data.actions || [];
+  const minis = data.labs_mini || {};
+  if (data.entries.length || cards.length) {
+    parts.push(el("section", "lab-block", el("h2", null, tr("medical.nowTitle")), el("p", "card-detail", tr("medical.nowLede")),
+      cards.length ? el("div", "med-now-grid", ...cards.map((card) => medNowCard(card, minis[card.lab], agentCards.length > 0)))
+        : el("p", "card-detail", tr("medical.noNow"))));
+  }
+  const entriesById = Object.fromEntries(data.entries.map((e) => [e.id, e]));
+  if ((data.topics || []).length) {
+    parts.push(el("section", "lab-block", el("h2", null, tr("medical.topicsTitle")), el("p", "card-detail", tr("medical.topicsLede")),
+      el("div", "med-topic-grid", ...data.topics.map((t) => medTopicCard(t, data, entriesById)))));
+    const chosen = routeDetail && routeDetail.startsWith("topic-") ? data.topics.find((t) => `topic-${t.id}` === routeDetail) : null;
+    if (chosen) parts.push(medTopicDetail(chosen, entriesById));
+  }
   parts.push(el("div", "med-facts-grid",
     medFacts(tr("medical.conditionsTitle"), data.conditions, (c) => [c.name, c.since].filter(Boolean).join(" · ")),
     medFacts(tr("medical.medicinesTitle"), data.medicines, (m) => [m.name, m.dose, m.schedule].filter(Boolean).join(" · ")),
@@ -1031,7 +1139,7 @@ function renderMedical() {
     const target = document.getElementById(routeDetail);
     if (target) {
       target.classList.add("focus");
-      requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
+      requestAnimationFrame(() => target.scrollIntoView({ block: routeDetail.startsWith("topic-") ? "start" : "center" }));
     }
   }
 }
@@ -1089,10 +1197,201 @@ function ovSections(sections, line) {
     (sections[key] || []).length ? el("ul", "ov-lines", ...sections[key].map(line)) : el("p", "card-detail", tr(`overview.empty.${key}`)))));
 }
 
+// A small chart on a time scale. The lines are SVG stretched to the box; dots, marks and labels are HTML, so they stay round.
+// o: {points: [{t, v, cls?, title?, href?}], line, dots, extra: [{points, cls}], band: {low, high}, from, to, height, bare, axis, unit}
+function ovPlot(o) {
+  const box = el("div", `ov-plot${o.bare ? " bare" : ""}`);
+  const area = el("div", "ov-plot-area");
+  area.style.height = `${o.height || 120}px`;
+  box.append(area);
+  const all = [o.points, ...(o.extra || []).map((s) => s.points)].flat();
+  if (!all.length) return box;
+  const from = o.from !== undefined ? o.from : Math.min(...all.map((p) => p.t)), to = o.to !== undefined ? o.to : Math.max(...all.map((p) => p.t));
+  const band = o.band && (Number.isFinite(o.band.low) || Number.isFinite(o.band.high)) ? o.band : null;
+  const values = all.map((p) => p.v).concat(band ? [band.low, band.high] : []).filter(Number.isFinite);
+  let low = Math.min(...values), high = Math.max(...values);
+  if (low === high) { low -= 1; high += 1; }
+  const pad = (high - low) * 0.12;
+  low -= pad; high += pad;
+  const x = (t) => ((t - from) / (to - from || 1)) * 100, y = (v) => (1 - (v - low) / (high - low)) * 100;
+  const graph = svg("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", class: "ov-plot-svg", "aria-hidden": "true" });
+  if (band) {
+    const top = Number.isFinite(band.high) ? y(band.high) : 0, bottom = Number.isFinite(band.low) ? y(band.low) : 100;
+    graph.append(svg("rect", { x: 0, y: top.toFixed(2), width: 100, height: Math.max(0.3, bottom - top).toFixed(2), class: "ov-band" }));
+  }
+  if (o.axis) {
+    for (const tick of ovTicks(from, to, o.axis)) graph.append(svg("line", { x1: x(tick.t).toFixed(2), x2: x(tick.t).toFixed(2), y1: 0, y2: 100, class: "ov-gridline" }));
+  }
+  const draw = (points, cls) => graph.append(svg("polyline", { points: points.map((p) => `${x(p.t).toFixed(2)},${y(p.v).toFixed(2)}`).join(" "),
+    class: `ov-line ${cls || ""}`, "vector-effect": "non-scaling-stroke" }));
+  if (o.line && o.points.length > 1) draw(o.points, o.lineClass);
+  for (const s of o.extra || []) if (s.points.length > 1) draw(s.points, s.cls);
+  area.append(graph);
+  if (o.dots !== false) {
+    for (const p of o.points) {
+      const dot = el(p.href ? "a" : "span", `ov-dot ${p.cls || ""} ${o.dotClass || ""}`);
+      dot.style.left = `${x(p.t)}%`;
+      dot.style.top = `${y(p.v)}%`;
+      if (p.title) dot.title = p.title;
+      if (p.href) dot.href = p.href;
+      area.append(dot);
+    }
+  }
+  if (!o.bare) {
+    const fmt = o.format || ((v) => num(v, medDigits(v)));
+    area.append(el("span", "ov-ylab ov-ylab-top", fmt(high - pad)), el("span", "ov-ylab ov-ylab-bottom", fmt(low + pad)));
+  }
+  if (o.marks && o.marks.length) {
+    const row = el("div", "ov-marks");
+    for (const m of o.marks) {
+      const mark = el("a", `ov-mark ${m.cls || ""}`);
+      mark.style.left = `${x(m.t)}%`;
+      mark.title = m.title || "";
+      if (m.href) mark.href = m.href;
+      row.append(mark);
+    }
+    box.append(row);
+  }
+  if (o.axis) box.append(ovAxis(from, to, o.axis));
+  return box;
+}
+
+// Year (or month) ticks between two moments, labelled in the middle of their span.
+function ovTicks(from, to, kind) {
+  const out = [];
+  const start = new Date(from);
+  let year = start.getUTCFullYear(), month = kind === "months" ? start.getUTCMonth() + 1 : 0;
+  for (;;) {
+    if (kind === "months" && month > 11) { year += 1; month = 0; }
+    const t = Date.UTC(year, month, 1);
+    if (t > to) break;
+    if (t >= from) out.push({ t, year, month });
+    if (kind === "months") month += 1; else year += 1;
+  }
+  return out;
+}
+
+function ovAxis(from, to, kind) {
+  const axis = el("div", "ov-axis");
+  const ticks = ovTicks(from, to, kind);
+  const edges = [from, ...ticks.map((t) => t.t), to];
+  const every = kind === "years" ? Math.max(1, Math.ceil(ticks.length / 10)) : 2;
+  edges.slice(0, -1).forEach((start, n) => {
+    const end = edges[n + 1];
+    if (end - start < (kind === "years" ? 120 : 10) * dayMs) return;
+    const d = new Date(start);
+    if (n % every && kind === "months") return;
+    const label = el("span", null, kind === "years" ? String(d.getUTCFullYear()) : dateText(new Date(start).toISOString().slice(0, 10), { month: "short" }));
+    label.style.left = `${(((start + end) / 2 - from) / (to - from)) * 100}%`;
+    axis.append(label);
+  });
+  return axis;
+}
+
+const ovYearSpan = (h) => [Date.UTC(h.first_year, 0, 1), Date.UTC(Number(h.today.slice(0, 4)) + 1, 0, 1)];
+
+function ovKpiCard(k) {
+  const label = k.basis === "lab" ? tr(`labs.analytes.${k.key}`) : tr(`metrics.${k.key}`);
+  const digits = k.basis === "lab" ? medDigits(k.last.v) : 1;
+  const when = k.first.year ? String(k.first.year) : dateText(`${k.first.month}-01`, { month: "short", year: "numeric" });
+  const arrow = k.delta > 0 ? "↑" : k.delta < 0 ? "↓" : "→";
+  const points = k.points.map((p) => ({ t: Date.parse(p.date), v: p.v, cls: p.out ? "out" : "" }));
+  return el("article", "card ov-kpi", el("p", "ov-kpi-label", label),
+    el("p", "ov-kpi-value", el("strong", null, num(k.last.v, digits)), el("small", null, k.unit), k.flag ? el("span", "med-pill status-open", tr("overview.outside")) : null),
+    el("p", "ov-kpi-delta", `${arrow}${num(Math.abs(k.delta), digits)} · ${tr("overview.wasIn", { value: num(k.first.v, digits), when })}`),
+    ovPlot({ points, line: true, dots: k.basis === "lab", height: 40, bare: true }));
+}
+
+function ovLanes(h) {
+  const [from, to] = ovYearSpan(h);
+  const block = el("section", "lab-block ov-lanes", el("h2", null, tr("overview.lanesTitle")), el("p", "card-detail", tr("overview.lanesLede")));
+  const rows = el("div", "ov-lane-rows");
+  const pos = (day) => `${((Date.parse(day) - from) / (to - from)) * 100}%`;
+  for (const lane of h.lanes) {
+    const track = el("div", "ov-lane-track");
+    for (const tick of ovTicks(from, to, "years")) {
+      const line = el("span", "ov-lane-tick");
+      line.style.left = `${((tick.t - from) / (to - from)) * 100}%`;
+      track.append(line);
+    }
+    for (const lab of lane.labs) {
+      const sq = Object.assign(el("a", `ov-lane-lab${lab.out ? " out" : ""}`), { href: "#labs", title: `${yearDay(lab.date)} · ${tr(`medical.events.${lab.out ? "lab_out" : "lab_in"}`)}` });
+      sq.style.left = pos(lab.date);
+      track.append(sq);
+    }
+    for (const e of lane.events) {
+      const mark = Object.assign(el("a", `ov-lane-event kind-${e.kind}`), { href: `#medical/entry-${e.entry}`,
+        title: `${yearDay(e.date)} · ${e.title} · ${tr(`medical.events.${e.kind}`)}` });
+      mark.style.left = pos(e.date);
+      track.append(mark);
+    }
+    rows.append(el("div", "ov-lane", el("a", "ov-lane-name", Object.assign(el("span", null, medTopicName(lane.topic))),
+      el("span", `med-pill status-${lane.status}`, tr(`medical.statuses.${lane.status}`))), track));
+    rows.lastChild.firstChild.href = `#medical/topic-${lane.topic}`;
+  }
+  const legend = el("p", "ov-legend", ...["finding", "treatment", "exam", "resolved", "lab_in", "lab_out"].map((k) =>
+    el("span", null, el("i", `ov-key kind-${k}`), tr(`medical.events.${k}`))));
+  block.append(rows, el("div", "ov-lane", el("span"), ovAxis(from, to, "years")), legend);
+  return block;
+}
+
+function ovWeight(h) {
+  const [from, to] = ovYearSpan(h);
+  const w = h.weight;
+  const marks = w.marks.map((m) => ({ t: Date.parse(m.date), cls: `kind-${m.kind}`, title: `${yearDay(m.date)} · ${m.title}`, href: `#medical/entry-${m.entry}` }));
+  const parts = [el("h2", null, tr("overview.weightTitle")), el("p", "card-detail", tr("overview.weightLede"))];
+  parts.push(el("p", "ov-chart-title", tr("metrics.weight")), ovPlot({ points: w.weight.map((p) => ({ t: Date.parse(`${p.month}-15`), v: p.v,
+    title: `${dateText(`${p.month}-01`, { month: "long", year: "numeric" })} · ${unitText(p.v, "kg", 1)}` })), line: true, dotClass: "small", from, to, height: 170, axis: "years", marks }));
+  if (w.fat.length > 1) parts.push(el("p", "ov-chart-title", tr("overview.fatTitle")), ovPlot({ points: w.fat.map((p) => ({ t: Date.parse(`${p.month}-15`), v: p.v,
+    title: `${dateText(`${p.month}-01`, { month: "long", year: "numeric" })} · ${num(p.v, 1)} %` })), line: true, lineClass: "fat", dotClass: "small fat", from, to, height: 100, axis: "years" }));
+  if (w.years.length) parts.push(el("p", "ov-chart-title", tr("overview.yearMedians")), el("div", "ov-year-medians",
+    ...w.years.map((y) => el("span", null, el("small", null, String(y.year)), el("strong", null, unitText(y.v, "kg", 1))))));
+  return el("section", "lab-block ov-weight", ...parts);
+}
+
+function ovLabs(h) {
+  const [from, to] = ovYearSpan(h);
+  return el("section", "lab-block", el("h2", null, tr("overview.labsTitle")), el("p", "card-detail", tr("overview.labsLede")),
+    el("div", "ov-lab-grid", ...h.labs.map((lab) => el("article", "card ov-lab", el("p", "ov-kpi-label", tr(`labs.analytes.${lab.key}`), el("small", null, lab.unit)),
+      ovPlot({ points: lab.points.map((p) => ({ t: Date.parse(p.date), v: p.v, cls: p.out ? "out" : "", title: `${yearDay(p.date)} · ${num(p.v, medDigits(p.v))} ${lab.unit}`, href: "#labs" })),
+        line: true, band: { low: lab.low, high: lab.high }, from, to, height: 90, axis: "years" }),
+      el("p", "ov-lab-meta", tr("overview.labsOutside", { out: num(lab.outside), count: num(lab.count), year: lab.since }))))));
+}
+
+function ovDevices(h) {
+  const source = [...new Set(h.devices.map((d) => d.source))].join(", ");
+  const from = Date.parse(addDays(h.today, -365)), to = Date.parse(h.today);
+  return el("section", "lab-block", el("h2", null, tr("overview.devicesTitle", { source })), el("p", "card-detail", tr("overview.devicesLede")),
+    el("div", "ov-lab-grid ov-device-grid", ...h.devices.map((d) => {
+      const unit = d.metric === "sleep_minutes" ? "min" : d.metric === "steps" ? "steps" : d.metric.startsWith("hrv") ? "ms" : "bpm";
+      const last = d.average[d.average.length - 1];
+      const fmt = (v) => (unit === "min" ? hoursText(v) : num(v, 0));
+      return el("article", "card ov-lab", el("p", "ov-kpi-label", tr(`metrics.${d.metric}`)),
+        el("p", "ov-kpi-value", el("strong", null, fmt(last.v)), el("small", null, unit === "min" ? "" : unitParts(1, unit)[1])),
+        ovPlot({ points: d.points.map((p) => ({ t: Date.parse(p.date), v: p.v })), dotClass: "faint", from, to, height: 90, axis: "months", format: fmt,
+          extra: [{ points: d.average.map((p) => ({ t: Date.parse(p.date), v: p.v })), cls: "average" }] }));
+    })));
+}
+
+function ovYears(h) {
+  return el("section", "lab-block", el("h2", null, tr("overview.byYearTitle")), el("div", "ov-years", ...h.years.map((y) => el("div", "ov-year",
+    el("strong", "med-year-label", String(y.year)),
+    el("div", null, el("p", "ov-year-line", [tr("overview.yearLine", { entries: num(y.entries), labs: num(y.lab_dates) }),
+      y.weight ? tr("overview.yearWeight", { weight: unitText(y.weight, "kg", 1) }) : ""].filter(Boolean).join(" · ")),
+    y.events.length ? el("ul", "ov-year-events", ...y.events.map((e) => el("li", null, Object.assign(el("a", `med-chip event-${e.event}`,
+      el("time", null, shortDay(e.date)), el("span", null, e.title)), { href: `#medical/entry-${e.entry}` }),
+      el("small", null, [tr(`medical.types.${e.type}`), medTopicName(e.topic)].join(" · "))))) : null)))));
+}
+
 function renderOverview() {
   const view = $("view-overview");
-  const head = sectionHead(tr("nav.overview"), tr("overview.title"), tr("overview.lede"));
   const data = overviewData;
+  const h = data && data.history;
+  const counts = h && h.counts;
+  const any = counts && (counts.entries || counts.lab_dates || counts.weigh_ins);
+  const head = any ? sectionHead(tr("nav.overview"), tr("overview.historyTitle", { year: h.first_year }),
+    tr("overview.historyLine", { entries: num(counts.entries), labs: num(counts.lab_dates), weighins: num(counts.weigh_ins) }))
+    : sectionHead(tr("nav.overview"), tr("overview.title"), tr("overview.lede"));
   if (!data) { view.replaceChildren(head, el("p", "card-detail", tr("labs.loading"))); return; }
   const info = data.refs || {};
   const parts = [head];
@@ -1100,7 +1399,8 @@ function renderOverview() {
   const daily = data.daily || {};
   const dailyLine = daily.checked ? tr(daily.last === "quiet" ? "overview.dailyQuiet" : "overview.dailyChanged", { date: yearDay(zoneDay(daily.checked)) })
     : tr("overview.dailyNever");
-  parts.push(el("div", "ov-status", el("p", "lab-latest", statIcon("calendar"), el("span", null, agent
+  if (h && h.kpis.length) parts.push(el("div", "ov-kpis", ...h.kpis.map(ovKpiCard)));
+  parts.push(el("div", "ov-status", el("h2", null, tr("overview.agentTitle")), el("p", "lab-latest", statIcon("calendar"), el("span", null, agent
     ? tr("overview.byAgent", { date: `${yearDay(zoneDay(agent.written))} ${fmtTime(agent.written)}`, model: agent.model }) : tr("overview.factsOnly"))),
   el("p", "card-detail", dailyLine), agent && agent.language && agent.language !== lang ? el("p", "card-detail", tr("overview.otherLanguage")) : null));
   const factLine = (fact) => ovLine(ovFactText(fact), fact.refs || [], info);
@@ -1110,6 +1410,12 @@ function renderOverview() {
   } else {
     parts.push(ovSections(data.facts || {}, factLine));
   }
+  if (h && h.lanes.length) parts.push(ovLanes(h));
+  if (h && h.weight.weight.length > 1) parts.push(ovWeight(h));
+  if (h && h.labs.length) parts.push(ovLabs(h));
+  if (h && h.devices.length) parts.push(ovDevices(h));
+  if (h && h.years.length) parts.push(ovYears(h));
+  else parts.push(el("p", "card-detail", tr("overview.noHistory")));
   const now = recordsNowCard();
   if (now) parts.push(el("div", "record-grid ov-now", now));
   parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("records.private"))));

@@ -1,4 +1,5 @@
-"""The demo person's made-up medical record: a questionnaire, four documents as real PDF files, and an overview.
+"""The demo person's made-up medical record: a questionnaire, thirteen documents over seven years as real PDF files, and an
+overview.
 
 Nobody real, no real clinic: every document says DEMO in its title, header and footer. The entries are proposed the
 way the agent proposes them (the document's lines copied word for word), three are confirmed as the person would
@@ -45,6 +46,44 @@ DOCUMENTS = (
         "conclusions": ["Seasonal allergic rhinitis."], "conditions": ["Seasonal allergic rhinitis"],
         "medicines": [{"name": "Cetirizine", "dose": "10 mg once daily in season"}],
         "instructions": ["Review in 6 months."]}, False),
+    # Older years, so the topics, their statuses and the cards «What matters now» all have something
+    (2520, "2020-demo-sports-clinic-visit.pdf", "Lakeside Demo Sports Clinic (made up)", {
+        "type": "visit", "title": "Right ankle sprain", "specialty": "Orthopaedics", "doctor": "Dr. Kim Placeholder (made up)",
+        "findings": ["Swelling of the right ankle after a fall while running.", "X-ray: no fracture."],
+        "conclusions": ["Right ankle sprain, grade 2."], "conditions": ["Right ankle sprain"],
+        "medicines": [{"name": "Ibuprofen", "dose": "400 mg up to three times a day for 5 days"}],
+        "instructions": ["Control visit in 4 weeks."]}, True),
+    (2490, "2020-demo-sports-clinic-control.pdf", "Lakeside Demo Sports Clinic (made up)", {
+        "type": "visit", "title": "Ankle sprain control", "specialty": "Orthopaedics", "doctor": "Dr. Kim Placeholder (made up)",
+        "findings": ["No swelling, full range of motion."], "conclusions": ["Sprain resolved."]}, True),
+    (2150, "2020-demo-bronchitis-visit.pdf", "Riverside Demo Family Practice (made up)", {
+        "type": "visit", "title": "Acute bronchitis", "specialty": "Family medicine", "doctor": "Dr. Sam Example (made up)",
+        "findings": ["Cough for 10 days, temperature 37.8 C."], "conclusions": ["Acute bronchitis."],
+        "conditions": ["Acute bronchitis"], "medicines": [{"name": "Ambroxol", "dose": "30 mg three times a day"}],
+        "instructions": ["Return if not better in 2 weeks."]}, True),
+    (2125, "2020-demo-bronchitis-follow-up.pdf", "Riverside Demo Family Practice (made up)", {
+        "type": "visit", "title": "Bronchitis follow-up", "specialty": "Family medicine", "doctor": "Dr. Sam Example (made up)",
+        "conclusions": ["Recovered, lungs clear on listening."]}, True),
+    (1830, "2021-demo-gastroscopy.pdf", "Riverside Demo Endoscopy Unit (made up)", {
+        "type": "endoscopy", "title": "Gastroscopy", "specialty": "Gastroenterology",
+        "findings": ["Mild redness of the stomach lining."], "conclusions": ["Mild gastritis."], "conditions": ["Mild gastritis"],
+        "medicines": [{"name": "Omeprazole", "dose": "20 mg daily for 4 weeks"}]}, True),
+    (900, "2024-demo-cardiology-check.pdf", "Riverside Demo Heart Clinic (made up)", {
+        "type": "specialist", "title": "Cardiology check", "specialty": "Cardiology",
+        "findings": ["ECG: sinus rhythm, 64 bpm.", "Echocardiography: no structural changes."],
+        "conclusions": ["No changes found at the heart check."], "instructions": ["Repeat ECG in 30 months."]}, True),
+    (720, "2024-demo-gastroscopy-control.pdf", "Riverside Demo Endoscopy Unit (made up)", {
+        "type": "endoscopy", "title": "Control gastroscopy", "specialty": "Gastroenterology",
+        "findings": ["Stomach lining looks the same as at the previous examination."],
+        "conclusions": ["No changes compared with the previous examination."], "instructions": ["Control gastroscopy in 12 months."]}, True),
+    (560, "2025-demo-allergy-consultation.pdf", "Harbor Demo Allergy Clinic (made up)", {
+        "type": "specialist", "title": "Allergy consultation", "specialty": "Allergy", "doctor": "Dr. Lee Sample (made up)",
+        "findings": ["Sneezing and itchy eyes from May to July."], "conclusions": ["Seasonal allergic rhinitis."],
+        "conditions": ["Seasonal allergic rhinitis"], "medicines": [{"name": "Cetirizine", "dose": "10 mg once daily in season"}]}, True),
+    (480, "2025-demo-dermatology-skin-check.pdf", "Riverside Demo Skin Clinic (made up)", {
+        "type": "specialist", "title": "Dermatology skin check", "specialty": "Dermatology",
+        "findings": ["Several moles on the back, regular borders."], "conclusions": ["Moles look benign."],
+        "instructions": ["Next skin check in 18 months."]}, True),
 )
 
 

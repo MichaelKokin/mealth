@@ -300,7 +300,8 @@ def cmd_demo(args, cfg):
     from . import demo
     store = Store(cfg.data_dir / "demo.sqlite3")
     plan = cfg.data.get("plan") or []
-    rows = demo.rows(cfg.tz, language=cfg.language, food=not plan or "food" in plan)
+    from . import demo_history
+    rows = demo.rows(cfg.tz, language=cfg.language, food=not plan or "food" in plan) + demo_history.rows(cfg.tz, language=cfg.language)
     print(f"Demo store: {store.add(rows)} labelled sample rows in {store.path}.")
     from datetime import datetime
 

@@ -46,6 +46,10 @@ EOF
 ```
 
 - `type` is one of: `visit`, `specialist`, `discharge`, `imaging`, `endoscopy`, `prescription`, `vaccination`, `other`.
+- `topic` (optional) files the entry under a body system: `liver`, `lipids`, `sugar`, `heart`, `vitamins`, `thyroid`,
+  `stomach`, `bowel`, `gallbladder`, `kidney`, `allergy`, `lungs`, `joints`, `skin`, `medicines`, `vaccines`, `other`.
+- `event` (optional) is `finding`, `treatment`, `exam` or `resolved`.
+- Without `topic` and `event`, the rules in `topics.py` decide from the entry's own words.
 - Copy `findings`, `conclusions`, `instructions`, `conditions`, the follow-up lines and the medicine names word for
   word from the document. Each line is checked against the file's text. A line that is not there is marked «a line is
   not in the file's text».
@@ -57,6 +61,30 @@ appears nowhere else: not in the timeline, the lists, the dates, or «Overview»
 **Dates the documents name.** Follow-ups come from the entry's `followups` and from instruction lines that name a
 date. A date can be written out («by 15.03.2027») or given as an interval from the document's date. Intervals are
 read in English, Russian and Spanish: «in 3 months», «через полгода», «en 6 meses». Dates that have passed are marked.
+
+## Topics and «What matters now»
+
+«Medical record» groups the confirmed entries and the lab tests by topic. Each topic shows a status, a strip of years
+and the document's latest conclusion, quoted.
+
+| Status | When the rules give it |
+| --- | --- |
+| `open` | a question from the labs, a date that passed with no later document or test, or a visit not booked in time |
+| `watch` | a date within a year, or a finding or treatment in the last two years |
+| `calm` | everything else |
+| `past` | the topic ended with a `resolved` entry, or nothing happened in it for three years |
+
+The person's choice on the page wins, then the agent's, then the rules.
+
+The cards «What matters now»:
+
+- `book`: a visit a document names;
+- `recheck`: a repeat or a control, or a test outside the range with no later result;
+- `ask`: the labs' topics for the doctor;
+- `missing`: a date passed a month ago and nothing came after it.
+
+The agent may write its own cards and topic summaries with the overview (below). Each one needs its sources, and none
+may give advice or a diagnosis. Without them the page builds the cards from the rules.
 
 ## Overview
 
@@ -78,9 +106,20 @@ python3 -m mealth overview save - --model "<model name>" <<'EOF'
   "changed": [{"text": "…", "refs": ["labday:2026-11-16", "lab:<result id>"]}],
   "due": [{"text": "The plan says «Repeat … in 3 months.»", "refs": ["entry:<entry id>"]}],
   "topics": [{"text": "…", "refs": ["lab:<result id>"]}],
-  "missing": [{"text": "…", "refs": ["folder:medical"]}]}}
+  "missing": [{"text": "…", "refs": ["folder:medical"]}]},
+ "topics": {"liver": {"status": "watch", "summary": "…", "refs": ["entry:<entry id>", "lab:<result id>"]}},
+ "actions": [{"kind": "recheck", "topic": "liver", "text": "…", "refs": ["entry:<entry id>"], "lab": "<result id>"}]}
 EOF
 ```
+
+`topics` and `actions` are optional. The page draws the years on its own, without a model (`history.py`):
+
+- weight, body fat, the key tests and the night pulse, each with the change from its first value to its last;
+- one row per topic, with its events and lab results;
+- the monthly weight, with the record's findings and treatment marked;
+- the key tests over the years, with the lab's range;
+- a year of pulse, HRV, sleep and steps;
+- a list by year.
 
 **Sources** are `entry:ID`, `lab:ID`, `labday:YYYY-MM-DD`, `file:medical/NAME`, `file:labs/NAME`, `device:SOURCE`,
 `metric:KEY`, `profile:SECTION|all`, `folder:medical|labs` and `page:agent|charts|body`. An unknown source is refused.

@@ -21,7 +21,7 @@ import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import labs
+from . import labs, topics
 
 PROFILE = {  # section: its fields, the first one required for an item to count
     "conditions": ("name", "since", "note"),
@@ -36,7 +36,8 @@ PROFILE = {  # section: its fields, the first one required for an item to count
 TYPES = ("visit", "specialist", "discharge", "imaging", "endoscopy", "prescription", "vaccination", "other")
 QUOTED = ("findings", "conclusions", "instructions", "conditions")  # the document's own words, never rewritten
 ITEMS, FIELD, LINE, LINES = 40, 160, 600, 20
-EMPTY = {"version": 1, "profile": {}, "profile_updated": None, "files": {}, "texts": {}, "entries": [], "queue": [], "skipped": []}
+EMPTY = {"version": 1, "profile": {}, "profile_updated": None, "files": {}, "texts": {}, "entries": [], "queue": [], "skipped": [],
+         "topic_status": {}}
 
 
 def folder(config, demo: bool = False) -> Path:
@@ -208,6 +209,9 @@ def clean_entry(values: dict, today: date) -> dict:
     if not title:
         raise ValueError("title")
     out["title"] = title
+    for key, allowed in (("topic", topics.IDS), ("event", topics.EVENTS)):
+        if values.get(key) in allowed:
+            out[key] = values[key]
     for key in ("specialty", "clinic", "doctor"):
         if _text(values.get(key), 80):
             out[key] = _text(values.get(key), 80)
@@ -294,6 +298,30 @@ def review(config, item_id: str, action: str, values: dict | None = None, demo: 
         data["queue"] = [row for row in data["queue"] if row["id"] != item_id]
         save(config, data, demo)
         return reply
+
+
+def set_topic_status(config, topic: str, status: str | None, demo: bool = False) -> dict:
+    """The person's own status for a topic; None gives the choice back to the agent and the rules."""
+    if topic not in topics.IDS or (status is not None and status not in topics.STATUSES):
+        raise ValueError("status")
+    with locked(config, demo):
+        data = load(config, demo)
+        if status:
+            data["topic_status"][topic] = status
+        else:
+            data["topic_status"].pop(topic, None)
+        save(config, data, demo)
+        return dict(data["topic_status"])
+
+
+def agent_part(config, demo: bool = False) -> dict:
+    """What the agent wrote with its overview about the record: topics (status, summary) and action cards."""
+    try:
+        written = json.loads((config.data_dir / ("demo-overview.json" if demo else "overview.json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {"topics": written.get("topics") or {}, "actions": written.get("actions") or [], "written": written.get("written"),
+            "model": written.get("model")}
 
 
 # ---------- dates the documents name ----------
@@ -399,9 +427,34 @@ def summary(config, demo: bool = False, today: date | None = None) -> dict:
     queue = sorted(({**row, "page_text": (data["texts"].get(row["file"]) or [""])[row["page"] - 1][:4000]
                      if len(data["texts"].get(row["file"]) or []) >= row["page"] else ""} for row in data["queue"]),
                    key=lambda row: (row["file"], row["page"]))
+    follow = followups(entries, today)
+    agent = agent_part(config, demo)
+    lab_summary = labs.summary(config, demo)
+    grouped = topics.build(entries, follow, lab_summary, today, data.get("topic_status") or {}, agent.get("topics"))
+    # «Current» lists leave out what a document named in a topic that is now in the past (a sprain that ended).
+    past = {topic["id"] for topic in grouped["topics"] if topic["status"] == "past"}
+    ended = {row["id"] for row in entries if topics.topic_of(row) in past}
+    conditions = [item for item in conditions if item.get("entry") not in ended]
+    medicines = [item for item in medicines if item.get("entry") not in ended]
+    for entry in entries:
+        entry["topic"], entry["event"] = topics.topic_of(entry), topics.event_of(entry)
+    results = lab_summary["results"]
+    minis = {}
+    for card in grouped["actions"] + (agent.get("actions") or []):
+        row = next((r for r in results if r["id"] == card.get("lab")), None)
+        if row and row["id"] not in minis:
+            same = sorted((r for r in results if (r.get("series") or r.get("name")) == (row.get("series") or row.get("name"))
+                           and isinstance(r.get("main"), (int, float))), key=lambda r: r["date"])
+            minis[row["id"]] = {"series": row.get("series"), "name": row.get("name"), "value": row.get("main"), "unit": row.get("main_unit"),
+                                "status": row.get("status"), "date": row.get("date"), "low": row.get("main_low"), "high": row.get("main_high"),
+                                "points": [{"date": r["date"], "v": r["main"], "out": r.get("status") in ("high", "low")} for r in same],
+                                "since": same[0]["date"][:4] if same else None}
     return {"folder": str(base), "exists": base.is_dir(), "files": files, "profile": profile,
+            "topics": grouped["topics"], "actions": grouped["actions"], "labs_mini": minis, "agent_actions": agent.get("actions") or [],
+            "agent": {"model": agent.get("model"), "written": agent.get("written")} if agent.get("written") else None,
+            "first_year": grouped["first_year"], "updated": max([row.get("at") or "" for row in entries] + [data.get("profile_updated") or ""]) or None,
             "profile_updated": data["profile_updated"], "entries": entries, "queue": queue,
-            "followups": followups(entries, today), "conditions": conditions, "medicines": medicines,
+            "followups": follow, "conditions": conditions, "medicines": medicines,
             "allergies": profile.get("allergies", []), "vaccinations": sorted(vaccinations, key=lambda v: v.get("date") or "", reverse=True),
             "types": [kind for kind in TYPES if any(row["type"] == kind for row in entries)],
             "specialties": sorted({row["specialty"] for row in entries if row.get("specialty")}),
