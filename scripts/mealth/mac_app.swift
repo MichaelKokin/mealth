@@ -6,7 +6,8 @@
 // service, or `serve` in a Terminal) or starts one. On quit it stops only a server it started itself; the background
 // services (the regular sync, the Apple import) are separate launchd jobs and keep running.
 //
-// Contents/Resources/mealth-app.json, written by the build: {"project": "<folder>", "python": "<python3>"}.
+// Contents/Resources/mealth-app.json, written by the build: {"project", "python", "labels"} and, with
+// `build --url`, "url": then the app opens that local page as it is and starts nothing.
 // The window's size and place are kept by AppKit (setFrameAutosaveName) in this app's own preferences.
 //
 // Hidden modes for the build: --selftest, and --iconset <rendered.png> <folder.iconset>.
@@ -54,17 +55,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
-    static func settings() -> [String: String] {
+    static func settings() -> [String: Any] {
         guard let url = Bundle.main.url(forResource: "mealth-app", withExtension: "json"),
               let data = try? Data(contentsOf: url),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return [:] }
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
         return object
     }
 
     // Runs `python3 -m mealth app start` in the project folder; it prints one JSON line and exits.
     static func start() -> Launch {
         let settings = settings()
-        guard let project = settings["project"], let python = settings["python"] else {
+        let builtLabels = settings["labels"] as? [String: String]
+        if let fixed = settings["url"] as? String {  // build --url: a fixed local page, nothing to start
+            return Launch(url: fixed, pid: nil, labels: builtLabels, error: nil)
+        }
+        guard let project = settings["project"] as? String, let python = settings["python"] as? String else {
             return Launch(url: nil, pid: nil, labels: nil, error: "This app has no project folder. Build it again: python3 -m mealth app build --yes")
         }
         let process = Process()
@@ -84,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         if let launch = try? JSONDecoder().decode(Launch.self, from: data) { return launch }
-        return Launch(url: nil, pid: nil, labels: nil,
+        return Launch(url: nil, pid: nil, labels: builtLabels,
                       error: "MEALTH did not answer (exit \(process.terminationStatus)). In Terminal, in \(project): python3 -m mealth app start")
     }
 

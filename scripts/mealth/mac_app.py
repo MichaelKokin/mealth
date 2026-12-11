@@ -1,6 +1,7 @@
 """MEALTH as a Mac app (only after the person agrees): the same local page in its own window, with the heart in the Dock.
 
-    python3 -m mealth app build --yes [--dest ~/Applications]   builds MEALTH.app from mac_app.swift on this Mac
+    python3 -m mealth app build --yes [--dest ~/Applications] [--url http://127.0.0.1:PORT/]
+                                                                builds MEALTH.app from mac_app.swift on this Mac
     python3 -m mealth app start                                 what the app runs: attach to the page or start it
     python3 -m mealth app remove                                removes the app this command built
 
@@ -11,6 +12,9 @@ It is signed ad hoc and never leaves this Mac, so Gatekeeper does not stop it. T
 used as it is. A free port gets a new server, and the app stops that one, and only that one, when it quits. Another
 program on the port is left alone and named in the window. The background sync and Apple import are launchd jobs of
 their own (`services`) and keep running whether the app is open or not.
+
+`--url` fixes the address instead: the app then opens that local page as it is and starts nothing (for a page this
+project does not serve, such as another local dashboard). Only http on 127.0.0.1 or localhost is accepted.
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import i18n
 
@@ -151,12 +156,23 @@ def ours(bundle: Path) -> bool:
         return False
 
 
+def local_url(url: str) -> str:
+    """A fixed address must be a plain http page on this Mac; anything else would leave the window's local rules."""
+    parts = urlsplit(url or "")
+    if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost") or not parts.port:
+        raise ValueError(f"--url takes a page on this Mac, like http://127.0.0.1:8780/ (got {url!r})")
+    return url if parts.path else url + "/"
+
+
 def build(config, dest: Path | None = None, python: str = sys.executable, run=subprocess.run,
-          compiler: list | None = None) -> Path:
+          compiler: list | None = None, url: str | None = None) -> Path:
     """Compiles the app into a temporary folder, checks it, then puts it at dest/MEALTH.app. Replaces only an
     earlier build of this command (same bundle id); anything else with that name stays and the build stops."""
     dest = Path(dest or DEFAULT_DEST).expanduser()
     target = dest / NAME
+    settings = {"project": str(config.root), "python": python, "labels": labels(config.language)}
+    if url:
+        settings["url"] = local_url(url)
     if target.exists() and not ours(target):
         raise NotOurs(f"{target} exists and is not a MEALTH app built by this skill; it stays as it is. "
                       f"Pass --dest to build somewhere else.")
@@ -172,7 +188,7 @@ def build(config, dest: Path | None = None, python: str = sys.executable, run=su
             check=True, capture_output=True)
         run([str(binary), "--selftest"], check=True, capture_output=True)
         (bundle / "Contents" / "Info.plist").write_bytes(plistlib.dumps(info_plist()))
-        (resources / "mealth-app.json").write_text(json.dumps({"project": str(config.root), "python": python}))
+        (resources / "mealth-app.json").write_text(json.dumps(settings, ensure_ascii=False))
         _icon(binary, resources / "MEALTH.icns", work, run)
         run(["codesign", "--force", "--sign", "-", str(bundle)], check=True, capture_output=True)  # ad hoc, local
         dest.mkdir(parents=True, exist_ok=True)

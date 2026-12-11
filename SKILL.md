@@ -177,6 +177,8 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
     browser; the page works the same.
   - Something else already named `MEALTH.app` there stays as it is: the build stops and says so. Use
     `--dest <folder>` only with the person's choice.
+  - `--url http://127.0.0.1:<port>/` makes the app open that local page as it is and start nothing, for a page this
+    project does not serve. Only http on 127.0.0.1 or localhost.
   - It runs the project's Python by its path at build time; after moving the project or Python, build again. Undo:
     `python3 -m mealth app remove`.
 

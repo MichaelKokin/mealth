@@ -16,7 +16,8 @@
     python3 -m mealth demo                       (fills data/demo.sqlite3 and data/demo-journal.json with labelled sample data)
     python3 -m mealth serve [--demo]             (http://127.0.0.1:8780/)
     python3 -m mealth services print|install --yes|uninstall
-    python3 -m mealth app build --yes [--dest ~/Applications] | start | remove   (MEALTH.app, the page in its own window)
+    python3 -m mealth app build --yes [--dest ~/Applications] [--url http://127.0.0.1:PORT/] | start | remove
+                                                 (MEALTH.app, the page in its own window)
 """
 from __future__ import annotations
 
@@ -339,7 +340,7 @@ def cmd_app(args, cfg):
         if args.action == "build":
             if not args.yes:
                 raise SystemExit("Building MEALTH.app adds an app to your Mac. Add --yes after the person has agreed.")
-            print(f"Built {mac_app.build(cfg, args.dest)}. Open it from Finder, Launchpad or Spotlight.")
+            print(f"Built {mac_app.build(cfg, args.dest, url=args.url)}. Open it from Finder, Launchpad or Spotlight.")
         else:
             removed = mac_app.remove(args.dest)
             print(f"Removed {removed}" if removed else "No MEALTH.app built by this skill there.")
@@ -413,6 +414,7 @@ def main(argv=None):
     p = sub.add_parser("app")
     p.add_argument("action", choices=("build", "start", "remove"))
     p.add_argument("--dest", help="the folder for MEALTH.app (default ~/Applications)")
+    p.add_argument("--url", help="with build: always open this local page and start nothing")
     p.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
     if getattr(args, "days", 1) is not None and getattr(args, "days", 1) < 1:

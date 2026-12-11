@@ -157,7 +157,10 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(info["CFBundleExecutable"], "MEALTH")
         self.assertTrue(info["NSAppTransportSecurity"]["NSAllowsLocalNetworking"])
         settings = json.loads((app / "Contents" / "Resources" / "mealth-app.json").read_text())
-        self.assertEqual(settings, {"project": str(self.config.root), "python": "/usr/bin/python3"})
+        self.assertEqual(settings["project"], str(self.config.root))
+        self.assertEqual(settings["python"], "/usr/bin/python3")
+        self.assertEqual(set(settings["labels"]), set(mac_app.LABELS))
+        self.assertNotIn("url", settings)  # by default the app finds or starts this project's page
         self.assertTrue((app / "Contents" / "MacOS" / "MEALTH").exists())
         compile_call = self.calls[0]
         self.assertEqual(compile_call[:2], ["swiftc", "-O"])
@@ -165,6 +168,14 @@ class BuildTests(unittest.TestCase):
         self.assertIn("--selftest", self.calls[1])
         self.assertEqual(self.calls[-1][:3], ["codesign", "--force", "--sign"])
         self.assertEqual(self.calls[-1][3], "-")  # ad hoc: built here, never distributed
+
+    def test_a_fixed_address_must_be_a_local_page(self):
+        app = mac_app.build(self.config, self.dest, run=self.run_fake, compiler=["swiftc"], url="http://127.0.0.1:9000")
+        settings = json.loads((app / "Contents" / "Resources" / "mealth-app.json").read_text())
+        self.assertEqual(settings["url"], "http://127.0.0.1:9000/")
+        for bad in ("https://example.com/", "http://example.com:80/", "file:///etc/hosts", "http://127.0.0.1/"):
+            with self.assertRaises(ValueError):
+                mac_app.build(self.config, self.dest, run=self.run_fake, compiler=["swiftc"], url=bad)
 
     def test_a_rebuild_replaces_its_own_app_but_never_someone_elses(self):
         mac_app.build(self.config, self.dest, run=self.run_fake, compiler=["swiftc"])
