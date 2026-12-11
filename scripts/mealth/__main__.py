@@ -504,6 +504,11 @@ def cmd_daily(args, cfg):
 
     from . import daily
     demo = getattr(args, "demo", False)
+    if not args.check and not args.agent:  # the whole daily run, each task logged (data/runs.json)
+        entry = daily.run_all(_store(cfg, demo), cfg, demo)
+        for task in entry["tasks"]:
+            print(f"{task['task']:<10} {task['state']:<8} {task['reason']}")
+        return 1 if entry["state"] == "error" else 0
     outcome = daily.run(_store(cfg, demo), cfg, demo)
     if outcome["quiet"]:
         print("quiet day, model not called")
@@ -512,6 +517,56 @@ def cmd_daily(args, cfg):
     if args.agent:
         return subprocess.call(shlex.split(args.agent) + [outcome["task"]], cwd=str(cfg.root))
     return daily.EXIT_CHANGED
+
+
+def cmd_setup(args, cfg):
+    from . import setup
+    if not cfg.path.is_file() and not os.environ.get("MEALTH_HOME"):  # a new person: the data goes to Application Support
+        cfg = config_module.Config(config_module.APP_SUPPORT)
+        cfg.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        cfg.data["timezone"] = cfg.data.get("timezone") or config_module.system_timezone()
+        cfg.save()
+        records.create(cfg)
+        Store(cfg.store_path)
+    setup.wizard(cfg, only=args.step)
+    return 0
+
+
+def cmd_backup(args, cfg):
+    from . import backup
+    if args.action == "now":
+        print(json.dumps(backup.run_backup(cfg), ensure_ascii=False))
+    elif args.action == "list":
+        print("\n".join(backup.backups(cfg)) or "no backups yet")
+    elif args.action == "restore":
+        print(json.dumps(backup.restore(cfg, args.name, Path(args.to).expanduser() if args.to else None), ensure_ascii=False))
+    elif args.action == "key":  # the recovery key, shown here in Terminal only, never on the page
+        print(backup.load_key())
+    else:
+        print(json.dumps(backup.status(cfg), ensure_ascii=False))
+    return 0
+
+
+def cmd_model(args, cfg):
+    from . import models
+    if args.action == "test":
+        outcome = models.hello(cfg)
+        print(json.dumps(outcome, ensure_ascii=False))
+        return 0 if outcome["ok"] else 1
+    if args.action == "available":
+        print(json.dumps(models.available(), ensure_ascii=False))
+        return 0
+    print(json.dumps(models.status(cfg), ensure_ascii=False))
+    return 0
+
+
+def cmd_mcp(args, cfg):
+    from . import mcp
+    if args.snippet:
+        print(json.dumps(mcp.snippet(cfg), indent=2))
+        return 0
+    mcp.serve(cfg)
+    return 0
 
 
 def cmd_serve(args, cfg):
@@ -643,9 +698,20 @@ def main(argv=None):
     p.add_argument("target", nargs="?", help="save: the overview as JSON, a file or - for stdin")
     p.add_argument("--demo", action="store_true")
     p.add_argument("--model", help="save: the model that wrote it")
-    p = sub.add_parser("daily")
+    p = sub.add_parser("daily", help="the daily run: sync, chat inbox, labs, medical, follow-ups, overview, backup")
     p.add_argument("--demo", action="store_true")
-    p.add_argument("--agent", help="a command run with the task file's path when something is new")
+    p.add_argument("--check", action="store_true", help="only the cheap check for what is new (no sync, no model)")
+    p.add_argument("--agent", help="with --check: a command run with the task file's path when something is new")
+    p = sub.add_parser("setup", help="onboarding, one step at a time; every step can be skipped")
+    p.add_argument("--step", choices=("language", "devices", "profile", "storage", "model", "schedule", "app", "summary"))
+    p = sub.add_parser("backup", help="the encrypted backup to iCloud Drive")
+    p.add_argument("action", choices=("status", "now", "list", "restore", "key"))
+    p.add_argument("name", nargs="?", help="restore: a backup file name (default the newest)")
+    p.add_argument("--to", help="restore: a new, empty folder")
+    p = sub.add_parser("model", help="the chosen model: status, test, available")
+    p.add_argument("action", choices=("status", "test", "available"))
+    p = sub.add_parser("mcp", help="the local MCP server for Claude Desktop / Claude Code (stdio)")
+    p.add_argument("--snippet", action="store_true", help="print the config block to paste")
     p = sub.add_parser("serve")
     p.add_argument("--port", type=int)
     p.add_argument("--demo", action="store_true")
@@ -666,7 +732,7 @@ def main(argv=None):
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
                "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "figure": cmd_figure, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
-               "demo": cmd_demo, "labs": cmd_labs, "medical": cmd_medical, "overview": cmd_overview, "daily": cmd_daily, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
+               "demo": cmd_demo, "labs": cmd_labs, "medical": cmd_medical, "overview": cmd_overview, "daily": cmd_daily, "setup": cmd_setup, "backup": cmd_backup, "model": cmd_model, "mcp": cmd_mcp, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
     try:
         return handler(args, cfg) or 0
     except (ValueError, ProvenanceError) as error:

@@ -175,11 +175,15 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
   `figure status` shows progress; when done, «About me» shows the model, and `figure show measurements` (or the
   button on the page) switches back. How to take the photos is on the page and in the reference.
 - **Live pulse** → `references/bluetooth-heart-rate.md`. macOS asks for Bluetooth once; only the person can allow it.
-- **A daily check** → `python3 -m mealth daily`: a cheap fingerprint of the records folders, the device days, the
-  answers and the dates reached. A quiet day prints «quiet day, model not called» and touches nothing; otherwise it
-  reads the new files on the Mac and writes `data/daily-task.json` for you. Scheduling it is the person's choice:
-  ask once they have seen «Overview», and only after a yes write the launchd job from the template in
-  `references/medical.md`. Undo: `launchctl bootout gui/$(id -u)/<label>` and delete the plist.
+- **Setup, model, backup, daily run, chat connector** → `references/agent.md`. `python3 -m mealth setup` (or
+  «Start setup» on the Agent tab): eight skippable steps. The model is the person's choice (Claude Code, Codex, own
+  API key in the Keychain, or Ollama), tested with «hello». The encrypted iCloud backup is off until they turn it on.
+- **The daily run** → `python3 -m mealth daily`: sync, chat inbox, new lab files, new medical documents, follow-ups,
+  the overview (the model only when something changed), backup; each logged ok / skipped / error.
+  `daily --check` is the cheap check alone (it writes `data/daily-task.json` for you). Scheduling is the person's
+  choice in setup; only after that yes, `services install --yes` adds `local.mealth.daily`. Never install it unasked.
+- **Chat connector** → `python3 -m mealth mcp --snippet` prints the block for Claude Desktop / Claude Code. ChatGPT
+  needs a remote endpoint: later, not built.
 - **Running by itself** → show `python3 -m mealth services print`, and only after a yes
   `python3 -m mealth services install --yes`. Undo: `python3 -m mealth services uninstall`.
 - **A Mac app** → once the person has seen the page, ask: «Make MEALTH an app on this Mac, with the heart in the

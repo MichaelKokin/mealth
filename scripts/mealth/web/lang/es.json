@@ -15,7 +15,7 @@
    "many": "{count} de registros",
    "other": "{count} registros"
   },
-  "fine": "MEALTH no envía nada fuera de este Mac. Los cálculos se indican como cálculos y las estimaciones de los dispositivos llevan el nombre del dispositivo. No es un dispositivo médico.",
+  "fine": "MEALTH no envía nada fuera de este Mac, salvo las llamadas al modelo elegido y la copia cifrada, si está activada. Los cálculos se indican como cálculos y las estimaciones de los dispositivos llevan el nombre del dispositivo. No es un dispositivo médico.",
   "close": "Cerrar",
   "computed": "cálculo",
   "partial": "el día no ha terminado",
@@ -1806,5 +1806,298 @@
   "footer": "MEALTH · hecho en este Mac",
   "name": "Nombre",
   "age": "Edad"
+ },
+ "setup": {
+  "steps": {
+   "language": {
+    "title": "Idioma y nombre",
+    "lede": "La página, el resumen diario y el agente usan este idioma. El nombre aparece en «Sobre mí»."
+   },
+   "devices": {
+    "title": "Dispositivos",
+    "lede": "Marca los que usas. Cada uno se conecta con el agente, paso a paso, más abajo en esta pestaña."
+   },
+   "profile": {
+    "title": "Cuestionario",
+    "lede": "Un cuestionario breve para el historial médico: qué tomas, qué se encontró antes, quiénes son tus médicos. Se queda en este Mac."
+   },
+   "storage": {
+    "title": "Almacenamiento y copia",
+    "lede": "Dónde guarda MEALTH tus datos y, si quieres, una copia cifrada en iCloud Drive."
+   },
+   "model": {
+    "title": "Modelo",
+    "lede": "El modelo escribe el resumen y lee documentos nuevos. Todo lo demás funciona sin él."
+   },
+   "schedule": {
+    "title": "Ejecución diaria",
+    "lede": "Una vez al día MEALTH sincroniza dispositivos, lee la bandeja del chat y los archivos nuevos, y hace la copia. Elige la hora."
+   },
+   "app": {
+    "title": "App para Mac",
+    "lede": "MEALTH como app en el Dock y Launchpad, creada en este Mac desde su propio código."
+   },
+   "summary": {
+    "title": "Resumen",
+    "lede": "Lo que elegiste. Todo se puede cambiar después en esta pestaña."
+   }
+  },
+  "page": {
+   "title": "Configuración · {n} de {total}: {title}",
+   "back": "Atrás",
+   "skip": "Saltar",
+   "next": "Guardar y seguir",
+   "finish": "Terminar",
+   "language": "Idioma",
+   "name": "Nombre",
+   "nameHint": "Opcional. Solo en esta página.",
+   "devicesLede": "¿Cuáles de estos usas?",
+   "deviceNames": {
+    "apple_health": "Apple Salud (iPhone, Apple Watch, básculas a través de Salud)",
+    "oura": "Oura",
+    "whoop": "WHOOP",
+    "withings": "Withings",
+    "garmin": "Garmin"
+   },
+   "profileLede": "El cuestionario está en la pestaña Historial médico. Rellena lo que sepas; cualquier campo puede quedar vacío.",
+   "profileLink": "Abrir el cuestionario",
+   "storageLede": "Tus datos están en esta carpeta de este Mac:",
+   "backupAsk": "Guardar una copia cifrada en iCloud Drive",
+   "backupKey": "La copia se cifra en este Mac antes de salir. La clave se guarda en el Llavero; para ver la clave de recuperación una vez, ejecuta «python3 -m mealth backup key» en Terminal y anótala. Sin ella, nadie puede abrir la copia.",
+   "modelLede": "Elige uno. MEALTH le envía un breve «hello» para comprobar que funciona.",
+   "kindHints": {
+    "claude_code": "Tu suscripción de Claude, con el comando claude en este Mac.",
+    "codex": "Tu suscripción de ChatGPT, con el comando codex en este Mac.",
+    "api": "Tu propia clave de Anthropic u OpenAI, guardada en el Llavero.",
+    "ollama": "Un modelo en este Mac. Nada sale de él.",
+    "none": "Sin modelo funcionan la página, la sincronización y la copia; el resumen queda como hechos."
+   },
+   "installed": "instalado en este Mac",
+   "notInstalled": "no instalado en este Mac",
+   "noOllama": "Ollama no está en marcha en este Mac",
+   "vendor": "Proveedor",
+   "vendors": {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI"
+   },
+   "key": "Clave de API",
+   "keyHint": "Va directa al Llavero. La página solo dirá «clave guardada».",
+   "modelName": "Nombre del modelo",
+   "modelNameHint": "Para una clave de API u Ollama: el nombre del modelo tal como lo da el proveedor. Opcional para Claude Code y Codex.",
+   "scheduleLede": "La ejecución diaria empieza a esta hora, en tu zona horaria.",
+   "time": "Hora",
+   "installAsk": "Sí, ejecutarla cada día en este Mac (launchd)",
+   "installHow": "Desde esta página no se instala nada. Si aceptas, este comando lo configura y «services uninstall» lo quita:",
+   "appLede": "Créala en Terminal; abre esta página en su propia ventana y se puede quitar cuando quieras.",
+   "summaryLede": "Esto es lo que elegiste.",
+   "summaryModel": "Modelo: {model}",
+   "summaryTime": "Ejecución diaria a las {time}"
+  },
+  "cli": {
+   "hello": "Configuración de MEALTH. Intro para mantener un valor, «-» para saltar un paso. Todo se puede cambiar después en la pestaña Agente.",
+   "step": "Paso {n} de {total}: {title}",
+   "skipAsk": "Intro para seguir, «-» para saltar",
+   "language": "Idioma (en, ru, es)",
+   "name": "Tu nombre (opcional)",
+   "devicesList": "Dispositivos: {list}",
+   "devices": "Los que usas, separados por comas",
+   "profileHow": "El cuestionario está en la página: Historial médico → Cuestionario.",
+   "storageWhere": "Tus datos están en {folder}",
+   "backupAsk": "¿Copia cifrada en iCloud Drive? (y/n)",
+   "backupKey": "Clave de recuperación (anótala, solo se muestra aquí): {key}",
+   "modelKinds": "Modelos: claude_code ({claude}), codex ({codex}), api (clave propia), ollama ({ollama}), none",
+   "modelKind": "Cuál",
+   "vendor": "Proveedor (anthropic u openai)",
+   "key": "Clave de API (no se muestra, va al Llavero)",
+   "modelsListed": "Esta clave puede usar: {list}",
+   "modelName": "Nombre del modelo",
+   "modelNameOptional": "Nombre del modelo (opcional)",
+   "helloOk": "El modelo respondió «hello».",
+   "helloFail": "El modelo no respondió ({reason}). Puedes probar otra vez en la pestaña Agente.",
+   "time": "Hora de la ejecución diaria (HH:MM)",
+   "installAsk": "¿Ejecutarla cada día con launchd? (y/n)",
+   "installHow": "Para instalar: python3 -m mealth services install",
+   "installLater": "No instalado. Puedes ejecutar «python3 -m mealth daily» a mano.",
+   "appHow": "Para crear la app: python3 -m mealth app build",
+   "summary": "Modelo: {model}. Copia: {backup}. Ejecución diaria a las {time}.",
+   "on": "activada",
+   "off": "desactivada",
+   "privacy": "Nada sale de este Mac, salvo las llamadas al modelo elegido y la copia cifrada, si está activada."
+  }
+ },
+ "agentx": {
+  "sourcesTitle": "Dispositivos",
+  "demoNote": "Demo: se muestra, no se guarda ni se llama a nada.",
+  "notSaved": "No se pudo guardar. Prueba otra vez.",
+  "setup": {
+   "title": "Configuración",
+   "lede": "Ocho pasos cortos. Cada uno se puede saltar y cambiar después.",
+   "allDone": "Hecho. Cualquier paso se puede cambiar.",
+   "done": "hecho",
+   "skipped": "saltado",
+   "open": "pendiente",
+   "start": "Empezar la configuración",
+   "change": "Cambiar la configuración"
+  },
+  "model": {
+   "title": "Modelo",
+   "none": "Ningún modelo elegido",
+   "without": "Sin modelo funcionan la página, la sincronización y la copia; el resumen queda como hechos.",
+   "demo": "Demo: aparece elegido, pero nunca se llama.",
+   "test": "Probar la conexión",
+   "testing": "Pidiendo «hello» al modelo…",
+   "testNow": "El modelo respondió «hello».",
+   "testOk": "Respondió «hello» en {seconds} s, {day}",
+   "testFail": "La última prueba no funcionó: {reason}.",
+   "change": "Cambiar",
+   "keySaved": "Clave guardada en el Llavero.",
+   "keyMissing": "Aún no hay clave en el Llavero.",
+   "kinds": {
+    "claude_code": "Claude Code",
+    "codex": "Codex",
+    "api": "Clave de API propia",
+    "ollama": "Ollama en este Mac",
+    "none": "Sin modelo"
+   },
+   "reasons": {
+    "missing": "ningún modelo elegido",
+    "not_installed": "el comando no está instalado",
+    "no_key": "no hay clave en el Llavero",
+    "timeout": "sin respuesta a tiempo",
+    "refused": "el modelo rechazó la llamada",
+    "network": "sin conexión",
+    "bad_reply": "una respuesta inesperada",
+    "undefined": "desconocido"
+   }
+  },
+  "runs": {
+   "title": "Ejecución diaria",
+   "lede": "Cada día, en orden: dispositivos, bandeja del chat, archivos de análisis, documentos médicos, fechas de control, el resumen (el modelo solo si algo cambió), copia.",
+   "today": "Hoy a las {time}",
+   "last": "Última ejecución {day} a las {time}",
+   "never": "Aún no hay ejecuciones",
+   "fortnight": "Los últimos 14 días",
+   "next": "Próxima ejecución {day} a las {time}.",
+   "noSchedule": "Sin horario: solo cuando la inicias aquí o en Terminal.",
+   "now": "Ejecutar ahora",
+   "started": "Iniciada. El resultado aparecerá aquí en un minuto.",
+   "busy": "Ya hay algo en marcha.",
+   "states": {
+    "ok": "ok",
+    "skipped": "saltado",
+    "error": "error",
+    "none": "sin ejecución"
+   },
+   "tasks": {
+    "sync": "Dispositivos",
+    "inbox": "Bandeja del chat",
+    "labs": "Análisis",
+    "medical": "Documentos médicos",
+    "followups": "Fechas de control",
+    "overview": "Resumen",
+    "backup": "Copia"
+   },
+   "reasons": {
+    "synced": {
+     "one": "{count} fuente sincronizada",
+     "other": "{count} fuentes sincronizadas"
+    },
+    "nothing_connected": "nada conectado",
+    "sync_failed": "un dispositivo no respondió",
+    "inbox_empty": "nada nuevo",
+    "inbox_read": {
+     "one": "{count} línea leída",
+     "other": "{count} líneas leídas"
+    },
+    "inbox_unread": "algunas líneas no se pudieron leer",
+    "no_new_files": "nada nuevo",
+    "files_read": {
+     "one": "{count} archivo nuevo",
+     "other": "{count} archivos nuevos"
+    },
+    "none_due": "ninguna fecha",
+    "due": {
+     "one": "{count} fecha alcanzada",
+     "other": "{count} fechas alcanzadas"
+    },
+    "quiet": "nada cambió, no se llamó al modelo",
+    "no_model": "ningún modelo elegido",
+    "written": "escrito",
+    "bad_reply": "la respuesta del modelo no se pudo usar",
+    "backup_off": "la copia está desactivada",
+    "backed_up": "copia cifrada guardada",
+    "failed": "falló",
+    "model_missing": "ningún modelo elegido",
+    "model_not_installed": "falta el comando del modelo",
+    "model_no_key": "no hay clave en el Llavero",
+    "model_timeout": "el modelo no respondió a tiempo",
+    "model_refused": "el modelo rechazó la llamada",
+    "model_network": "sin conexión",
+    "model_bad_reply": "respuesta inesperada",
+    "backup_no_key": "no hay clave de copia en el Llavero",
+    "backup_no_folder": "no se encontró iCloud Drive",
+    "backup_openssl": "el cifrado falló",
+    "backup_damaged": "copia dañada",
+    "backup_wrong_key": "clave incorrecta",
+    "backup_unsafe": "rechazado"
+   }
+  },
+  "storage": {
+   "title": "Almacenamiento y copia",
+   "where": "Tus datos están en esta carpeta de este Mac:",
+   "on": "Copia cifrada en iCloud Drive: activada",
+   "off": "Copia: desactivada",
+   "last": {
+    "one": "Última copia {day} a las {time}, {count} archivo.",
+    "other": "Última copia {day} a las {time}, {count} archivos."
+   },
+   "noneYet": "Aún no hay copias.",
+   "offWhy": "Actívala para guardar una copia cifrada en iCloud Drive.",
+   "how": "Se cifra en este Mac antes de salir (AES-256); la clave se queda en el Llavero. iCloud solo ve el archivo cerrado.",
+   "turnOn": "Activar la copia",
+   "turnOff": "Desactivar la copia",
+   "onNow": "Copia activada. Ve la clave de recuperación una vez en Terminal: python3 -m mealth backup key",
+   "offNow": "Copia desactivada. Las copias que ya están en iCloud se quedan allí.",
+   "now": "Copiar ahora",
+   "started": "Copiando…",
+   "restore": "Para restaurar en una carpeta nueva, en Terminal:"
+  },
+  "connector": {
+   "title": "Conector para el chat",
+   "added": "Añadido a Claude Desktop",
+   "notAdded": "Aún no añadido a un chat",
+   "lede": "Un pequeño servidor en este Mac que Claude Desktop o Claude Code pueden iniciar, para que un chat registre en MEALTH. Escribe los mismos registros que esta página.",
+   "tools": {
+    "log_food": "calorías y nutrientes de un día",
+    "log_weight": "peso",
+    "log_measurement": "medidas con cinta",
+    "add_journal_mark": "una marca en el diario del día",
+    "get_today_summary": "las cifras de hoy, solo lectura"
+   },
+   "howTitle": "Cómo añadirlo",
+   "how": "Claude Desktop: Settings → Developer → Edit Config, añade este bloque y reinicia la app.",
+   "code": "Claude Code:",
+   "chatgpt": "Más adelante. ChatGPT solo se conecta a servidores en internet, así que haría falta una dirección fuera de este Mac con acceso protegido. No está hecho."
+  },
+  "privacy": {
+   "title": "Qué sale de este Mac",
+   "lines": [
+    "Nada, por defecto. La página, los datos y los documentos se quedan en este Mac.",
+    "Las llamadas al modelo elegido: solo lo que una tarea necesita, y solo cuando algo cambió. Ollama se queda en este Mac.",
+    "La copia cifrada, si está activada: un archivo cerrado en iCloud Drive que solo abre tu clave.",
+    "La sincronización de dispositivos: MEALTH pide tus datos a tus propias cuentas de Oura, WHOOP, Withings o Garmin y no les envía nada más."
+   ]
+  },
+  "remove": {
+   "title": "Borrar todos los datos de MEALTH",
+   "what": "Borra los datos y documentos de MEALTH en este Mac, los ajustes y los elementos de MEALTH en el Llavero. Las copias cifradas en iCloud Drive se quedan hasta que las borres en Finder.",
+   "confirm": "Entiendo que no se puede deshacer",
+   "tick": "Marca la casilla primero.",
+   "button": "Borrar todo",
+   "done": {
+    "one": "Borrado {count} elemento. Cierra esta página.",
+    "other": "Borrados {count} elementos. Cierra esta página."
+   }
+  }
  }
 }

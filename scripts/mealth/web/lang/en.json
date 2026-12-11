@@ -14,7 +14,7 @@
    "one": "{count} row",
    "other": "{count} rows"
   },
-  "fine": "MEALTH sends nothing off this Mac. Calculations are labelled as such, device estimates carry the device name. Not a medical device.",
+  "fine": "MEALTH sends nothing off this Mac, except calls to the model you chose and the encrypted backup, if on. Calculations are labelled as such, device estimates carry the device name. Not a medical device.",
   "close": "Close",
   "computed": "calculated",
   "partial": "day not over",
@@ -1790,5 +1790,298 @@
   "footer": "MEALTH · made on this Mac",
   "name": "Name",
   "age": "Age"
+ },
+ "setup": {
+  "steps": {
+   "language": {
+    "title": "Language and name",
+    "lede": "The page, the daily overview and the agent all follow this language. The name is shown on «About me»."
+   },
+   "devices": {
+    "title": "Devices",
+    "lede": "Pick the devices you use. Each one is connected with the agent, step by step, further down this tab."
+   },
+   "profile": {
+    "title": "Questionnaire",
+    "lede": "A short questionnaire for the medical record: what you take, what was found before, who your doctors are. It stays on this Mac."
+   },
+   "storage": {
+    "title": "Storage and backup",
+    "lede": "Where MEALTH keeps your data, and an encrypted copy in iCloud Drive if you want one."
+   },
+   "model": {
+    "title": "Model",
+    "lede": "The model that writes the overview and reads new documents. Everything else works without one."
+   },
+   "schedule": {
+    "title": "Daily run",
+    "lede": "Once a day MEALTH syncs devices, reads the chat inbox and new files, and backs up. Pick the time."
+   },
+   "app": {
+    "title": "Mac app",
+    "lede": "MEALTH as an app in the Dock and Launchpad, built on this Mac from its own source."
+   },
+   "summary": {
+    "title": "Summary",
+    "lede": "What you chose. All of it can be changed later on this tab."
+   }
+  },
+  "page": {
+   "title": "Setup · {n} of {total}: {title}",
+   "back": "Back",
+   "skip": "Skip",
+   "next": "Save and continue",
+   "finish": "Finish",
+   "language": "Language",
+   "name": "Name",
+   "nameHint": "Optional. Only on this page.",
+   "devicesLede": "Which of these do you use?",
+   "deviceNames": {
+    "apple_health": "Apple Health (iPhone, Apple Watch, scales through Health)",
+    "oura": "Oura",
+    "whoop": "WHOOP",
+    "withings": "Withings",
+    "garmin": "Garmin"
+   },
+   "profileLede": "The questionnaire is on the Medical record tab. Fill in what you know; every field can stay empty.",
+   "profileLink": "Open the questionnaire",
+   "storageLede": "Your data is in this folder on this Mac:",
+   "backupAsk": "Keep an encrypted backup in iCloud Drive",
+   "backupKey": "The copy is encrypted on this Mac before it leaves. The key is kept in the Keychain; to see the recovery key once, run «python3 -m mealth backup key» in Terminal and write it down. Without it, nobody can open the backup.",
+   "modelLede": "Pick one. MEALTH sends it a tiny «hello» to check it works.",
+   "kindHints": {
+    "claude_code": "Your Claude subscription, through the claude command on this Mac.",
+    "codex": "Your ChatGPT subscription, through the codex command on this Mac.",
+    "api": "Your own Anthropic or OpenAI key, kept in the Keychain.",
+    "ollama": "A model running on this Mac. Nothing leaves it.",
+    "none": "Without a model the page, sync and backup all work; the overview stays as facts."
+   },
+   "installed": "installed on this Mac",
+   "notInstalled": "not installed on this Mac",
+   "noOllama": "Ollama is not running on this Mac",
+   "vendor": "Provider",
+   "vendors": {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI"
+   },
+   "key": "API key",
+   "keyHint": "Goes straight to the Keychain. The page will only say «key saved».",
+   "modelName": "Model name",
+   "modelNameHint": "For an API key or Ollama: the model's name as the provider lists it. Optional for Claude Code and Codex.",
+   "scheduleLede": "The daily run starts at this time, your time zone.",
+   "time": "Time",
+   "installAsk": "Yes, run it every day on this Mac (launchd)",
+   "installHow": "Nothing is installed from this page. After you agree, this command sets it up, and «services uninstall» removes it:",
+   "appLede": "Build it in Terminal; it opens this page in its own window and can be removed at any time.",
+   "summaryLede": "Here is what you chose.",
+   "summaryModel": "Model: {model}",
+   "summaryTime": "Daily run at {time}"
+  },
+  "cli": {
+   "hello": "MEALTH setup. Press Enter to keep a value, «-» to skip a step. Everything can be changed later on the Agent tab.",
+   "step": "Step {n} of {total}: {title}",
+   "skipAsk": "Enter to go on, «-» to skip",
+   "language": "Language (en, ru, es)",
+   "name": "Your name (optional)",
+   "devicesList": "Devices: {list}",
+   "devices": "The ones you use, separated by commas",
+   "profileHow": "The questionnaire is on the page: Medical record → Questionnaire.",
+   "storageWhere": "Your data is in {folder}",
+   "backupAsk": "Encrypted backup to iCloud Drive? (y/n)",
+   "backupKey": "Recovery key (write it down, it is shown only here): {key}",
+   "modelKinds": "Models: claude_code ({claude}), codex ({codex}), api (own key), ollama ({ollama}), none",
+   "modelKind": "Which one",
+   "vendor": "Provider (anthropic or openai)",
+   "key": "API key (not shown, goes to the Keychain)",
+   "modelsListed": "This key can use: {list}",
+   "modelName": "Model name",
+   "modelNameOptional": "Model name (optional)",
+   "helloOk": "The model answered «hello».",
+   "helloFail": "The model did not answer ({reason}). You can test again on the Agent tab.",
+   "time": "Daily run time (HH:MM)",
+   "installAsk": "Run it every day with launchd? (y/n)",
+   "installHow": "To install: python3 -m mealth services install",
+   "installLater": "Not installed. You can run «python3 -m mealth daily» by hand.",
+   "appHow": "To build the Mac app: python3 -m mealth app build",
+   "summary": "Model: {model}. Backup: {backup}. Daily run at {time}.",
+   "on": "on",
+   "off": "off",
+   "privacy": "Nothing leaves this Mac, except calls to the model you chose and the encrypted backup, if on."
+  }
+ },
+ "agentx": {
+  "sourcesTitle": "Devices",
+  "demoNote": "Demo: shown, not saved, nothing called.",
+  "notSaved": "Could not save. Try again.",
+  "setup": {
+   "title": "Setup",
+   "lede": "Eight short steps. Each can be skipped and changed later.",
+   "allDone": "Done. Any step can be changed.",
+   "done": "done",
+   "skipped": "skipped",
+   "open": "to do",
+   "start": "Start setup",
+   "change": "Change setup"
+  },
+  "model": {
+   "title": "Model",
+   "none": "No model chosen",
+   "without": "Without a model the page, sync and backup all work; the overview stays as plain facts.",
+   "demo": "Demo: shown as chosen, never called.",
+   "test": "Test the connection",
+   "testing": "Asking the model for «hello»…",
+   "testNow": "The model answered «hello».",
+   "testOk": "Answered «hello» in {seconds} s, {day}",
+   "testFail": "Last test did not work: {reason}.",
+   "change": "Change",
+   "keySaved": "Key saved in the Keychain.",
+   "keyMissing": "No key in the Keychain yet.",
+   "kinds": {
+    "claude_code": "Claude Code",
+    "codex": "Codex",
+    "api": "Own API key",
+    "ollama": "Ollama on this Mac",
+    "none": "No model"
+   },
+   "reasons": {
+    "missing": "no model chosen",
+    "not_installed": "the command is not installed",
+    "no_key": "no key in the Keychain",
+    "timeout": "no answer in time",
+    "refused": "the model refused the call",
+    "network": "no connection",
+    "bad_reply": "an unexpected answer",
+    "undefined": "unknown"
+   }
+  },
+  "runs": {
+   "title": "Daily run",
+   "lede": "Each day, in order: devices, chat inbox, lab files, medical documents, follow-ups, the overview (the model only when something changed), backup.",
+   "today": "Today at {time}",
+   "last": "Last run {day} at {time}",
+   "never": "No run yet",
+   "fortnight": "The last 14 days",
+   "next": "Next run {day} at {time}.",
+   "noSchedule": "Not scheduled: runs only when started here or in Terminal.",
+   "now": "Run now",
+   "started": "Started. The result shows here in a minute.",
+   "busy": "Something is already running.",
+   "states": {
+    "ok": "ok",
+    "skipped": "skipped",
+    "error": "error",
+    "none": "no run"
+   },
+   "tasks": {
+    "sync": "Devices",
+    "inbox": "Chat inbox",
+    "labs": "Lab files",
+    "medical": "Medical documents",
+    "followups": "Follow-ups",
+    "overview": "Overview",
+    "backup": "Backup"
+   },
+   "reasons": {
+    "synced": {
+     "one": "{count} source synced",
+     "other": "{count} sources synced"
+    },
+    "nothing_connected": "nothing connected",
+    "sync_failed": "a device did not answer",
+    "inbox_empty": "nothing new",
+    "inbox_read": {
+     "one": "{count} line read",
+     "other": "{count} lines read"
+    },
+    "inbox_unread": "some lines could not be read",
+    "no_new_files": "nothing new",
+    "files_read": {
+     "one": "{count} new file",
+     "other": "{count} new files"
+    },
+    "none_due": "nothing due",
+    "due": {
+     "one": "{count} date reached",
+     "other": "{count} dates reached"
+    },
+    "quiet": "nothing changed, model not called",
+    "no_model": "no model chosen",
+    "written": "written",
+    "bad_reply": "the model's answer could not be used",
+    "backup_off": "backup is off",
+    "backed_up": "encrypted copy saved",
+    "failed": "failed",
+    "model_missing": "no model chosen",
+    "model_not_installed": "the model's command is missing",
+    "model_no_key": "no key in the Keychain",
+    "model_timeout": "the model did not answer in time",
+    "model_refused": "the model refused the call",
+    "model_network": "no connection",
+    "model_bad_reply": "unexpected answer",
+    "backup_no_key": "no backup key in the Keychain",
+    "backup_no_folder": "iCloud Drive not found",
+    "backup_openssl": "encryption failed",
+    "backup_damaged": "damaged backup",
+    "backup_wrong_key": "wrong key",
+    "backup_unsafe": "refused"
+   }
+  },
+  "storage": {
+   "title": "Storage and backup",
+   "where": "Your data is in this folder on this Mac:",
+   "on": "Encrypted backup to iCloud Drive: on",
+   "off": "Backup: off",
+   "last": {
+    "one": "Last copy {day} at {time}, {count} file.",
+    "other": "Last copy {day} at {time}, {count} files."
+   },
+   "noneYet": "No copy yet.",
+   "offWhy": "Turn it on to keep an encrypted copy in iCloud Drive.",
+   "how": "Encrypted on this Mac before it leaves (AES-256); the key stays in the Keychain. iCloud only ever sees the locked file.",
+   "turnOn": "Turn backup on",
+   "turnOff": "Turn backup off",
+   "onNow": "Backup is on. See the recovery key once in Terminal: python3 -m mealth backup key",
+   "offNow": "Backup is off. Copies already in iCloud stay there.",
+   "now": "Back up now",
+   "started": "Backing up…",
+   "restore": "To restore into a new folder, in Terminal:"
+  },
+  "connector": {
+   "title": "Chat connector",
+   "added": "Added to Claude Desktop",
+   "notAdded": "Not added to a chat app yet",
+   "lede": "A small server on this Mac that Claude Desktop or Claude Code can start, so a chat can log to MEALTH. It writes the same records as this page.",
+   "tools": {
+    "log_food": "calories and nutrients for a day",
+    "log_weight": "weight",
+    "log_measurement": "tape measurements",
+    "add_journal_mark": "a mark in the day journal",
+    "get_today_summary": "today's numbers, read only"
+   },
+   "howTitle": "How to add it",
+   "how": "Claude Desktop: Settings → Developer → Edit Config, add this block, restart the app.",
+   "code": "Claude Code:",
+   "chatgpt": "Later. ChatGPT reaches only servers on the internet, so it would need an endpoint outside this Mac with sign-in in front. Not built."
+  },
+  "privacy": {
+   "title": "What leaves this Mac",
+   "lines": [
+    "Nothing, by default. The page, the data and the records stay on this Mac.",
+    "Calls to the model you chose: only what a task needs, and only when something changed. Ollama stays on this Mac.",
+    "The encrypted backup, if on: a locked file in iCloud Drive that only your key opens.",
+    "Device syncs: MEALTH asks your own accounts at Oura, WHOOP, Withings or Garmin for your data; it sends them nothing else."
+   ]
+  },
+  "remove": {
+   "title": "Remove all MEALTH data",
+   "what": "Deletes this Mac's MEALTH data and records, the settings, and MEALTH's items in the Keychain. Encrypted backups in iCloud Drive stay until you delete them in Finder.",
+   "confirm": "I understand this cannot be undone",
+   "tick": "Tick the box first.",
+   "button": "Remove everything",
+   "done": {
+    "one": "Removed {count} item. Close this page.",
+    "other": "Removed {count} items. Close this page."
+   }
+  }
  }
 }

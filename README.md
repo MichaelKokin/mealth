@@ -135,7 +135,7 @@ Open `http://127.0.0.1:8780/`. Every demo number is labelled "demo".
 
 ```
 SKILL.md              the instructions your agent follows
-references/           one file per source: official API, auth, fields; plus the rules
+references/           one file per source: official API, auth, fields; plus the rules (agent.md: setup, model, backup, daily run, chat connector)
 scripts/mealth/       the dashboard: store, importers, API clients, energy balance, morning readouts, local page
 scripts/mealth/web/   the page, its language dictionaries (lang/) and decorations
 scripts/mealth/mac_app.swift   MEALTH.app: the page in its own window (built on your Mac)

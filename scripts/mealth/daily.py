@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime
+import os
+import subprocess
+import sys
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import labs, medical
@@ -118,3 +121,154 @@ def status(config, demo: bool = False) -> dict:
     task = _load(task_path(config, demo))
     return {"checked": state.get("checked"), "last": state.get("last"), "seen_at": state.get("seen_at"),
             "task": {"created": task.get("created"), "changes": task.get("changes")} if task else None}
+
+
+# ——— The whole daily run: every task in order, each logged as ok, skipped or error with a short reason ———
+
+TASKS = ("sync", "inbox", "labs", "medical", "followups", "overview", "backup")
+KEEP_RUNS = 60
+OVERVIEW_ASK = ("Write a short overview of this person's health records for them, in the language named in the facts. "
+                "Wellness wording only: no diagnosis, no advice, no medication changes. Four sections (now, changed, due, "
+                "missing), each a list of {\"text\": sentence, \"refs\": [source ids from the facts]}; every sentence "
+                "names at least one source. Answer with one JSON object: {\"sections\": {…}, \"language\": code}.")
+
+
+def runs_path(config, demo: bool = False) -> Path:
+    return config.data_dir / ("demo-runs.json" if demo else "runs.json")
+
+
+def runs(config, demo: bool = False) -> list:
+    return _load(runs_path(config, demo)).get("runs") or []
+
+
+def schedule(config) -> dict:
+    """The person's daily time (HH:MM, their zone) and whether they agreed to the launchd job."""
+    value = config.data.get("daily")
+    value = value if isinstance(value, dict) else {}
+    at = value.get("time") if isinstance(value.get("time"), str) and len(value.get("time")) == 5 else "07:30"
+    return {"time": at, "installed": bool(value.get("installed"))}
+
+
+def next_run(config, now: datetime | None = None) -> str | None:
+    chosen = schedule(config)
+    if not chosen["installed"]:
+        return None
+    now = (now or datetime.now(config.tz)).astimezone(config.tz)
+    hour, minute = (int(part) for part in chosen["time"].split(":"))
+    when = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if when <= now:
+        when += timedelta(days=1)
+    return when.isoformat()
+
+
+def _sync(config) -> dict:
+    """Every connected device, by the same `mealth sync` the page and the agent use."""
+    if not config.enabled_sources():
+        return {"state": "skipped", "reason": "nothing_connected"}
+    env = {**os.environ, "MEALTH_HOME": str(config.root)}
+    done = subprocess.run([sys.executable, "-m", "mealth", "sync"], cwd=str(config.root), env=env, capture_output=True, timeout=900)
+    if done.returncode:
+        return {"state": "error", "reason": "sync_failed", "detail": {"code": done.returncode}}
+    return {"state": "ok", "reason": "synced", "detail": {"sources": len(config.enabled_sources())}}
+
+
+def run_all(store, config, demo: bool = False, now: datetime | None = None, sync=None, ask=None, back_up=None,
+            today: date | None = None) -> dict:
+    """The daily run. Each task is fenced: one error is logged and the next task still runs.
+    sync / ask / back_up can be swapped (tests, the demo); by default they are the real ones."""
+    from . import backup, inbox, models, overview
+    today = today or datetime.now(config.tz).date()
+    started = labs.now()
+    log = []
+
+    def step(key, work):
+        try:
+            outcome = work()
+        except Exception as error:  # noqa: BLE001 (a task's failure is logged, never fatal to the run)
+            outcome = {"state": "error", "reason": "failed", "detail": {"kind": type(error).__name__}}
+        log.append({"task": key, **outcome})
+        return outcome
+
+    step("sync", lambda: (sync or _sync)(config))
+
+    def read_inbox():
+        found = inbox.process(store, config)
+        if not found["read"] and not found["left"]:
+            return {"state": "skipped", "reason": "inbox_empty"}
+        return {"state": "ok" if not found["left"] else "error", "reason": "inbox_read" if not found["left"] else "inbox_unread",
+                "detail": found}
+    step("inbox", read_inbox)
+
+    checked = {}
+
+    def check():
+        if not checked:
+            checked.update(run(store, config, demo, today))
+        return checked
+
+    def files(kind):
+        found = check().get("changes") or {}
+        names = [n for n in found.get("files_new", []) + found.get("files_changed", []) if n.startswith(kind + "/")]
+        if not names:
+            return {"state": "skipped", "reason": "no_new_files"}
+        return {"state": "ok", "reason": "files_read", "detail": {"count": len(names)}}
+    step("labs", lambda: files("labs"))
+    step("medical", lambda: files("medical"))
+
+    def followups():
+        due = (check().get("changes") or {}).get("due_reached") or []
+        return {"state": "ok", "reason": "due", "detail": {"count": len(due)}} if due else {"state": "skipped", "reason": "none_due"}
+    step("followups", followups)
+
+    def update_overview():
+        if check().get("quiet"):
+            return {"state": "skipped", "reason": "quiet"}
+        if not models.choice(config):
+            return {"state": "skipped", "reason": "no_model"}
+        task = {"steps": [OVERVIEW_ASK], "language": config.language, "changes": check().get("changes"),
+                "facts": overview.facts(store, config, demo, today)}
+        reply = (ask or models.ask)(config, task)
+        if not reply.get("data"):
+            return {"state": "error", "reason": "bad_reply"}
+        try:
+            overview.save(store, config, reply["data"], demo, model=reply.get("model"))
+        except ValueError:  # the model's overview broke the rules (sources, wording): nothing is written
+            return {"state": "error", "reason": "bad_reply"}
+        return {"state": "ok", "reason": "written", "detail": {"tokens": reply.get("tokens"), "cost_usd": reply.get("cost_usd")}}
+
+    def guarded_overview():
+        try:
+            return update_overview()
+        except models.ModelError as error:
+            return {"state": "error", "reason": "model_" + error.reason}
+    step("overview", guarded_overview)
+
+    def do_backup():
+        if not backup.settings(config).get("on"):
+            return {"state": "skipped", "reason": "backup_off"}
+        try:
+            done = (back_up or backup.run_backup)(config)
+        except backup.BackupError as error:
+            return {"state": "error", "reason": "backup_" + error.reason}
+        return {"state": "ok", "reason": "backed_up", "detail": {"files": done.get("files")}}
+    step("backup", do_backup)
+
+    entry = {"day": today.isoformat(), "started": started, "finished": labs.now(), "tasks": log,
+             "state": "error" if any(t["state"] == "error" for t in log) else "ok"}
+    path = runs_path(config, demo)
+    kept = runs(config, demo) + [entry]
+    labs.write_private(path, {"runs": kept[-KEEP_RUNS:]})
+    return entry
+
+
+def board(config, demo: bool = False, today: date | None = None) -> dict:
+    """For the Agent tab: today's run, the last 14 days, and the next run."""
+    today = today or datetime.now(config.tz).date()
+    found = runs(config, demo)
+    by_day = {}
+    for entry in found:
+        by_day[entry["day"]] = entry  # the latest run of each day
+    days = [(today - timedelta(days=n)).isoformat() for n in range(13, -1, -1)]
+    return {"today": by_day.get(today.isoformat()), "days": [{"day": day, **({"state": by_day[day]["state"]} if day in by_day else {"state": "none"})}
+                                                           for day in days],
+            "recent": [by_day[day] for day in reversed(days) if day in by_day], "next": next_run(config), "schedule": schedule(config)}

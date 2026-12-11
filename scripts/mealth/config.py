@@ -42,8 +42,18 @@ def system_timezone() -> str:
     return "UTC"
 
 
+APP_SUPPORT = Path.home() / "Library" / "Application Support" / "MEALTH"
+
+
 def project_root() -> Path:
-    return Path(os.environ.get("MEALTH_HOME") or Path.cwd()).resolve()
+    """MEALTH_HOME when set; else the folder it is run from when that is a project (projects made before keep working
+    where they are); else ~/Library/Application Support/MEALTH once `setup` made it there; else the current folder."""
+    if os.environ.get("MEALTH_HOME"):
+        return Path(os.environ["MEALTH_HOME"]).expanduser().resolve()
+    here = Path.cwd()
+    if (here / "mealth.json").is_file() or not (APP_SUPPORT / "mealth.json").is_file():
+        return here.resolve()
+    return APP_SUPPORT
 
 
 class Config:

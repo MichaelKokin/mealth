@@ -17,13 +17,14 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+import threading
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import (about, body, connect, demo, energy, figure3d, food_log, i18n, insights, journal, labs, medical, metrics, overview,
-               photo3d, pulse, records, story, workouts)
+from . import (about, backup, body, connect, daily, demo, energy, figure3d, food_log, i18n, insights, journal, labs, medical,
+               metrics, models, overview, photo3d, pulse, records, setup, story, workouts)
 from .store import Store
 from .timeutil import iso, parse_time, utc_now
 
@@ -35,7 +36,8 @@ STATIC = {"/": "index.html", "/style.css": "style.css", "/icon.svg": "icon.svg",
 SPARK_DAYS = 30
 WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256,  # the page's only writes, largest body in bytes
           "/api/labs/review": 2048, "/api/labs/scan": 64, "/api/medical/review": 16384, "/api/medical/scan": 64,
-          "/api/medical/profile": 32768, "/api/medical/topic": 256, "/api/figure/settings": 2048, "/api/body/add": 1024}
+          "/api/medical/profile": 32768, "/api/medical/topic": 256, "/api/figure/settings": 2048, "/api/body/add": 1024,
+          "/api/setup": 1024, "/api/model/test": 64, "/api/daily/run": 64, "/api/backup/run": 64, "/api/remove": 128}
 FILE_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".heic": "image/heic",
               ".heif": "image/heif", ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -103,6 +105,45 @@ def figure_settings(config, values: dict) -> dict:
         photo3d.choose(config, str(values["show"]))
     shaped = {key: values[key] for key in ("base", "build", "overrides") if key in values}
     return {"figure": figure3d.change(config, shaped) if shaped else figure3d.settings(config, getattr(config, "demo", False))}
+
+
+_busy = threading.Lock()
+
+
+def _background(work) -> bool:
+    """One long task at a time (the daily run, a backup), off the request thread; the page asks again for the result."""
+    if not _busy.acquire(blocking=False):
+        return False
+
+    def go():
+        try:
+            work()
+        except Exception:  # noqa: BLE001 (logged by the task itself; the page reads the outcome from /api/agent)
+            pass
+        finally:
+            _busy.release()
+    threading.Thread(target=go, daemon=True).start()
+    return True
+
+
+def agent_write(store: Store, config, path: str, values: dict) -> dict:
+    """The Agent tab's writes. The demo shows them but keeps nothing and calls nothing."""
+    demo_mode = getattr(config, "demo", False)
+    if path == "/api/setup":
+        step = str(values.get("step") or "")
+        if step not in setup.STEPS:
+            raise ValueError("step")
+        fields = values.get("values") if isinstance(values.get("values"), dict) else {}
+        return setup.apply(config, step, fields, demo=demo_mode)
+    if demo_mode:
+        return {"demo": True}
+    if path == "/api/model/test":
+        return models.hello(config)
+    if path == "/api/daily/run":
+        return {"started": _background(lambda: daily.run_all(store, config))}
+    if path == "/api/backup/run":
+        return {"started": _background(lambda: backup.run_backup(config))}
+    return backup.remove_everything(config, str(values.get("confirm") or ""))
 
 
 def journal_path(config):
@@ -232,6 +273,8 @@ def make_handler(store: Store, config, port: int):
                     self.send_json(figure_payload(store, config))
                 elif route.path == "/api/figure/model":
                     self.send_figure_file(store)
+                elif route.path == "/api/agent":
+                    self.send_json(setup.payload(store, config, getattr(config, "demo", False)))
                 elif route.path == "/api/about":
                     self.send_json({"numbers": about.numbers(store, config, getattr(config, "demo", False))})
                 elif route.path == "/privacy":
@@ -295,6 +338,8 @@ def make_handler(store: Store, config, port: int):
                     rows = body.entries(str(values.get("day") or ""), numbers, values.get("source"), config.tz)
                     rows = [row for row in rows if row["metric"] not in config.skipped()]
                     reply = {"saved": store.add(rows), "values": {row["metric"]: row["value"] for row in rows}}
+                elif path in ("/api/setup", "/api/model/test", "/api/daily/run", "/api/backup/run", "/api/remove"):
+                    reply = agent_write(store, config, path, values)
                 elif path == "/api/medical/profile":
                     reply = {"profile": medical.set_profile(config, values.get("profile"), getattr(config, "demo", False))}
                 else:

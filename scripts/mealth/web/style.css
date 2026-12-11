@@ -1084,3 +1084,60 @@ a.med-source{color:var(--accent)}
   .med-chip-year,.ov-year{grid-template-columns:1fr;gap:4px}
   .ov-weight,.ov-lanes{padding:14px}
 }
+
+/* ——— Agent: setup, model, daily runs, storage, connector, privacy ——— */
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:8px 0 28px}
+.agent-card h2{margin:0 0 6px;font-size:17px;font-weight:600}
+.agent-card h3.group-title{margin:16px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--quiet);font-weight:600}
+.agent-big{margin:6px 0 4px;font-size:22px;font-weight:300;letter-spacing:-.01em}
+.agent-big.small{font-size:17px;font-weight:500}
+.agent-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.agent-actions .button:disabled{opacity:.45;cursor:default}
+.agent-cmd,.agent-path{display:inline-block;padding:4px 9px;border-radius:8px;background:var(--wash);font:12px var(--mono);color:var(--soft);word-break:break-all}
+.agent-path{display:block;margin:6px 0 4px}
+.agent-said{min-height:1.2em;margin:8px 0 0;font-size:13px;color:var(--accent)}
+.agent-sources-title{margin:12px 0 10px;font-size:20px;font-weight:500}
+.ok-line{color:var(--good)}
+.setup-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px}
+.setup-step{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:14px}
+.setup-step:hover{background:var(--wash)}
+.setup-step small{color:var(--quiet);font-size:12px}
+.setup-mark{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:12px;background:var(--track);color:var(--soft)}
+.setup-step.done .setup-mark{background:var(--good);color:#fff}
+.setup-step.skipped .setup-mark{background:var(--track);color:var(--quiet)}
+.run-tasks{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;font-size:13px}
+.run-task{display:grid;grid-template-columns:62px 132px 1fr;gap:8px;align-items:baseline;color:var(--soft)}
+.run-task b{font-weight:500;color:var(--ink)}
+.run-state{justify-self:start;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--track);color:var(--soft)}
+.run-task.ok .run-state{background:var(--good);color:#fff}
+.run-task.error .run-state{background:var(--bad);color:#fff}
+.run-strip{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
+.run-day{display:grid;place-items:end center;height:34px;border-radius:7px;background:var(--track);padding-bottom:3px}
+.run-day small{font-size:10px;color:var(--quiet)}
+.run-day.ok{background:var(--good)}
+.run-day.error{background:var(--bad)}
+.run-day.ok small,.run-day.error small{color:#fff}
+.run-legend{display:flex;gap:14px;margin:8px 0 0;font-size:12px;color:var(--quiet)}
+.run-key::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px;background:var(--track);vertical-align:-1px}
+.run-key.ok::before{background:var(--good)}
+.run-key.error::before{background:var(--bad)}
+.tool-list,.privacy-list{margin:10px 0 0;padding-left:18px;display:grid;gap:6px;font-size:13px;color:var(--soft)}
+.tool-list code{font:12px var(--mono);color:var(--ink)}
+.privacy-list li::marker{color:var(--accent)}
+.danger-zone{margin-top:28px}
+.button.danger{background:var(--bad);color:#fff;border:0}
+.agent-check{display:flex;align-items:flex-start;gap:9px;margin:8px 0;font-size:14px;cursor:pointer}
+.agent-check input{margin-top:3px}
+.agent-check.radio span{display:grid;gap:1px}
+.agent-check.radio small{font-size:12px;color:var(--quiet)}
+.agent-check .setup-note{color:var(--accent)}
+.setup-form{display:grid;gap:6px;margin:10px 0 0}
+.setup-field{display:grid;gap:4px;margin:6px 0;font-size:13px;color:var(--soft)}
+.setup-field input,.setup-field select{font:15px var(--font);padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--pill);color:var(--ink)}
+.setup-field small{font-size:12px;color:var(--quiet)}
+.setup-api{padding:4px 0 0 28px}
+.setup-dots{display:flex;gap:6px;margin:0 0 10px}
+.setup-dots span{width:22px;height:4px;border-radius:2px;background:var(--track)}
+.setup-dots span.on{background:var(--accent)}
+.setup-buttons{justify-content:flex-end;border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+@media (max-width:560px){.agent-grid{grid-template-columns:1fr}.run-task{grid-template-columns:56px 1fr}.run-task>span:last-child{grid-column:2}.run-strip{gap:2px}.setup-buttons{justify-content:stretch}.setup-buttons .button{flex:1;justify-content:center}}

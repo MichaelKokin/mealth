@@ -1175,6 +1175,249 @@ function otherCard(name, info) {
 
 let connectData = null;
 
+// ——— «Agent»: setup, the model, the daily runs, storage and backup, the chat connector, privacy ———
+let agentData = null, agentJSON = "", setupStep = 0;
+const SETUP_STEPS = ["language", "devices", "profile", "storage", "model", "schedule", "app", "summary"];
+const SETUP_DEVICES = ["apple_health", "oura", "whoop", "withings", "garmin"];
+const RUN_TASKS = ["sync", "inbox", "labs", "medical", "followups", "overview", "backup"];
+
+function agentCard(cls, title, ...parts) {
+  return el("article", `card agent-card ${cls}`, el("h2", null, title), ...parts);
+}
+
+function actionButton(key, run, quiet = true) {
+  const button = el("button", quiet ? "button quiet" : "button", tr(key));
+  button.type = "button";
+  button.addEventListener("click", run);
+  return button;
+}
+
+function modelName(model) {
+  const c = model && model.choice;
+  if (!c) return tr("agentx.model.none");
+  const kind = tr(`agentx.model.kinds.${c.kind}`);
+  return c.name && c.name !== kind ? `${kind} · ${c.name}` : kind;
+}
+
+function runReason(task) {
+  const d = task.detail || {};
+  return tr(`agentx.runs.reasons.${task.reason}`, { count: d.count || d.read || d.sources || d.files || 0 });
+}
+
+function setupCard(a) {
+  const s = a.setup, list = el("ol", "setup-steps");
+  for (const [i, step] of SETUP_STEPS.entries()) {
+    const how = s.done.includes(step) ? "done" : s.skipped.includes(step) ? "skipped" : "open";
+    const item = el("li", `setup-step ${how}`, el("span", "setup-mark", how === "done" ? "✓" : how === "skipped" ? "–" : String(i + 1)),
+      el("span", null, tr(`setup.steps.${step}.title`)), el("small", null, tr(`agentx.setup.${how}`)));
+    item.addEventListener("click", () => openSetup(i));
+    list.append(item);
+  }
+  const all = s.done.length + s.skipped.length === SETUP_STEPS.length;
+  return agentCard("setup-card", tr("agentx.setup.title"), el("p", "card-detail", tr(all ? "agentx.setup.allDone" : "agentx.setup.lede")), list,
+    el("div", "agent-actions", actionButton(all ? "agentx.setup.change" : "agentx.setup.start", () => openSetup(s.next ? SETUP_STEPS.indexOf(s.next) : 0), all),
+      el("code", "agent-cmd", "python3 -m mealth setup")));
+}
+
+function modelCard(a) {
+  const m = a.model, test = m.test, said = el("p", "agent-said");
+  said.setAttribute("role", "status");
+  const lines = [el("p", "agent-big", modelName(m))];
+  if (m.choice && m.choice.demo) lines.push(el("p", "card-detail", tr("agentx.model.demo")));
+  if (test) lines.push(el("p", `card-detail ${test.ok ? "ok-line" : "card-warn"}`, test.ok
+    ? tr("agentx.model.testOk", { seconds: num(test.seconds || 0, 1), day: relDay(String(test.at).slice(0, 10)) })
+    : tr("agentx.model.testFail", { reason: tr(`agentx.model.reasons.${test.reason}`) })));
+  if (m.key_saved !== null && m.key_saved !== undefined) lines.push(el("p", "card-detail", tr(m.key_saved ? "agentx.model.keySaved" : "agentx.model.keyMissing")));
+  if (!m.choice) lines.push(el("p", "card-detail", tr("agentx.model.without")));
+  const test_ = actionButton("agentx.model.test", async () => {
+    said.textContent = tr("agentx.model.testing");
+    try {
+      const reply = await postJSON("/api/model/test", {});
+      said.textContent = reply.demo ? tr("agentx.demoNote") : reply.ok ? tr("agentx.model.testNow") : tr("agentx.model.testFail", { reason: tr(`agentx.model.reasons.${reply.reason}`) });
+      loadConnect(true);
+    } catch (_) { said.textContent = tr("agentx.notSaved"); }
+  });
+  test_.disabled = !m.choice;
+  return agentCard("model-card", tr("agentx.model.title"), ...lines,
+    el("div", "agent-actions", test_, actionButton("agentx.model.change", () => openSetup(SETUP_STEPS.indexOf("model")))), said);
+}
+
+function runsCard(a) {
+  const d = a.daily, said = el("p", "agent-said");
+  said.setAttribute("role", "status");
+  const strip = el("div", "run-strip");
+  for (const day of d.days) {
+    const cell = el("span", `run-day ${day.state}`, el("small", null, dateText(day.day, { day: "numeric" })));
+    cell.title = `${shortDay(day.day)}: ${tr(`agentx.runs.states.${day.state}`)}`;
+    strip.append(cell);
+  }
+  const run = d.today || (d.recent || [])[0];
+  const tasks = el("ul", "run-tasks");
+  if (run) {
+    for (const task of run.tasks) {
+      tasks.append(el("li", `run-task ${task.state}`, el("span", "run-state", tr(`agentx.runs.states.${task.state}`)),
+        el("b", null, tr(`agentx.runs.tasks.${task.task}`)), el("span", null, runReason(task))));
+    }
+  }
+  const head = run ? tr(d.today ? "agentx.runs.today" : "agentx.runs.last", { day: relDay(run.day), time: fmtTime(run.started) }) : tr("agentx.runs.never");
+  const next = d.next ? tr("agentx.runs.next", { day: relDay(zoneDay(d.next)), time: fmtTime(d.next) }) : tr("agentx.runs.noSchedule");
+  return agentCard("runs-card", tr("agentx.runs.title"), el("p", "card-detail", tr("agentx.runs.lede")), el("p", "agent-big small", head), tasks,
+    el("h3", "group-title", tr("agentx.runs.fortnight")), strip,
+    el("div", "run-legend", ...["ok", "error", "none"].map((state) => el("span", `run-key ${state}`, tr(`agentx.runs.states.${state}`)))),
+    el("p", "card-detail", next),
+    el("div", "agent-actions", actionButton("agentx.runs.now", async () => {
+      try { const reply = await postJSON("/api/daily/run", {}); said.textContent = reply.demo ? tr("agentx.demoNote") : reply.started ? tr("agentx.runs.started") : tr("agentx.runs.busy"); }
+      catch (_) { said.textContent = tr("agentx.notSaved"); }
+    }), el("code", "agent-cmd", "python3 -m mealth daily")), said);
+}
+
+function storageCard(a) {
+  const b = a.backup, said = el("p", "agent-said");
+  said.setAttribute("role", "status");
+  const last = b.last ? tr("agentx.storage.last", { day: relDay(zoneDay(b.last.at)), time: fmtTime(b.last.at), count: b.last.files }) : tr("agentx.storage.noneYet");
+  const toggle = actionButton(b.on ? "agentx.storage.turnOff" : "agentx.storage.turnOn", async () => {
+    try { const reply = await postJSON("/api/setup", { step: "storage", values: { backup: !b.on } }); said.textContent = reply.demo ? tr("agentx.demoNote") : tr(b.on ? "agentx.storage.offNow" : "agentx.storage.onNow"); loadConnect(true); }
+    catch (_) { said.textContent = tr("agentx.notSaved"); }
+  });
+  const now = actionButton("agentx.storage.now", async () => {
+    try { const reply = await postJSON("/api/backup/run", {}); said.textContent = reply.demo ? tr("agentx.demoNote") : reply.started ? tr("agentx.storage.started") : tr("agentx.runs.busy"); }
+    catch (_) { said.textContent = tr("agentx.notSaved"); }
+  });
+  now.disabled = !b.on;
+  return agentCard("storage-card", tr("agentx.storage.title"),
+    el("p", "card-detail", tr("agentx.storage.where")), el("code", "agent-path", a.storage.folder),
+    el("p", "agent-big small", tr(b.on ? "agentx.storage.on" : "agentx.storage.off")),
+    el("p", "card-detail", b.on ? last : tr("agentx.storage.offWhy")),
+    el("p", "card-detail", tr("agentx.storage.how")),
+    el("div", "agent-actions", toggle, now), el("p", "card-detail", tr("agentx.storage.restore")), el("code", "agent-cmd", "python3 -m mealth backup restore"), said);
+}
+
+function connectorCard(a) {
+  const c = a.connector;
+  return agentCard("connector-card", tr("agentx.connector.title"),
+    el("p", "agent-big small", tr(c.claude_desktop ? "agentx.connector.added" : "agentx.connector.notAdded")),
+    el("p", "card-detail", tr("agentx.connector.lede")),
+    el("ul", "tool-list", ...c.tools.map((name) => el("li", null, el("code", null, name), " ", tr(`agentx.connector.tools.${name}`)))),
+    el("details", "fold", el("summary", null, tr("agentx.connector.howTitle")), el("p", "card-detail", tr("agentx.connector.how")),
+      copyRow("", JSON.stringify(c.snippet, null, 1)), copyRow(tr("agentx.connector.code"), "claude mcp add mealth -- python3 -m mealth mcp")),
+    el("p", "card-detail", el("b", null, "ChatGPT. "), tr("agentx.connector.chatgpt")));
+}
+
+function privacyCard() {
+  return agentCard("privacy-card", tr("agentx.privacy.title"), el("ul", "privacy-list", ...trList("agentx.privacy.lines").map((line) => el("li", null, line))));
+}
+
+function removeCard(a) {
+  const said = el("p", "agent-said");
+  said.setAttribute("role", "status");
+  const sure = el("input");
+  sure.type = "checkbox";
+  const button = actionButton("agentx.remove.button", async () => {
+    if (!sure.checked) { said.textContent = tr("agentx.remove.tick"); return; }
+    try {
+      const reply = await postJSON("/api/remove", { confirm: "REMOVE" });
+      said.textContent = reply.demo ? tr("agentx.demoNote") : tr("agentx.remove.done", { count: reply.removed.length });
+    } catch (_) { said.textContent = tr("agentx.notSaved"); }
+  });
+  button.classList.add("danger");
+  return el("details", "fold card danger-zone", el("summary", null, tr("agentx.remove.title")),
+    el("p", "card-detail", tr("agentx.remove.what")), el("label", "agent-check", sure, tr("agentx.remove.confirm")), el("div", "agent-actions", button), said);
+}
+
+function agentSections() {
+  const a = agentData;
+  if (!a) return [];
+  return [el("div", "agent-grid", setupCard(a), modelCard(a), runsCard(a), storageCard(a), connectorCard(a), privacyCard())];
+}
+
+// The setup, one step at a time in a dialog: the same steps as `python3 -m mealth setup`. Every step can be skipped.
+function openSetup(index) {
+  setupStep = Math.max(0, Math.min(index, SETUP_STEPS.length - 1));
+  const step = SETUP_STEPS[setupStep], a = agentData || {}, form = el("form", "setup-form"), said = el("p", "agent-said");
+  said.setAttribute("role", "status");
+  const values = {};
+  const field = (label, input, hint) => el("label", "setup-field", el("span", null, label), input, hint ? el("small", null, hint) : null);
+  const input = (type, value, name) => { const node = el("input"); Object.assign(node, { type, value: value || "", name }); return node; };
+  if (step === "language") {
+    const pick = el("select");
+    for (const option of $("lang-pick").options) { const o = el("option", null, option.textContent); o.value = option.value; o.selected = option.value === lang; pick.append(o); }
+    const name = input("text", (a.profile || {}).name || "", "name");
+    form.append(field(tr("setup.page.language"), pick), field(tr("setup.page.name"), name, tr("setup.page.nameHint")));
+    values.read = () => ({ language: pick.value, name: name.value });
+  } else if (step === "devices") {
+    const boxes = SETUP_DEVICES.map((key) => { const box = input("checkbox", key, "device"); box.value = key; return [key, box]; });
+    form.append(el("p", "card-detail", tr("setup.page.devicesLede")), ...boxes.map(([key, box]) => el("label", "agent-check", box, tr(`setup.page.deviceNames.${key}`))));
+    values.read = () => ({ devices: boxes.filter(([, box]) => box.checked).map(([key]) => key) });
+  } else if (step === "profile") {
+    const link = el("a", "corner-link", tr("setup.page.profileLink"), " →");
+    link.href = "#medical";
+    link.addEventListener("click", () => $("detail").close());
+    form.append(el("p", "card-detail", tr("setup.page.profileLede")), link);
+  } else if (step === "storage") {
+    const box = input("checkbox", "", "backup");
+    box.checked = Boolean(a.backup && a.backup.on);
+    form.append(el("p", "card-detail", tr("setup.page.storageLede")), el("code", "agent-path", (a.storage || {}).folder || ""),
+      el("label", "agent-check", box, tr("setup.page.backupAsk")), el("p", "card-detail", tr("setup.page.backupKey")));
+    values.read = () => ({ backup: box.checked });
+  } else if (step === "model") {
+    const have = (a.model && a.model.available) || {}, chosen = (a.model && a.model.choice) || {};
+    const radios = ["claude_code", "codex", "api", "ollama", "none"].map((kind) => {
+      const radio = input("radio", "", "kind");
+      radio.value = kind;
+      radio.checked = (chosen.kind || "none") === kind;
+      const note = kind === "claude_code" || kind === "codex" ? tr(have[kind] ? "setup.page.installed" : "setup.page.notInstalled")
+        : kind === "ollama" ? (have.ollama && have.ollama.length ? have.ollama.join(", ") : tr("setup.page.noOllama")) : "";
+      return [kind, radio, el("label", "agent-check radio", radio, el("span", null, el("b", null, tr(`agentx.model.kinds.${kind}`)), el("small", null, tr(`setup.page.kindHints.${kind}`)),
+        note ? el("small", "setup-note", note) : null))];
+    });
+    const vendor = el("select");
+    for (const v of ["anthropic", "openai"]) { const o = el("option", null, tr(`setup.page.vendors.${v}`)); o.value = v; o.selected = chosen.vendor === v; vendor.append(o); }
+    const key = input("password", "", "key");
+    key.autocomplete = "off";
+    const name = input("text", chosen.name || "", "model");
+    const apiBox = el("div", "setup-api", field(tr("setup.page.vendor"), vendor), field(tr("setup.page.key"), key, tr("setup.page.keyHint")));
+    form.append(el("p", "card-detail", tr("setup.page.modelLede")), ...radios.map((r) => r[2]), apiBox, field(tr("setup.page.modelName"), name, tr("setup.page.modelNameHint")));
+    const sync = () => { apiBox.hidden = !radios.find((r) => r[0] === "api")[1].checked; };
+    radios.forEach((r) => r[1].addEventListener("change", sync));
+    sync();
+    values.read = () => {
+      const kind = radios.find((r) => r[1].checked)[0];
+      return { kind, vendor: kind === "api" ? vendor.value : undefined, key: kind === "api" && key.value ? key.value : undefined, name: name.value || undefined };
+    };
+  } else if (step === "schedule") {
+    const schedule = (a.daily && a.daily.schedule) || { time: "07:30" };
+    const time = input("time", schedule.time, "time"), agree = input("checkbox", "", "agree");
+    form.append(el("p", "card-detail", tr("setup.page.scheduleLede")), field(tr("setup.page.time"), time),
+      el("label", "agent-check", agree, tr("setup.page.installAsk")), el("p", "card-detail", tr("setup.page.installHow")),
+      el("code", "agent-cmd", "python3 -m mealth services install"));
+    values.read = () => ({ time: time.value, agreed: agree.checked });
+  } else if (step === "app") {
+    form.append(el("p", "card-detail", tr("setup.page.appLede")), el("code", "agent-cmd", "python3 -m mealth app build"));
+  } else {
+    form.append(el("p", "card-detail", tr("setup.page.summaryLede")),
+      el("ul", "privacy-list", el("li", null, tr("setup.page.summaryModel", { model: modelName(a.model) })),
+        el("li", null, tr((a.backup || {}).on ? "agentx.storage.on" : "agentx.storage.off")),
+        el("li", null, tr("setup.page.summaryTime", { time: ((a.daily || {}).schedule || {}).time || "07:30" }))),
+      el("ul", "privacy-list", ...trList("agentx.privacy.lines").map((line) => el("li", null, line))));
+  }
+  const send = async (how) => {
+    try {
+      const reply = await postJSON("/api/setup", { step, values: { ...(values.read ? values.read() : {}), how } });
+      if (reply.demo) said.textContent = tr("agentx.demoNote");
+      if (step === "language" && !reply.demo) { const picked = values.read().language; if (picked !== lang) await chooseLanguage(picked); }
+      await loadConnect(true);
+      if (setupStep < SETUP_STEPS.length - 1) openSetup(setupStep + 1); else $("detail").close();
+    } catch (_) { said.textContent = tr("agentx.notSaved"); }
+  };
+  const back = actionButton("setup.page.back", () => openSetup(setupStep - 1));
+  back.disabled = setupStep === 0;
+  const skip = actionButton("setup.page.skip", () => send("skipped"));
+  const next = actionButton(setupStep === SETUP_STEPS.length - 1 ? "setup.page.finish" : "setup.page.next", () => send("done"), false);
+  const dots = el("div", "setup-dots", ...SETUP_STEPS.map((s, i) => el("span", i === setupStep ? "on" : null)));
+  showDialog(tr("setup.page.title", { n: setupStep + 1, total: SETUP_STEPS.length, title: tr(`setup.steps.${step}.title`) }),
+    dots, el("p", "lede", tr(`setup.steps.${step}.lede`)), form, el("div", "agent-actions setup-buttons", back, skip, next), said);
+}
+
 function renderConnect() {
   const c = connectData, view = $("view-agent");
   if (!c) return;
@@ -1187,7 +1430,8 @@ function renderConnect() {
   }
   const title = c.total && c.done === c.total ? tr("agent.allConnected") : tr("agent.title", { done: c.done, total: c.total });
   const lede = (c.person_minutes_left ? tr("agent.left", { minutes: c.person_minutes_left }) + " " : "") + tr("agent.lede");
-  const parts = [sectionHead(tr("agent.kicker"), title, lede, bar)];
+  const parts = [sectionHead(tr("agent.kicker"), title, lede, bar), ...agentSections()];
+  parts.push(el("h2", "agent-sources-title", tr("agentx.sourcesTitle")));
   parts.push(el("div", "source-list", ...c.plan.map((name) => sourceCard(name, c.sources[name]))));
   const v = c.values;
   parts.push(el("article", "card forms", el("h2", null, tr("agent.formsTitle")), el("p", "card-detail", tr("agent.formsText")),
@@ -1201,6 +1445,7 @@ function renderConnect() {
   const mac = el("details", "fold card mac", el("summary", null, tr("agent.macTitle")), el("ul", null, ...c.pitfalls.map((p) => el("li", null, p))));
   mac.dataset.key = "mac";
   parts.push(mac);
+  if (agentData) parts.push(removeCard(agentData));
   view.replaceChildren(...parts);
   for (const fold of view.querySelectorAll("details")) if (open.has(fold.dataset.key)) fold.open = true;
 }
@@ -1281,11 +1526,13 @@ async function loadData() {
   return true;
 }
 
-async function loadConnect() {
-  const text = await fetch("/api/connect").then((r) => r.text());
-  if (text === connectJSON) return;
+async function loadConnect(force) {
+  const [text, agent] = await Promise.all([fetch("/api/connect").then((r) => r.text()), fetch("/api/agent").then((r) => r.text()).catch(() => "")]);
+  if (!force && text === connectJSON && agent === agentJSON) return;
   connectJSON = text;
+  agentJSON = agent;
   connectData = JSON.parse(text);
+  agentData = agent ? JSON.parse(agent) : null;
   if (currentView === "agent") renderConnect();
 }
 

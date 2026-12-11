@@ -2,6 +2,7 @@
 
     local.mealth.dashboard — keeps the page running on 127.0.0.1
     local.mealth.sync      — runs `python3 -m mealth sync` every 15 minutes
+    local.mealth.daily     — the daily run at the person's time (only when they agreed in `mealth setup`)
     local.mealth.apple     — imports a new export.zip as soon as it lands in Downloads or at the top of iCloud Drive
                              (or, when a path is configured, whenever that file changes)
 
@@ -24,7 +25,8 @@ PREFIX = "local.mealth."
 def plists(config, python: str = sys.executable) -> dict:
     root = str(config.root)
     logs = config.data_dir / "logs"
-    env = {"MEALTH_HOME": root, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+    env = {"MEALTH_HOME": root, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+           "PYTHONPATH": str(Path(__file__).resolve().parent.parent)}  # the code may live apart from the data
 
     def job(name, arguments, **extra):
         return {"Label": PREFIX + name, "ProgramArguments": [python, "-m", "mealth", *arguments],
@@ -36,6 +38,10 @@ def plists(config, python: str = sys.executable) -> dict:
         "dashboard": job("dashboard", ["serve"], RunAtLoad=True, KeepAlive=True, ProcessType="Interactive"),
         "sync": job("sync", ["sync"], RunAtLoad=True, StartInterval=900),
     }
+    chosen = config.data.get("daily") if isinstance(config.data.get("daily"), dict) else {}
+    if chosen.get("agreed"):  # the daily run only when the person said yes in setup
+        hour, minute = (int(part) for part in str(chosen.get("time") or "07:30").split(":"))
+        result["daily"] = job("daily", ["daily"], StartCalendarInterval={"Hour": hour, "Minute": minute})
     export = config.source("apple_health").get("export_path")
     if export:
         result["apple"] = job("apple", ["import-apple", export, "--if-changed"], WatchPaths=[export])
@@ -58,6 +64,9 @@ def install(config, run=subprocess.run) -> list:
         run(["plutil", "-lint", str(path)], check=True, capture_output=True)
         run(["launchctl", "bootstrap", domain, str(path)], check=True, capture_output=True)
         done.append(plist["Label"])
+    if "daily" in plists(config):
+        config.data["daily"] = {**config.data.get("daily", {}), "installed": True}
+        config.save()
     return done
 
 
