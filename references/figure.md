@@ -2,16 +2,32 @@
 
 ## From measurements (always)
 
-`mealth/figure3d.py` builds a 3D body from the person's latest numbers. No scan, photo or third-party mesh is used:
-every vertex comes from arithmetic in that file, and the page draws it on a plain canvas (`web/body3d.js`, no library).
+The page builds a smooth 3D body from the person's numbers (`web/body3d.js`, own code, no library). No scan, photo or
+third-party mesh is used. `mealth/figure3d.py` only hands the page the measured numbers and the person's settings.
 
-- **Base**: neutral, male or female (`python3 -m mealth figure base male`). It only sets what a missing number falls
-  back to (average adult proportions) and the shoulder to chest ratio.
-- **Height** sets the scale; sections sit at the share of height most adults have them at.
-- **Girths** (neck, chest, waist, hips, upper arm, thigh, calf) become elliptical sections with that circumference.
-- **Weight** widens or narrows the girths that were not measured; **body fat** rounds the belly.
-- **Foot length, sleeve, inseam** set the foot, the arm and where the legs start.
-- Points and rings sit where each measurement is taken; hover or tap one for its value, date and source.
+- **Shape**: lofted cross-sections with monotone curves between them (trunk, head, arms with hands, legs, feet), about
+  31,000 vertices with smooth normals, lit with WebGL (a plain canvas when WebGL is missing). Briefs (and a top on the
+  female base) are a vertex colour: stylised, underwear-level, never explicit.
+- **Base**: neutral, male or female (`python3 -m mealth figure base male`). It sets the averages a missing number falls
+  back to and the bust and hip depth.
+- **Height** sets the scale; landmarks sit at the share of height most adults have them at; the inseam sets the crotch.
+- **Girths** (neck, chest, waist, hips, upper arm, thigh, calf) become sections whose perimeter is that girth.
+- **Missing numbers are estimated**: from the base's averages scaled by height, by weight against the expected weight for
+  that height, and by body fat (most at the waist). Girths the person did give pull the unknown ones part of the way.
+- **Shoulder width** (across the back) is a measurement like the others (`body add --shoulder-width 44`).
+- **Guides**: girths are rings that hug the surface at their height; sleeve, inseam and foot length are lines along the
+  outer arm, the inner leg and the sole. Hover or tap a point for the value, date and source.
+
+### Tune the figure
+
+The panel next to the figure lists every number with its state: **measured** (date and source), **set by hand**, or
+**estimated**. Dragging a slider changes the drawing at once.
+
+- «Save as measurement» writes the changed height and tape numbers as rows for today, through the same path as
+  `body add`, with the source «set by hand on the figure». Weight and body fat are never saved from here.
+- «Save the look» keeps base, build and hand-set numbers as a figure preference in `mealth.json` (`figure`); it changes
+  only the drawing and never becomes a measurement (`POST /api/figure/settings`).
+- «Back to measurements» clears the hand-set numbers.
 
 It is a shape to hang the numbers on, not a likeness. The figure updates when a new measurement arrives.
 
@@ -19,8 +35,8 @@ It is a shape to hang the numbers on, not a likeness. The figure updates when a 
 for orientation only, not anatomy. A detailed anatomical model (for example BodyParts3D, CC BY 4.0) would need a large
 download and attribution; it is not bundled.
 
-«Download 3D model» saves the figure as GLB (`/api/figure/model`, or `python3 -m mealth figure export out.glb`), in
-metres, y up. When the model from photos is shown, it saves that model's USDZ instead.
+«Download 3D model» saves the shape on screen, tuned or not, as GLB (built in the page: metres, y up, vertex colours).
+When the model from photos is shown, it saves that model's USDZ (`/api/figure/model`) instead.
 
 ## From photos (optional)
 

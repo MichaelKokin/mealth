@@ -1,6 +1,9 @@
-"""The 3D figure from measurements, its GLB export, the share card's choices and the plumbing of the model from photos."""
+"""The 3D figure from measurements (built by body3d.js), its settings and GLB export, the share card's choices and the plumbing of the model from photos."""
+import base64
 import json
+import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 from datetime import date, datetime, timezone
@@ -14,95 +17,169 @@ from mealth.config import Config
 from mealth.store import Store
 
 
-def bounds(mesh, axis):
-    values = mesh["vertices"][axis::3]
-    return min(values), max(values)
+WEB = Path(__file__).resolve().parents[1] / "scripts" / "mealth" / "web"
+HARNESS = r"""
+const fs = require("fs"), vm = require("vm");
+const context = vm.createContext({ console, el: () => ({}), tr: (key) => key, Buffer });
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8") + "\nthis.Body3D = Body3D;", context);
+const B = context.Body3D;
+const perimeter = (points) => points.reduce((s, p, i) => { const q = points[(i + 1) % points.length]; return s + Math.hypot(p[0] - q[0], p[2] - q[2]); }, 0);
+const length = (points) => points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - points[i][0], p[1] - points[i][1], p[2] - points[i][2]), 0);
+const result = (function () { BODY })();
+console.log(JSON.stringify(result));
+"""
 
 
-def width_at(mesh, y, band=1.5, part="trunk"):
-    """The trunk's widest x near a height."""
-    faces = next(p["faces"] for p in mesh["parts"] if p["name"] == part)
-    ids = {i for f in range(faces[0], faces[1]) for i in mesh["faces"][f * 3:f * 3 + 3]}
-    v = mesh["vertices"]
-    xs = [abs(v[i * 3]) for i in ids if abs(v[i * 3 + 1] - y) < band]
-    return max(xs)
-
-
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
 class ShapeTests(unittest.TestCase):
-    def test_each_girth_becomes_a_section_of_that_circumference(self):
-        m = figure3d.resolve({"height": 178, "chest": 101, "waist": 84, "hips": 99}, "male")
-        s = figure3d.sections(m)
-        for key in ("chest", "waist", "hips"):
-            a, b = s[key]
-            self.assertAlmostEqual(figure3d.perimeter(a, b), m[key], delta=0.05)
+    """The body is built in the page (body3d.js); these run that same file."""
 
-    def test_height_sets_the_figure_and_the_feet_stand_on_the_floor(self):
-        for height in (150, 178, 201):
-            mesh = figure3d.build(figure3d.resolve({"height": height}))
-            low, high = bounds(mesh, 1)
-            self.assertAlmostEqual(low, 0, delta=0.6)
-            self.assertAlmostEqual(high, height, delta=height * 0.02)
+    def js(self, body):
+        out = subprocess.run(["node", "-e", HARNESS.replace("BODY", body), str(WEB / "body3d.js")], capture_output=True, text=True)
+        if out.returncode:
+            raise AssertionError(out.stderr)
+        return json.loads(out.stdout)
 
-    def test_a_wider_waist_makes_a_wider_waist_and_nothing_else_changes_height(self):
-        thin = figure3d.resolve({"height": 178, "waist": 76}, "male")
-        wide = figure3d.resolve({"height": 178, "waist": 110}, "male")
-        y = figure3d.sections(thin)["y"]["waist"]
-        self.assertGreater(width_at(figure3d.build(wide), y), width_at(figure3d.build(thin), y) + 3)
+    def test_missing_girths_are_estimated_from_height_weight_and_fat(self):
+        got = self.js("""
+          const plain = B.estimate({ height: 180 }, "male").values, heavy = B.estimate({ height: 180, weight: 100 }, "male").values;
+          const fat = B.estimate({ height: 180, weight: 80, body_fat: 32 }, "male").values, lean = B.estimate({ height: 180, weight: 80, body_fat: 12 }, "male").values;
+          const given = B.estimate({ height: 180, waist: 84 }, "male");
+          const wide = B.estimate({ height: 180, chest: 120, hips: 115 }, "male").values;
+          return { plain, heavy, fat, lean, kept: given.values.waist, estimated: given.estimated, wideNeck: wide.neck };""")
+        for key in ("neck", "chest", "waist", "hips", "upper_arm", "thigh", "calf"):
+            self.assertGreater(got["heavy"][key], got["plain"][key], key)  # heavier, wider
+            self.assertTrue(20 < got["plain"][key] < 130, key)
+        self.assertGreater(got["fat"]["waist"] - got["lean"]["waist"], got["fat"]["calf"] - got["lean"]["calf"])  # fat goes to the waist first
+        self.assertEqual(got["kept"], 84)  # a given number is never changed
+        self.assertNotIn("waist", got["estimated"])
+        self.assertIn("chest", got["estimated"])
+        self.assertIn("sleeve", got["estimated"])
+        self.assertGreater(got["wideNeck"], got["plain"]["neck"])  # big given girths pull the unknown ones along
+        self.assertAlmostEqual(got["plain"]["inseam"] / 180, 80 / 176, places=2)
 
-    def test_missing_numbers_fall_back_to_the_base_and_weight_widens_them(self):
-        light = figure3d.resolve({"height": 178, "weight": 62})
-        heavy = figure3d.resolve({"height": 178, "weight": 105})
-        self.assertGreater(heavy["waist"], light["waist"])
-        self.assertEqual(light["_given"], ["height", "weight"])
-        self.assertEqual(figure3d.resolve({})["height"], figure3d.DEFAULTS["neutral"]["height"])
-        male, female = figure3d.resolve({}, "male"), figure3d.resolve({}, "female")
-        self.assertGreater(figure3d.sections(male)["shoulder"] / male["hips"], figure3d.sections(female)["shoulder"] / female["hips"])
-        self.assertEqual(figure3d.resolve({}, "robot")["_base"], "neutral")
+    def test_each_number_is_measured_set_by_hand_or_estimated(self):
+        got = self.js("""
+          const r = B.resolve({ waist: { value: 90, day: "2026-05-01", source: "tape" }, height: { value: 175 } }, { waist: 84, hips: 101 }, "female", 0.5);
+          return { state: r.state, waist: r.values.waist, hips: r.values.hips, height: r.values.height, base: r.base, build: r.build };""")
+        self.assertEqual((got["state"]["waist"], got["state"]["hips"], got["state"]["height"], got["state"]["chest"]),
+                         ("manual", "manual", "measured", "estimated"))
+        self.assertEqual((got["waist"], got["hips"], got["height"], got["base"], got["build"]), (84, 101, 175, "female", 0.5))
 
-    def test_body_fat_rounds_the_belly(self):
-        lean = figure3d.sections(figure3d.resolve({"waist": 88, "body_fat": 12}))
-        soft = figure3d.sections(figure3d.resolve({"waist": 88, "body_fat": 32}))
-        self.assertGreater(soft["waist"][1], lean["waist"][1])
+    def test_the_body_stands_on_the_floor_at_its_height_with_girths_true_to_size(self):
+        got = self.js("""
+          const out = {};
+          for (const base of ["male", "female", "neutral"]) {
+            const p = B.resolve({ height: { value: 168 }, waist: { value: 80 }, chest: { value: 96 } }, {}, base);
+            const m = B.build(p), v = m.positions;
+            let lo = 1e9, hi = -1e9, bad = 0;
+            for (let i = 0; i < v.length; i += 3) { lo = Math.min(lo, v[i + 1]); hi = Math.max(hi, v[i + 1]); }
+            for (const x of v) if (!Number.isFinite(x)) bad++;
+            for (const x of m.normals) if (!Number.isFinite(x)) bad++;
+            const g = B.guides(m.plan);
+            out[base] = { lo, hi, bad, vertices: v.length / 3, triangles: m.indices.length / 3, maxIndex: Math.max(...m.indices.slice(0, 100000)),
+              waist: perimeter(g.waist.points), chest: perimeter(g.chest.points), waistY: g.waist.points[0][1], y: m.plan.y,
+              cloth: m.tones.filter((t) => t === 1).length, organs: B.buildOrgans(m.plan).labels.length };
+          }
+          return out;""")
+        for base, m in got.items():
+            self.assertAlmostEqual(m["lo"], 0, delta=0.01, msg=base)
+            self.assertAlmostEqual(m["hi"], 168, delta=0.5, msg=base)
+            self.assertEqual(m["bad"], 0)
+            self.assertTrue(10000 < m["vertices"] < 60000, m["vertices"])  # smooth, but light enough to rebuild while dragging
+            self.assertLess(m["maxIndex"], m["vertices"])
+            # The guide ring hugs the surface: its length is the measured girth, plus the tape lifted a few millimetres
+            self.assertAlmostEqual(m["waist"], 80 + 2 * 3.1416 * 0.35, delta=80 * 0.03, msg=base)
+            self.assertAlmostEqual(m["chest"], 96 + 2 * 3.1416 * 0.35, delta=96 * 0.03, msg=base)
+            self.assertAlmostEqual(m["waistY"], m["y"]["waist"], delta=0.01)
+            self.assertGreater(m["cloth"], 500)  # underwear-level, never bare
+            self.assertEqual(m["organs"], 8)
 
-    def test_every_measurement_has_a_point_and_rings_sit_at_their_heights(self):
-        m = figure3d.resolve({"height": 178})
-        marks = figure3d.marks(m)
-        for key in ("height", "chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf", "foot_length", "sleeve", "inseam"):
-            self.assertIn(key, marks["points"])
-        y = figure3d.sections(m)["y"]
-        self.assertTrue(all(abs(p[1] - y["waist"]) < 0.01 for p in marks["rings"]["waist"]))
-        self.assertGreater(marks["points"]["chest"][1], marks["points"]["waist"][1])
-        self.assertGreater(marks["points"]["waist"][1], marks["points"]["hips"][1])
-        self.assertLess(marks["points"]["foot_length"][1], 2)
+    def test_lengths_follow_the_limb_and_the_sole(self):
+        got = self.js("""
+          const p = B.resolve({ height: { value: 180 }, sleeve: { value: 64 }, inseam: { value: 82 }, foot_length: { value: 27 } }, {}, "male");
+          const m = B.build(p), g = B.guides(m.plan), P = m.plan;
+          const legGap = g.inseam.points.map((q) => { const c = P.leg.centre(1, q[1]); return Math.hypot((q[0] - c[0]) / (P.leg.rx(q[1]) + 0.3), (q[2] - c[2]) / (P.leg.rz(q[1]) + 0.3)); });
+          const sleeveX = g.sleeve.points.map((q) => q[0]);
+          return { sleeve: length(g.sleeve.points), inseamTop: g.inseam.points[0][1], inseamBottom: g.inseam.points[g.inseam.points.length - 1][1],
+            legGap: [Math.min(...legGap), Math.max(...legGap)], foot: length(g.foot_length.points), footY: g.foot_length.points.map((q) => q[1]),
+            sleeveOutside: Math.min(...sleeveX), shoulder: P.shoulder, kinds: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.kind])) };""")
+        self.assertAlmostEqual(got["sleeve"], 64, delta=64 * 0.12)  # along the arm, not a straight line through the body
+        self.assertAlmostEqual(got["inseamTop"], 82, delta=1.5)
+        self.assertLess(got["inseamBottom"], 9)
+        self.assertGreater(got["legGap"][0], 0.85)  # on the inner leg surface all the way down
+        self.assertLess(got["legGap"][1], 1.15)
+        self.assertAlmostEqual(got["foot"], 27, delta=1.5)
+        self.assertTrue(all(0 < y < 1 for y in got["footY"]))  # along the sole edge
+        self.assertGreater(got["sleeveOutside"], got["shoulder"] * 0.7)  # on the outer arm, outside the trunk
+        for key in ("chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf"):
+            self.assertEqual(got["kinds"][key], "ring")
+        for key in ("sleeve", "inseam", "foot_length"):
+            self.assertEqual(got["kinds"][key], "line")
 
-    def test_the_mesh_is_closed_triangles_and_the_organs_are_inside_the_body(self):
-        built = figure3d.build(figure3d.resolve({"height": 170}), organs=True)
-        count = len(built["vertices"]) // 3
-        self.assertEqual(len(built["faces"]) % 3, 0)
-        self.assertTrue(all(0 <= i < count for i in built["faces"]))
-        self.assertEqual([p["key"] for p in built["organs"]["labels"]], list(figure3d.ORGANS))
-        for label in built["organs"]["labels"]:
-            self.assertTrue(0 < label["at"][1] < 170)
+    def test_the_download_is_the_tuned_shape_as_gltf_binary_in_metres(self):
+        got = self.js("""
+          const measured = { height: { value: 180 }, waist: { value: 84 } };
+          const plain = B.glb(B.build(B.resolve(measured, {}, "male"))), tuned = B.glb(B.build(B.resolve(measured, { height: 160, waist: 100 }, "male")));
+          return [Buffer.from(plain).toString("base64"), Buffer.from(tuned).toString("base64")];""")
+        docs = []
+        for blob in got:
+            data = base64.b64decode(blob)
+            magic, version, total = struct.unpack_from("<III", data, 0)
+            self.assertEqual((magic, version, total), (0x46546C67, 2, len(data)))
+            json_length, json_kind = struct.unpack_from("<II", data, 12)
+            self.assertEqual((json_kind, json_length % 4), (0x4E4F534A, 0))
+            doc = json.loads(data[20:20 + json_length])
+            bin_length, bin_kind = struct.unpack_from("<II", data, 20 + json_length)
+            self.assertEqual((bin_kind, bin_length), (0x004E4942, sum(v["byteLength"] for v in doc["bufferViews"])))
+            self.assertEqual(doc["asset"]["version"], "2.0")
+            self.assertEqual(set(doc["meshes"][0]["primitives"][0]["attributes"]), {"POSITION", "NORMAL", "COLOR_0"})
+            docs.append(doc)
+        self.assertAlmostEqual(docs[0]["accessors"][0]["max"][1], 1.80, places=2)  # metres
+        self.assertAlmostEqual(docs[1]["accessors"][0]["max"][1], 1.60, places=2)  # what the person tuned, not the measurement
 
 
-class ExportTests(unittest.TestCase):
-    def test_the_glb_is_a_valid_gltf_binary_in_metres(self):
-        built = figure3d.build(figure3d.resolve({"height": 180}))
-        data = figure3d.glb(built)
-        magic, version, total = struct.unpack_from("<III", data, 0)
-        self.assertEqual((magic, version, total), (0x46546C67, 2, len(data)))
-        doc = figure3d.read_glb(data)
-        self.assertEqual(doc["asset"]["version"], "2.0")
-        self.assertEqual(doc["accessors"][0]["count"], len(built["vertices"]) // 3)
-        self.assertEqual(doc["accessors"][1]["count"], len(built["faces"]))
-        self.assertAlmostEqual(doc["accessors"][0]["max"][1], 1.8, delta=0.04)
-        json_length = struct.unpack_from("<I", data, 12)[0]
-        bin_length, bin_kind = struct.unpack_from("<II", data, 20 + json_length)
-        self.assertEqual(bin_kind, 0x004E4942)
-        self.assertEqual(bin_length, sum(v["byteLength"] for v in doc["bufferViews"]))
-        self.assertEqual(json_length % 4, 0)
-        with self.assertRaises(ValueError):
-            figure3d.read_glb(b"glTF" + data[4:-1])
+class SettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.config = Config(self.folder.name)
+        self.config.data.update(timezone="UTC")
+        self.store = Store(self.config.store_path)
+        self.store.add(body.entries("2026-05-10", {"height": 175, "waist": 82}, "tape measure", self.config.tz))
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_flags_say_measured_set_by_hand_or_estimated(self):
+        figure3d.change(self.config, {"overrides": {"waist": 79, "weight": 70}})
+        got = figure3d.figure(self.store, self.config)
+        self.assertEqual((got["state"]["height"], got["state"]["waist"], got["state"]["weight"], got["state"]["chest"]),
+                         ("measured", "manual", "manual", "estimated"))
+        self.assertEqual((got["measured"]["waist"]["value"], got["measured"]["waist"]["day"], got["measured"]["waist"]["source"]),
+                         (82, "2026-05-10", "tape measure"))
+        self.assertEqual(got["base"], "neutral")
+
+    def test_a_tweak_is_a_figure_preference_and_never_a_measurement(self):
+        before = len(self.store.rows())
+        figure3d.change(self.config, {"base": "female", "build": -0.3, "overrides": {"waist": 79, "weight": 70}})
+        self.assertEqual(len(self.store.rows()), before)
+        saved = json.loads(self.config.path.read_text())["figure"]
+        self.assertEqual(saved, {"base": "female", "build": -0.3, "overrides": {"waist": 79.0, "weight": 70.0}})
+        self.assertEqual(figure3d.figure(self.store, self.config)["measured"]["waist"]["value"], 82)
+        figure3d.change(self.config, {"overrides": {}})  # «back to measurements»
+        self.assertEqual(figure3d.figure(self.store, self.config)["state"]["waist"], "measured")
+
+    def test_save_as_measurement_writes_only_tape_and_height(self):
+        self.assertEqual(set(figure3d.SAVABLE), {"height", "neck", "chest", "waist", "hips", "shoulder_width", "upper_arm", "thigh",
+                                                 "calf", "foot_length", "sleeve", "inseam"})
+        rows = body.entries("2026-05-11", {"shoulder_width": 44, "waist": 80}, "set by hand on the figure", self.config.tz)
+        self.assertEqual({(r["metric"], r["kind"]) for r in rows}, {("shoulder_width", "reported"), ("waist", "reported")})
+
+    def test_bad_settings_are_refused(self):
+        for bad in ({"base": "giant"}, {"build": 2}, {"build": True}, {"overrides": {"waist": 10}}, {"overrides": {"waist": "80"}},
+                    {"overrides": {"nose": 3}}, {"overrides": [80]}):
+            with self.assertRaises(ValueError, msg=bad):
+                figure3d.change(self.config, bad)
 
 
 class NumbersTests(unittest.TestCase):
@@ -159,13 +236,10 @@ class NumbersTests(unittest.TestCase):
 
     def test_the_figure_follows_the_newest_measurements(self):
         first = figure3d.figure(self.store, self.config)
-        self.assertEqual(first["values"]["waist"]["value"], 82)
-        self.assertEqual(first["values"]["waist"]["source"], "tape measure")
-        self.assertIsNone(first["values"]["chest"])
+        self.assertEqual((first["measured"]["waist"]["value"], first["measured"]["waist"]["source"]), (82, "tape measure"))
+        self.assertNotIn("chest", first["measured"])
         self.store.add(body.entries("2026-05-11", {"waist": 95}, "tape measure", self.config.tz))
-        second = figure3d.figure(self.store, self.config)
-        self.assertEqual(second["values"]["waist"]["value"], 95)
-        self.assertGreater(second["resolved"]["waist"], first["resolved"]["waist"])
+        self.assertEqual(figure3d.figure(self.store, self.config)["measured"]["waist"]["value"], 95)
 
 
 class PhotoTests(unittest.TestCase):

@@ -29,9 +29,9 @@ def rows(tz, today: date | None = None, language: str = "en") -> list:
         day = today - timedelta(days=n)
         share = (START - n) / span  # 0 at the first weigh-in, 1 when the recent days begin
         if rng.random() < 0.3:  # two weigh-ins a week or so
-            weight = 79.2 + 9.4 * share + 0.8 * math.sin(share * 9) + rng.uniform(-0.5, 0.5)
+            weight = 79.2 + 2.6 * share + 0.8 * math.sin(share * 9) * (1 - share) + rng.uniform(-0.5, 0.5)
             add("weight", round(weight, 1), "kg", day, "Renpho", time(7, rng.randint(30, 59)))
-            add("body_fat", round(20.4 + 5.4 * share + rng.uniform(-0.5, 0.5), 1), "%", day, "Renpho", time(7, rng.randint(30, 59)))
+            add("body_fat", round(20.4 + 2.7 * share + rng.uniform(-0.5, 0.5), 1), "%", day, "Renpho", time(7, rng.randint(30, 59)))
         if n <= 1100 and rng.random() < 0.6:
             add("lowest_hr_night", round(57 - 4 * (1100 - n) / (1100 - RECENT) + rng.randint(-3, 3)), "bpm", day, "Oura", time(7, 5))
     return out

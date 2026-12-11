@@ -35,7 +35,7 @@ STATIC = {"/": "index.html", "/style.css": "style.css", "/icon.svg": "icon.svg",
 SPARK_DAYS = 30
 WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256,  # the page's only writes, largest body in bytes
           "/api/labs/review": 2048, "/api/labs/scan": 64, "/api/medical/review": 16384, "/api/medical/scan": 64,
-          "/api/medical/profile": 32768, "/api/medical/topic": 256, "/api/figure/settings": 128, "/api/body/add": 1024}
+          "/api/medical/profile": 32768, "/api/medical/topic": 256, "/api/figure/settings": 2048, "/api/body/add": 1024}
 FILE_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".heic": "image/heic",
               ".heif": "image/heif", ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -87,9 +87,10 @@ def summary(store: Store, config) -> dict:
 
 
 def figure_payload(store: Store, config) -> dict:
-    """The figure for «About me»: the one from measurements, and the photo model when the person chose it."""
+    """The figure for «About me»: the measured numbers and the person's settings (the page builds the body), and the
+    model from photos when the person chose it."""
     demo_mode = getattr(config, "demo", False)
-    out = figure3d.figure(store, config, base=(config.data.get("figure") or {}).get("base") or ("male" if demo_mode else None))
+    out = figure3d.figure(store, config, demo_mode)
     state = {"state": "none", "model": False, "show": "measurements", "support": photo3d.support()} if demo_mode else photo3d.follow(config)
     out["photos"] = {key: state.get(key) for key in ("state", "model", "show", "support", "fraction", "reason", "message")}
     out["photo_mesh"] = photo3d.model(config) if not demo_mode and state.get("show") == "photos" and state.get("model") else None
@@ -97,14 +98,11 @@ def figure_payload(store: Store, config) -> dict:
 
 
 def figure_settings(config, values: dict) -> dict:
-    if "base" in values:
-        if values["base"] not in figure3d.BASES:
-            raise ValueError("base")
-        config.data.setdefault("figure", {})["base"] = values["base"]
-        config.save()
+    """The base, the build and numbers set by hand (a figure preference, never a measurement), and which figure to show."""
     if "show" in values and not getattr(config, "demo", False):
         photo3d.choose(config, str(values["show"]))
-    return {"figure": config.data.get("figure") or {}}
+    shaped = {key: values[key] for key in ("base", "build", "overrides") if key in values}
+    return {"figure": figure3d.change(config, shaped) if shaped else figure3d.settings(config, getattr(config, "demo", False))}
 
 
 def journal_path(config):
@@ -326,19 +324,17 @@ def make_handler(store: Store, config, port: int):
             self.send_bytes(path.read_bytes(), kind)
 
         def send_figure_file(self, store):
-            """«Download 3D model»: the photo model's USDZ when that figure is shown, else the figure as GLB."""
-            demo_mode = getattr(config, "demo", False)
-            shown = photo3d.status(config)["show"] if not demo_mode else "measurements"
+            """The model from photos as USDZ. The figure from measurements is exported by the page itself, as GLB of the
+            shape on screen (tuned or not)."""
             usdz = photo3d.folder(config) / "model.usdz"
-            if shown == "photos" and usdz.is_file():
-                body_bytes, kind, name = usdz.read_bytes(), "model/vnd.usdz+zip", "mealth-figure.usdz"
-            else:
-                built = figure3d.figure(store, config, base=(config.data.get("figure") or {}).get("base") or ("male" if demo_mode else None))
-                body_bytes, kind, name = figure3d.glb(built["mesh"]), "model/gltf-binary", "mealth-figure.glb"
+            if getattr(config, "demo", False) or not usdz.is_file():
+                self.send_json({"error": "not found"}, 404)
+                return
+            body_bytes = usdz.read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", kind)
+            self.send_header("Content-Type", "model/vnd.usdz+zip")
             self.send_header("Content-Length", str(len(body_bytes)))
-            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Disposition", 'attachment; filename="mealth-figure.usdz"')
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()

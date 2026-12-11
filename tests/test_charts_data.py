@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import _path  # noqa: F401
 
-from mealth import demo, energy, metrics, story, workouts
+from mealth import demo, demo_history, energy, metrics, story, workouts
 from mealth.config import Config
 from mealth.sources import apple_health, oura, whoop
 from mealth.store import Store
@@ -220,6 +220,23 @@ class DemoTests(unittest.TestCase):
         result = story.week({m: [r for r in rows if r["metric"] == m] for m in story.WEEK}, today.isoformat())
         self.assertGreaterEqual(len(result), 5)
         self.assertGreaterEqual(len(story.months({m: [r for r in rows if r["metric"] == m] for m in story.MONTHS}, today.isoformat())), 3)
+
+
+    def test_the_demo_weight_moves_gently_with_no_cliff(self):
+        today = date(2026, 12, 15)
+        rows = demo.rows(BERLIN, today=today) + demo_history.rows(BERLIN, today=today)
+        weights = {}
+        for r in rows:
+            if r["metric"] == "weight":
+                weights.setdefault(r["day"], r["value"])
+        weeks = {}
+        for day, value in weights.items():
+            weeks.setdefault(date.fromisoformat(day).isocalendar()[:2], []).append(value)
+        means = [sum(v) / len(v) for _, v in sorted(weeks.items())]
+        self.assertGreater(len(means), 30)
+        jumps = [abs(b - a) for a, b in zip(means, means[1:])]
+        self.assertLessEqual(max(jumps), 1.5, max(jumps))
+        self.assertLess(abs(means[-1] - means[-5]), 2.5)  # the last month too
 
 
 if __name__ == "__main__":

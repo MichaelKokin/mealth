@@ -124,7 +124,8 @@
   "workout_km": "Workout distance",
   "foot_length": "Foot length",
   "sleeve": "Sleeve",
-  "inseam": "Inseam"
+  "inseam": "Inseam",
+  "shoulder_width": "Shoulder width"
  },
  "groups": {
   "body": "Body",
@@ -1717,6 +1718,31 @@
    "kidneys": "Kidneys",
    "intestines": "Intestines",
    "bladder": "Bladder"
+  },
+  "tune": {
+   "open": "Tune the figure",
+   "title": "Tune the figure",
+   "lede": "Every number the body is built from. Drag a slider and the figure follows. Unknown girths are estimated from height, weight and body fat.",
+   "build": "Build",
+   "buildHint": "slender ↔ sturdy, only the drawing",
+   "measured": "measured {date} · {source}",
+   "manual": "set by hand",
+   "manualShort": "set by hand",
+   "wasMeasured": "measured {value}",
+   "estimated": "estimated from height, weight and fat",
+   "weightNote": "Weight and body fat set here change only the drawing; your logged weight stays as it is.",
+   "saveMeasure": "Save as measurement",
+   "saveView": "Save the look",
+   "reset": "Back to measurements",
+   "source": "set by hand on the figure",
+   "savedMeasure": {
+    "one": "Saved {count} measurement for today.",
+    "other": "Saved {count} measurements for today."
+   },
+   "nothingToSave": "Change a tape number or height first: weight and body fat are not saved as measurements here.",
+   "viewSaved": "Saved as the look of your figure. It is not a measurement.",
+   "resetDone": "Back to your measurements.",
+   "notSaved": "Could not save. Try again."
   }
  },
  "sources": {

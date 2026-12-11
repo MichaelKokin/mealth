@@ -173,7 +173,7 @@ class ServerTests(unittest.TestCase):
         connection.close()
         return response.status, json.loads(body or b"null")
 
-    def test_a_measurement_from_the_body_page_reshapes_the_figure_and_downloads_as_glb(self):
+    def test_a_measurement_reshapes_the_figure_and_a_tweak_stays_a_figure_preference(self):
         status, reply = self.post("/api/body/add", {"day": self.today(), "source": "tape", "values": {"waist": 91, "inseam": 80, "x": 3}})
         self.assertEqual((status, reply["values"]), (200, {"waist": 91.0, "inseam": 80.0}))
         status, _ = self.post("/api/body/add", {"day": self.today(), "source": "tape", "values": {"waist": 900}})
@@ -181,21 +181,24 @@ class ServerTests(unittest.TestCase):
         response, body = self.get("/api/figure")
         figure = json.loads(body)
         self.assertEqual(response.status, 200)
-        self.assertEqual((figure["values"]["waist"]["value"], figure["values"]["waist"]["source"]), (91, "tape"))
-        self.assertIn("weight", figure["given"])
-        self.assertEqual(len(figure["organs"]["labels"]), 8)
-        response, body = self.get("/api/figure/model")
-        self.assertEqual((response.status, response.getheader("Content-Type")), (200, "model/gltf-binary"))
-        self.assertIn("attachment", response.getheader("Content-Disposition"))
-        self.assertEqual(body[:4], b"glTF")
+        self.assertEqual((figure["measured"]["waist"]["value"], figure["measured"]["waist"]["source"]), (91, "tape"))
+        self.assertEqual((figure["state"]["waist"], figure["state"]["chest"]), ("measured", "estimated"))
+        self.assertIn("shoulder_width", figure["savable"])
+        self.assertNotIn("weight", figure["savable"])
+        # The figure from measurements is exported by the page; the server has only the model from photos
+        self.assertEqual(self.get("/api/figure/model")[0].status, 404)
         numbers = json.loads(self.get("/api/about")[1])["numbers"]
         waist = next(n for n in numbers if n["key"] == "tape.waist")
         self.assertEqual((waist["kind"], waist["share"]), ("reported", False))
-        status, _ = self.post("/api/figure/settings", {"base": "giant"})
-        self.assertEqual(status, 400)
-        status, reply = self.post("/api/figure/settings", {"base": "female"})
-        self.assertEqual((status, reply["figure"]["base"]), (200, "female"))
-        self.assertEqual(json.loads(self.get("/api/figure")[1])["base"], "female")
+        rows_before = len(self.store.rows("waist"))
+        for bad in ({"base": "giant"}, {"build": 3}, {"overrides": {"waist": 500}}, {"overrides": {"colour": 1}}, {"overrides": [1]}):
+            self.assertEqual(self.post("/api/figure/settings", bad)[0], 400, bad)
+        status, reply = self.post("/api/figure/settings", {"base": "female", "build": 0.4, "overrides": {"waist": 80, "weight": 70}})
+        self.assertEqual((status, reply["figure"]["base"], reply["figure"]["overrides"]), (200, "female", {"waist": 80.0, "weight": 70.0}))
+        figure = json.loads(self.get("/api/figure")[1])
+        self.assertEqual((figure["base"], figure["build"], figure["state"]["waist"], figure["state"]["weight"]), ("female", 0.4, "manual", "manual"))
+        self.assertEqual(figure["measured"]["waist"]["value"], 91)  # the measurement itself is untouched
+        self.assertEqual(len(self.store.rows("waist")), rows_before)  # a tweak never becomes a row
 
     def test_the_journal_is_written_by_a_tap_and_read_back(self):
         today = self.today()

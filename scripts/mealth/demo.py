@@ -16,7 +16,7 @@ from .timeutil import iso
 PROFILE = {"name": "Alex Rowan", "born": "1990-03-14"}
 # Their tape measurements in cm on three days (days before today); the waist and chest go down with the weight.
 TAPE = {110: {"height": 178, "chest": 103.5, "waist": 88.5, "hips": 101, "neck": 39.5, "upper_arm": 33, "thigh": 58, "calf": 38.5,
-              "foot_length": 27, "sleeve": 63.5, "inseam": 82},
+              "foot_length": 27, "sleeve": 63.5, "inseam": 82, "shoulder_width": 44},
         60: {"chest": 102, "waist": 86, "hips": 100, "neck": 39, "upper_arm": 32.5, "thigh": 57.5, "calf": 38.5},
         12: {"chest": 101, "waist": 84, "hips": 99, "neck": 38.5, "upper_arm": 33, "thigh": 57, "calf": 38}}
 
@@ -44,7 +44,7 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
         out.append(row)
 
     extra = random.Random(13)  # its own stream: the stages and workouts leave every older demo number as it was
-    weight = 84.0 + days * 0.06 - 42 * 0.06
+    weight = 81.6 + (days - 42) * 0.002  # nearly level: about 0.015 kg a week
     active_before = 420
     for n in range(days, -1, -1):
         day = today - timedelta(days=n)
@@ -83,11 +83,11 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
         add("active_kcal", active if n else active // 2, "kcal", day, "Oura")
         add("total_kcal", 2350 + (steps - 7000) // 20 + rng.randint(-60, 60), "kcal", day, "Oura")
         active_before = active
-        weight -= 0.06 + rng.uniform(-0.02, 0.02)
+        weight -= 0.002 + rng.uniform(-0.01, 0.01)
         if rng.random() < 0.8:
             add("weight", round(weight + 0.4 * math.sin(n) + rng.uniform(-0.2, 0.2), 1), "kg", day,
                 "Renpho", time(7, rng.randint(30, 59)))
-            add("body_fat", round(23.5 - (42 - n) * 0.03 + rng.uniform(-0.4, 0.4), 1), "%", day,
+            add("body_fat", round(23.2 - (42 - n) * 0.004 + rng.uniform(-0.4, 0.4), 1), "%", day,
                 "Renpho", time(7, rng.randint(30, 59)))
         if food and 0 < n <= 30:
             add("eaten_kcal", 1900 + rng.randint(-250, 300), "kcal", day, "Food diary", time(21, 30),

@@ -127,7 +127,8 @@
   "workout_km": "Distancia del entrenamiento",
   "foot_length": "Largo del pie",
   "sleeve": "Largo de manga",
-  "inseam": "Entrepierna"
+  "inseam": "Entrepierna",
+  "shoulder_width": "Ancho de hombros"
  },
  "groups": {
   "body": "Cuerpo",
@@ -1733,6 +1734,31 @@
    "kidneys": "Riñones",
    "intestines": "Intestinos",
    "bladder": "Vejiga"
+  },
+  "tune": {
+   "open": "Ajustar la figura",
+   "title": "Ajustar la figura",
+   "lede": "Todos los números con los que se construye el cuerpo. Mueve un control y la figura cambia al momento. Los contornos que faltan se estiman con la altura, el peso y la grasa corporal.",
+   "build": "Complexión",
+   "buildHint": "más fina ↔ más robusta, solo el dibujo",
+   "measured": "medido {date} · {source}",
+   "manual": "puesto a mano",
+   "manualShort": "puesto a mano",
+   "wasMeasured": "medido {value}",
+   "estimated": "estimado con altura, peso y grasa",
+   "weightNote": "El peso y la grasa que pongas aquí cambian solo el dibujo; tu peso registrado no cambia.",
+   "saveMeasure": "Guardar como medida",
+   "saveView": "Guardar el aspecto",
+   "reset": "Volver a las medidas",
+   "source": "puesto a mano en la figura",
+   "savedMeasure": {
+    "one": "Guardada {count} medida de hoy.",
+    "other": "Guardadas {count} medidas de hoy."
+   },
+   "nothingToSave": "Cambia primero un contorno, una longitud o la altura: el peso y la grasa no se guardan aquí como medida.",
+   "viewSaved": "Guardado como aspecto de tu figura. No es una medida.",
+   "resetDone": "De vuelta a tus medidas.",
+   "notSaved": "No se pudo guardar. Inténtalo otra vez."
   }
  },
  "sources": {

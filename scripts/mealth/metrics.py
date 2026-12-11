@@ -9,8 +9,9 @@ from . import i18n
 GROUPS = ("body", "sleep", "heart", "activity", "recovery", "food")
 
 # Tape measurements the person reports (`python3 -m mealth body add`): circumferences in centimetres, height, foot
-# length, sleeve (shoulder to wrist) and inseam (crotch to floor) too.
-MEASUREMENTS = ("height", "chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf", "foot_length", "sleeve", "inseam")
+# length, sleeve (shoulder to wrist), inseam (crotch to floor) and shoulder width (across the back, shoulder point to
+# shoulder point) too.
+MEASUREMENTS = ("height", "chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf", "foot_length", "sleeve", "inseam", "shoulder_width")
 
 # key: (group, unit, decimals, summed per day)
 CATALOG = {
@@ -33,6 +34,7 @@ CATALOG = {
     "foot_length": ("body", "cm", 1, False),
     "sleeve": ("body", "cm", 1, False),
     "inseam": ("body", "cm", 1, False),
+    "shoulder_width": ("body", "cm", 1, False),
     "sleep_minutes": ("sleep", "min", 0, False),
     "sleep_score": ("sleep", "score", 0, False),
     "sleep_performance": ("sleep", "%", 0, False),

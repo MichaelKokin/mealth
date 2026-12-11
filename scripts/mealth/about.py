@@ -18,7 +18,7 @@ from datetime import datetime
 from . import demo as demo_rows, labs, medical
 
 BODY = ("height", "weight", "bmi", "body_fat")
-TAPE = ("chest", "waist", "hips", "foot_length", "sleeve", "inseam", "neck", "upper_arm", "thigh", "calf")
+TAPE = ("chest", "waist", "hips", "foot_length", "sleeve", "inseam", "shoulder_width", "neck", "upper_arm", "thigh", "calf")
 LIVE = ("resting_hr", "steps", "active_kcal", "heartbeats", "breaths", "blood")
 SLEEP = ("sleep_minutes", "sleep_score", "hrv")
 ESTIMATES = {"body_fat", "fat_mass", "lean_mass", "muscle_mass", "bone_mass", "hydration", "active_kcal", "total_kcal",

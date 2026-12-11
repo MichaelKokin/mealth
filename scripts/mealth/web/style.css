@@ -438,13 +438,14 @@ body[data-view=about] footer.sources{display:none}
 .figure-pin:focus-visible::before{box-shadow:0 0 0 3px var(--accent),0 0 12px 4px rgba(93,141,246,.6)}
 @keyframes pin-glow{50%{box-shadow:0 0 0 2px var(--accent-hi),0 0 16px 7px transparent}}
 /* The 3D figure: a canvas the size of the stage, its points as small buttons over it */
-:root{--fig-skin:206,220,250;--fig-tape:93,141,246;--organ-brain:236,170,190;--organ-lungs:120,170,240;--organ-heart:229,72,77;
+:root{--fig-skin:226,214,206;--fig-cloth:150,168,226;--fig-tape:93,141,246;--organ-brain:236,170,190;--organ-lungs:120,170,240;--organ-heart:229,72,77;
   --organ-liver:170,90,80;--organ-stomach:240,170,110;--organ-kidneys:190,100,120;--organ-intestines:235,190,150;--organ-bladder:240,210,110;
   --share-top:226,235,255;--share-bottom:250,240,252;--share-ink:15,26,51;--share-soft:80,92,125}
-@media (prefers-color-scheme:dark){:root{--fig-skin:120,145,215;--fig-tape:157,184,255}}
+@media (prefers-color-scheme:dark){:root{--fig-skin:196,184,178;--fig-cloth:110,130,200;--fig-tape:157,184,255}}
 .body3d{position:relative;width:100%;height:100%;touch-action:pan-y}
-.body3d-canvas{display:block;width:100%;height:100%;cursor:grab}
-.body3d-canvas:active{cursor:grabbing}
+.body3d-canvas,.body3d-overlay{display:block;width:100%;height:100%}
+.body3d-overlay{position:absolute;inset:0;cursor:grab}
+.body3d-overlay:active{cursor:grabbing}
 .body3d-pins{position:absolute;inset:0;pointer-events:none}
 .body3d-pin{position:absolute;z-index:1;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;
   background:transparent;transform:translate(-50%,-50%);cursor:pointer;color:var(--ink);pointer-events:auto}
@@ -464,6 +465,33 @@ body[data-view=about] footer.sources{display:none}
 .segmented button{padding:5px 14px;border:0;border-radius:999px;background:transparent;color:var(--soft);font:inherit;font-size:12.5px;cursor:pointer}
 .segmented button.chosen{background:var(--accent);color:var(--page)}
 .segmented button:disabled{opacity:.4;cursor:default}
+.figure-actions{display:flex;justify-content:center;margin-top:6px}
+.tune-open.chosen{background:var(--accent);color:var(--page)}
+/* «Tune the figure»: a glass panel over the right of the stage; below the figure on a phone */
+.tune-panel{position:absolute;z-index:3;top:44px;right:0;bottom:0;width:300px;overflow:auto;padding:14px 16px;border:1px solid var(--line);
+  border-radius:18px;background:var(--glass);box-shadow:0 12px 32px rgba(0,40,90,.12);backdrop-filter:blur(14px);font-size:12.5px}
+.tune-panel h2{margin:0 0 4px;font-size:15px}
+.tune-panel .card-detail{margin:0 0 10px}
+.tune-row{display:flex;flex-direction:column;gap:3px;padding:7px 0;border-top:1px solid var(--line)}
+.tune-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--ink)}
+.tune-head small{color:var(--quiet)}
+.tune-number{font-weight:500;font-variant-numeric:tabular-nums}
+.tune-slider{width:100%;accent-color:var(--accent)}
+.tune-flag{font-size:11px;color:var(--quiet)}
+.tune-flag.flag-measured{color:var(--accent)}
+.tune-flag.flag-manual{color:var(--ink);font-weight:500}
+.tune-bases{align-self:flex-start}
+.tune-note{margin:8px 0;color:var(--quiet);font-size:11.5px}
+.tune-actions{display:flex;flex-wrap:wrap;gap:6px}
+.tune-said{min-height:1.2em;margin:8px 0 0;color:var(--soft)}
+.figure-view:has(.tune-panel:not([hidden])) .body3d{width:50%;margin-right:auto}
+.figure-view:has(.tune-panel:not([hidden])) .figure-toggle{left:25%}
+.figure-view .tune-panel{width:min(300px,48%)}
+@media (max-width:760px){.tune-panel{position:static;width:auto;margin-top:10px;max-height:none}
+  .figure-view:has(.tune-panel:not([hidden])){height:auto;flex-direction:column}
+  .figure-view:has(.tune-panel:not([hidden])) .body3d{width:100%;height:70svh}
+  .figure-view:has(.tune-panel:not([hidden])) .figure-toggle{left:50%}
+  .figure-view .tune-panel{width:auto}}
 .photo-offer{max-width:46ch;margin:10px auto 0;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--pill);font-size:12.5px;color:var(--soft)}
 .photo-offer summary{cursor:pointer;color:var(--accent);font-weight:500}
 .photo-offer .card-detail{margin:8px 0}

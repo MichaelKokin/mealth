@@ -102,7 +102,7 @@ async function loadFigure() {
   return figureData;
 }
 
-function forgetFigure() { figureData = null; aboutNumbers = null; }
+function forgetFigure() { figureData = null; aboutNumbers = null; tune = null; }
 
 // A number from /api/about in words: its label and its value with the unit, in the page's language.
 function numberLabel(item) {
@@ -122,24 +122,43 @@ function numberValue(item) {
   return unitText(item.value, item.unit || "", digits);
 }
 
+const TUNE_KEYS = ["height", "weight", "body_fat", "chest", "waist", "hips", "neck", "shoulder_width", "upper_arm", "thigh", "calf",
+  "foot_length", "sleeve", "inseam"];
+const tuneUnit = (key) => (key === "weight" ? "kg" : key === "body_fat" ? "%" : "cm");
+let tuneOpen = false, tune = null;
+
+function figureParams(data) {
+  return Body3D.resolve(data.measured || {}, tune.overrides, tune.base, tune.build);
+}
+
+function figurePin(data, key) {
+  const row = (data.measured || {})[key], manual = tune.overrides[key];
+  const title = tr(`metrics.${key}`);
+  if (typeof manual === "number") return { title, value: unitText(manual, tuneUnit(key), 1), note: tr("figure.tune.manualShort") };
+  if (!row || key === "weight" || key === "body_fat") return null;
+  return { title, value: unitText(row.value, row.unit || "cm", key === "height" ? 0 : 1), note: tr("about.pin", { date: fullDay(row.day), source: row.source }) };
+}
+
 function figureStage(cards) {
   const stage = el("div", "about-stage");
   const holder = el("div", "figure-view");
   const note = el("p", "figure-note");
   stage.append(holder, note);
   const data = figureData;
-  if (!data) {  // the plain drawing from before, when the 3D figure cannot be had
+  if (!data || !data.measured) {  // the plain drawing from before, when the 3D figure cannot be had
     const { frame, measured } = Figure.view(cards, (key) => { location.hash = `body/${key}`; });
     holder.append(frame);
     note.textContent = measured.length ? tr("about.figureNote") : tr("about.figureEmpty");
     return stage;
   }
+  if (!tune) tune = { base: data.base, build: data.build || 0, overrides: { ...(data.overrides || {}) } };
   const photos = data.photos || {};
   const usePhoto = photos.show === "photos" && data.photo_mesh;
-  figureView = Body3D.view(data, { labels: (key) => tr(`metrics.${key}`), onPin: (key) => { location.hash = `body/${key}`; } });
+  figureView = Body3D.view({ params: figureParams(data), pin: (key) => figurePin(data, key), onPin: (key) => { location.hash = `body/${key}`; } });
   if (usePhoto) figureView.setPhoto(data.photo_mesh);
   const toggle = el("div", "segmented figure-toggle");
   toggle.setAttribute("role", "group");
+  const plainNote = () => (usePhoto ? tr("about.figurePhotos") : Object.keys(data.measured).length ? tr("about.figureNote") : tr("about.figureEmpty"));
   for (const [inside, key] of [[false, "about.outside"], [true, "about.inside"]]) {
     const button = el("button", inside === figureInside ? "chosen" : null, tr(key));
     button.type = "button";
@@ -149,15 +168,114 @@ function figureStage(cards) {
       figureInside = inside;
       figureView.setInside(inside);
       for (const b of toggle.children) { b.classList.toggle("chosen", b === button); b.setAttribute("aria-pressed", String(b === button)); }
-      note.textContent = inside ? tr("about.insideNote") : tr(usePhoto ? "about.figurePhotos" : "about.figureNote");
+      note.textContent = inside ? tr("about.insideNote") : plainNote();
     });
     toggle.append(button);
   }
   if (figureInside && !usePhoto) figureView.setInside(true);
   holder.append(toggle, figureView.frame);
-  note.textContent = figureInside ? tr("about.insideNote") : usePhoto ? tr("about.figurePhotos") : data.given.length ? tr("about.figureNote") : tr("about.figureEmpty");
+  note.textContent = figureInside ? tr("about.insideNote") : plainNote();
+  if (!usePhoto) {
+    const open = el("button", tuneOpen ? "button quiet tune-open chosen" : "button quiet tune-open", tr("figure.tune.open"));
+    open.type = "button";
+    open.setAttribute("aria-expanded", String(tuneOpen));
+    const panel = tunePanel(data);
+    panel.hidden = !tuneOpen;
+    open.addEventListener("click", () => {
+      tuneOpen = !tuneOpen;
+      panel.hidden = !tuneOpen;
+      open.classList.toggle("chosen", tuneOpen);
+      open.setAttribute("aria-expanded", String(tuneOpen));
+    });
+    holder.append(panel);
+    stage.append(el("div", "figure-actions", open));
+  }
   stage.append(photoOffer(photos));
   return stage;
+}
+
+// «Tune the figure»: every number the body is built from, with where it comes from. Dragging changes only the drawing;
+// «Save as measurement» writes real measurements like `body add`; «Save the look» keeps a figure preference.
+function tunePanel(data) {
+  const panel = el("aside", "tune-panel");
+  const said = el("p", "tune-said");
+  said.setAttribute("role", "status");
+  const rows = {};
+  const update = () => {
+    const params = figureParams(data);
+    figureView.setParams(params);
+    for (const key of TUNE_KEYS) {
+      const row = rows[key], value = params.values[key], state = params.state[key], measured = data.measured[key];
+      row.number.textContent = unitText(value, tuneUnit(key), key === "height" ? 0 : 1);
+      if (document.activeElement !== row.slider) row.slider.value = String(Math.round(value * 10) / 10);
+      row.flag.className = `tune-flag flag-${state}`;
+      row.flag.textContent = state === "measured" ? tr("figure.tune.measured", { date: shortDay(measured.day), source: measured.source })
+        : state === "manual" ? tr("figure.tune.manual") + (measured ? ` · ${tr("figure.tune.wasMeasured", { value: unitText(measured.value, tuneUnit(key), 1) })}` : "")
+          : tr("figure.tune.estimated");
+    }
+    build.value = String(tune.build);
+    for (const b of bases.children) b.classList.toggle("chosen", b.dataset.base === tune.base);
+  };
+  const bases = el("div", "segmented tune-bases");
+  for (const base of ["female", "male", "neutral"]) {
+    const b = el("button", null, tr(`about.bases.${base}`));
+    b.type = "button";
+    b.dataset.base = base;
+    b.addEventListener("click", () => { tune.base = base; update(); });
+    bases.append(b);
+  }
+  const build = el("input", "tune-slider");
+  Object.assign(build, { type: "range", min: "-1", max: "1", step: "0.1" });
+  build.addEventListener("input", () => { tune.build = Number(build.value); update(); });
+  const list = el("div", "tune-list");
+  for (const key of TUNE_KEYS) {
+    const [low, high] = Body3D.RANGES[key];
+    const slider = el("input", "tune-slider");
+    Object.assign(slider, { type: "range", min: String(low), max: String(high), step: key === "height" ? "1" : "0.5" });
+    slider.setAttribute("aria-label", tr(`metrics.${key}`));
+    slider.addEventListener("input", () => { tune.overrides[key] = Number(slider.value); update(); });
+    const number = el("strong", "tune-number"), flag = el("small", "tune-flag");
+    rows[key] = { slider, number, flag };
+    list.append(el("div", "tune-row", el("div", "tune-head", el("span", null, tr(`metrics.${key}`)), number), slider, flag));
+  }
+  const send = async (values, message) => {
+    try { await postJSON("/api/figure/settings", values); said.textContent = message; } catch (_) { said.textContent = tr("figure.tune.notSaved"); }
+  };
+  const asMeasure = el("button", "button", tr("figure.tune.saveMeasure"));
+  asMeasure.type = "button";
+  asMeasure.addEventListener("click", async () => {
+    const values = {};
+    for (const key of data.savable || []) if (typeof tune.overrides[key] === "number") values[key] = tune.overrides[key];
+    if (!Object.keys(values).length) { said.textContent = tr("figure.tune.nothingToSave"); return; }
+    try {
+      await postJSON("/api/body/add", { day: today, source: tr("figure.tune.source"), values });
+      for (const key of Object.keys(values)) delete tune.overrides[key];
+      await postJSON("/api/figure/settings", { overrides: tune.overrides });
+      said.textContent = tr("figure.tune.savedMeasure", { count: Object.keys(values).length });
+      tune = null;
+      forgetFigure();
+      historyCache.clear();
+      await loadData();
+      renderAbout();
+    } catch (_) { said.textContent = tr("figure.tune.notSaved"); }
+  });
+  const asLook = el("button", "button quiet", tr("figure.tune.saveView"));
+  asLook.type = "button";
+  asLook.addEventListener("click", () => send({ base: tune.base, build: tune.build, overrides: tune.overrides }, tr("figure.tune.viewSaved")));
+  const reset = el("button", "button quiet", tr("figure.tune.reset"));
+  reset.type = "button";
+  reset.addEventListener("click", () => {
+    tune.overrides = {};
+    tune.build = 0;
+    update();
+    send({ build: 0, overrides: {} }, tr("figure.tune.resetDone"));
+  });
+  panel.append(el("h2", null, tr("figure.tune.title")), el("p", "card-detail", tr("figure.tune.lede")),
+    el("div", "tune-row", el("div", "tune-head", el("span", null, tr("about.base"))), bases),
+    el("div", "tune-row", el("div", "tune-head", el("span", null, tr("figure.tune.build")), el("small", null, tr("figure.tune.buildHint"))), build),
+    list, el("p", "tune-note", tr("figure.tune.weightNote")), el("div", "tune-actions", asMeasure, asLook, reset), said);
+  requestAnimationFrame(update);
+  return panel;
 }
 
 // The optional model from photos: how to take them, whether this Mac can, and the switch between the two figures.
@@ -251,8 +369,18 @@ async function renderAbout() {
   const links = el("nav", "about-links");
   const action = (key, run) => { const b = el("button", "corner-link", tr(key)); b.type = "button"; b.addEventListener("click", run); return b; };
   const download = el("a", "corner-link", tr("about.download"));
-  download.href = "/api/figure/model";
-  download.setAttribute("download", "");
+  const photoShown = figureData && figureData.photos && figureData.photos.show === "photos" && figureData.photo_mesh;
+  download.href = photoShown ? "/api/figure/model" : "#about";
+  download.setAttribute("download", photoShown ? "" : `mealth-figure-${today}.glb`);
+  if (!photoShown) download.addEventListener("click", (event) => {  // the shape on screen, tuned or not, as GLB
+    event.preventDefault();
+    if (!figureView) return;
+    const link = el("a");
+    link.href = URL.createObjectURL(new Blob([figureView.glb()], { type: "model/gltf-binary" }));
+    link.download = `mealth-figure-${today}.glb`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  });
   links.append(action("about.share", () => openShare(numbers, profile)), el("span", "dot-sep", "·"),
     action("about.sources", () => openSources(numbers)), el("span", "dot-sep", "·"), download);
   const more = el("nav", "about-links small");
@@ -377,7 +505,7 @@ function updateAboutPulse() {
 }
 
 // ——— «Body»: measurement cards beside the history of the chosen one ———
-const TAPE_KEYS = ["height", "chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf", "foot_length", "sleeve", "inseam"];
+const TAPE_KEYS = ["height", "chest", "waist", "hips", "neck", "shoulder_width", "upper_arm", "thigh", "calf", "foot_length", "sleeve", "inseam"];
 const BODY_CARDS = ["height", "weight", "body_fat", "bmi", ...TAPE_KEYS.slice(1)];
 const COMPOSITION = ["fat_mass", "lean_mass", "muscle_mass", "bone_mass", "hydration"];
 const historyCache = new Map();
