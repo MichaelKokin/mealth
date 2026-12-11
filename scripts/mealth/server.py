@@ -3,10 +3,11 @@
 It answers only to localhost addresses (a guard against DNS rebinding), sends no data anywhere, and shows a
 number only together with its source and date: rows without them never got into the store.
 
-It reads, with three small exceptions the page itself writes: a tap in the day journal (POST /api/journal), the
-day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`) and the language
-chosen in the header (POST /api/language, kept in mealth.json). All accept only JSON from the page's own origin, and
-only a little of it. The words of the page and of this module come from the language dictionaries (web/lang).
+It reads, with a few small exceptions the page itself writes: a tap in the day journal (POST /api/journal), the
+day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`), the language
+chosen in the header (POST /api/language, kept in mealth.json), the person's decision on a lab row in the review queue
+(POST /api/labs/review) and «Read new files» on «Labs» (POST /api/labs/scan). All accept only JSON from the page's own
+origin, and only a little of it. GET /api/labs/file shows a lab file from records/labs, and nothing outside it. The words of the page and of this module come from the language dictionaries (web/lang).
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import connect, demo, energy, food_log, i18n, insights, journal, metrics, pulse, records, story, workouts
+from . import connect, demo, energy, food_log, i18n, insights, journal, labs, metrics, pulse, records, story, workouts
 from .store import Store
 from .timeutil import iso, parse_time, utc_now
 
@@ -28,7 +29,10 @@ STATIC = {"/": "index.html", "/style.css": "style.css", "/icon.svg": "icon.svg",
           "/decor/grain.svg": "decor/grain.svg", **{f"/{name}": name for name in SCRIPTS},
           **{f"/decor/{name}.webp": f"decor/{name}.webp" for name in ("pulse", "ribbon", "pearls", "heart", "capsule", "drop")}}
 SPARK_DAYS = 30
-WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256}  # the page's only writes, largest body in bytes
+WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256,  # the page's only writes, largest body in bytes
+          "/api/labs/review": 2048, "/api/labs/scan": 64}
+FILE_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".heic": "image/heic",
+              ".heif": "image/heif", ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
@@ -190,6 +194,10 @@ def make_handler(store: Store, config, port: int):
                                                   pulse_path=config.pulse_path))
                 elif route.path == "/api/records":
                     self.send_json(records.listing(config))
+                elif route.path == "/api/labs":
+                    self.send_json(labs.summary(config, getattr(config, "demo", False)))
+                elif route.path == "/api/labs/file":
+                    self.send_lab_file(query.get("name", [""])[0])
                 elif route.path == "/privacy":
                     self.send_bytes(privacy_page(config.language).encode(), "text/html; charset=utf-8")
                 else:
@@ -198,7 +206,7 @@ def make_handler(store: Store, config, port: int):
                 self.send_json({"error": "bad request"}, 400)
 
         def do_POST(self):
-            """The page's three writes. Same origin only (the Origin header must be this page's own address), JSON only,
+            """The page's writes. Same origin only (the Origin header must be this page's own address), JSON only,
             and a small body: a page on another site cannot write here, and nothing large is read."""
             path = urlsplit(self.path).path
             host = self.headers.get("Host")
@@ -228,13 +236,22 @@ def make_handler(store: Store, config, port: int):
                                          values.get("value", True), values.get("none"))
                 elif path == "/api/language":
                     reply = choose_language(config, values.get("language"))
+                elif path == "/api/labs/review":
+                    fields = values.get("values")
+                    reply = labs.review(config, str(values.get("id") or ""), str(values.get("action") or ""),
+                                        fields if isinstance(fields, dict) else None, getattr(config, "demo", False))
+                elif path == "/api/labs/scan":
+                    reply = labs.scan_in_background(config, getattr(config, "demo", False))
                 else:
                     reply = save_food(store, config, values)
             except food_log.LineError as error:
                 self.send_json({"error": "bad request", "reason": error.reason}, 400)
                 return
-            except (ValueError, TypeError):
-                self.send_json({"error": "bad request"}, 400)
+            except KeyError:
+                self.send_json({"error": "not found"}, 404)
+                return
+            except (ValueError, TypeError) as error:
+                self.send_json({"error": "bad request", **({"field": str(error)} if path == "/api/labs/review" else {})}, 400)
                 return
             except OSError:
                 self.send_json({"error": "not saved"}, 500)
@@ -250,6 +267,25 @@ def make_handler(store: Store, config, port: int):
             if kind.startswith("text/") or kind.endswith("javascript"):
                 kind += "; charset=utf-8"
             self.send_bytes(path.read_bytes(), kind)
+
+        def send_lab_file(self, name: str):
+            """One file of the labs folder, shown in the browser. Only a file inside that folder, of a lab file type."""
+            base = labs.folder(config, getattr(config, "demo", False)).resolve()
+            path = (base / name).resolve() if name else base
+            kind = FILE_TYPES.get(path.suffix.casefold())
+            if not kind or base not in path.parents or not path.is_file():
+                self.send_json({"error": "not found"}, 404)
+                return
+            body = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Disposition", "inline")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(body)
 
         def send_bytes(self, body, kind, status=200):
             self.send_response(status)

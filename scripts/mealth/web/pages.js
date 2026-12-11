@@ -316,3 +316,308 @@ function renderRecords(kind) {
   parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("records.private"))));
   view.replaceChildren(...parts);
 }
+
+// ——— «Labs»: results read from the lab files (labs.py), the review queue, trends and questions for the doctor ———
+// A result counts only when it is in labsData.results: read by the parser, or confirmed by the person in the queue.
+// Flags compare a value with the lab's own range and nothing else; the questions name numbers, never causes.
+const LAB_MOVE = 0.2; // a change of a fifth or more between the last two results of a test is listed
+const labName = (row) => (row.series && !row.series.startsWith("name:") ? tr(`labs.analytes.${row.series}`) : row.name);
+
+// A value with as many decimals as the lab printed; a range or a converted value with no more than it needs.
+function labNumber(value, printed) {
+  if (!Number.isFinite(value)) return "—";
+  if (printed) return num(value, Math.min((String(printed).split(/[.,]/)[1] || "").replace(/\D/g, "").length, 3));
+  const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2;
+  return new Intl.NumberFormat(localeTag, { maximumFractionDigits: digits }).format(value);
+}
+const labValue = (row) => `${row.op || ""}${labNumber(row.value, row.printed)}${row.unit ? ` ${row.unit}` : ""}`;
+const labMain = (row, value = row.main) => `${labNumber(value)}${row.main_unit ? ` ${row.main_unit}` : ""}`;
+
+function labRange(low, high, row, unit = row.unit) {
+  const tail = unit ? ` ${unit}` : "";
+  if (Number.isFinite(low) && Number.isFinite(high)) return `${labNumber(low)}–${labNumber(high)}${tail}`;
+  if (Number.isFinite(high)) return `${row.high_open ? "<" : "≤"} ${labNumber(high)}${tail}`;
+  if (Number.isFinite(low)) return `${row.low_open ? ">" : "≥"} ${labNumber(low)}${tail}`;
+  return "";
+}
+
+// One list per test: a known test by its key (values in its main unit), any other by its printed name and unit.
+function labSeries(results) {
+  const series = new Map();
+  for (const row of results) {
+    if (!series.has(row.series)) series.set(row.series, []);
+    series.get(row.series).push(row);
+  }
+  return [...series.entries()].map(([key, rows]) => {
+    rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const last = rows[rows.length - 1];
+    return { key, rows, last, label: labName(last), group: last.group || "other" };
+  });
+}
+
+function labMoves(series, since) {
+  const out = [];
+  for (const s of series) {
+    const points = s.rows.filter((row) => Number.isFinite(row.main) && !row.op);
+    if (points.length < 2) continue;
+    const [before, after] = points.slice(-2);
+    if (after.date < since || !before.main || before.date === after.date) continue;
+    const ratio = (after.main - before.main) / Math.abs(before.main);
+    if (Math.abs(ratio) >= LAB_MOVE) out.push({ series: s, before, after, ratio });
+  }
+  return out.sort((a, b) => Math.abs(b.ratio) - Math.abs(a.ratio));
+}
+
+function labFileLink(row) {
+  const link = el("a", "lab-file", tr("labs.openShort", { file: row.file, page: num(row.page || 1) }));
+  link.href = `/api/labs/file?name=${encodeURIComponent(row.file)}#page=${row.page || 1}`;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
+function labHow(row) {
+  if (row.fixed) return tr("labs.how.fixed");
+  if (row.read_by === "model") return tr("labs.how.model");
+  return tr(row.confirmed ? "labs.how.parserConfirmed" : "labs.how.parser");
+}
+
+function labSpark(s) {
+  const points = s.rows.filter((row) => Number.isFinite(row.main));
+  if (!points.length) return null;
+  const last = s.last, values = points.map((row) => row.main).concat([last.main_low, last.main_high].filter(Number.isFinite));
+  const low = Math.min(...values), high = Math.max(...values), range = high - low || 1;
+  const from = Date.parse(points[0].date), span = Date.parse(points[points.length - 1].date) - from || 1;
+  const x = (row) => (points.length < 2 ? 50 : (Date.parse(row.date) - from) / span * 100), y = (v) => 26 - (v - low) / range * 22;
+  const box = svg("svg", { viewBox: "-4 0 108 30", "aria-hidden": "true", class: "lab-spark", preserveAspectRatio: "none" });
+  if (Number.isFinite(last.main_low) || Number.isFinite(last.main_high)) {
+    const top = Number.isFinite(last.main_high) ? y(last.main_high) : 2, bottom = Number.isFinite(last.main_low) ? y(last.main_low) : 28;
+    box.append(svg("rect", { x: -4, y: top.toFixed(1), width: 108, height: Math.max(0.5, bottom - top).toFixed(1), class: "lab-spark-band" }));
+  }
+  if (points.length > 1) box.append(svg("polyline", { points: points.map((row) => `${x(row).toFixed(1)},${y(row.main).toFixed(1)}`).join(" ") }));
+  for (const row of points) {
+    box.append(svg("circle", { cx: x(row).toFixed(1), cy: y(row.main).toFixed(1), r: 2.4, class: row.status === "high" || row.status === "low" ? "out" : "" }));
+  }
+  return box;
+}
+
+function labTile(s) {
+  const last = s.last, out = last.status === "high" || last.status === "low";
+  const tile = el("button", out ? "lab-tile out" : "lab-tile");
+  tile.type = "button";
+  tile.addEventListener("click", () => openLabSeries(s));
+  const years = s.rows.length > 1 ? tr("labs.count", { count: s.rows.length, year: s.rows[0].date.slice(0, 4) }) : yearDay(last.date);
+  tile.append(el("span", "lab-tile-name", s.label), el("strong", "lab-tile-value", labValue(last)),
+    el("span", "lab-tile-range", [labRange(last.low, last.high, last), out ? tr(`labs.${last.status}`) : ""].filter(Boolean).join(" · ")),
+    labSpark(s), el("span", "lab-tile-meta", years));
+  return tile;
+}
+
+function openLabSeries(s) {
+  const last = s.last;
+  const chart = el("div", "detail-chart");
+  const points = s.rows.filter((row) => Number.isFinite(row.main)).map((row) => ({ t: Date.parse(row.date), v: row.main, flag: row.status === "high" || row.status === "low", row }));
+  const first = points.length ? points[0].t : Date.parse(last.date);
+  const parts = [el("p", "card-detail", [labValue(last), labRange(last.low, last.high, last), tr(`labs.${last.status}`), yearDay(last.date)].filter(Boolean).join(" · "))];
+  if (points.length) {
+    parts.push(chart);
+    const converted = s.rows.some((row) => row.unit !== last.main_unit);
+    parts.push(el("p", "card-detail", tr("labs.trend.band", { unit: last.main_unit || "" }) + (converted ? ` ${tr("labs.trend.converted", { unit: last.main_unit })}` : "")));
+  }
+  const table = el("table", "detail-table lab-table");
+  table.append(el("thead", null, el("tr", null, ...["date", "value", "range", "source", "how"].map((key) => el("th", null, tr(`labs.trend.${key}`))))));
+  const body = el("tbody");
+  for (const row of s.rows.slice().reverse()) {
+    const value = el("td", null, labValue(row));
+    if (row.unit !== row.main_unit && Number.isFinite(row.main)) value.append(el("small", "lab-converted", ` = ${labMain(row)}`));
+    if (row.status === "high" || row.status === "low") value.append(el("span", "tag partial", tr(`labs.${row.status}`)));
+    body.append(el("tr", null, el("td", null, yearDay(row.date)), value, el("td", null, labRange(row.low, row.high, row) || "—"),
+      el("td", null, labFileLink(row), row.lab ? el("small", "lab-lab", ` · ${row.lab}`) : null), el("td", "card-detail", labHow(row))));
+  }
+  table.append(body);
+  parts.push(table);
+  showDialog(s.label, ...parts);
+  if (points.length) {
+    Charts.timeChart(chart, { from: first - 20 * dayMs, to: Math.max(points[points.length - 1].t, first) + 20 * dayMs, label: s.label,
+      height: 220, band: { low: last.main_low, high: last.main_high },
+      series: [{ points, area: false, dots: "all", format: (v) => labMain(last, v) }] });
+  }
+}
+
+// ——— The review queue: nothing here is a result until the person confirms it ———
+const LAB_FIELDS = ["name", "value", "unit", "low", "high", "date"];
+
+function queueItem(item) {
+  const start = item.proposal || item.parsed || {};
+  const form = el("form", "queue-form");
+  const inputs = {};
+  for (const key of LAB_FIELDS) {
+    const input = el("input");
+    input.name = key;
+    input.type = key === "date" ? "date" : "text";
+    if (key === "date") input.max = today;
+    if (["value", "low", "high"].includes(key)) input.inputMode = "decimal";
+    const value = start[key];
+    input.value = value === null || value === undefined ? "" : key === "value" && start.op ? String(value) : String(value);
+    input.dataset.start = input.value;
+    inputs[key] = input;
+    form.append(el("label", `queue-field queue-${key}`, el("span", null, tr(`labs.field.${key}`)), input));
+  }
+  const confirm = el("button", "queue-confirm", tr("labs.confirm"));
+  confirm.type = "submit";
+  const skip = el("button", "queue-skip", tr("labs.skip"));
+  skip.type = "button";
+  const note = el("p", "card-detail queue-note");
+  const ready = () => { confirm.disabled = !(inputs.name.value.trim() && inputs.value.value.trim() && inputs.date.value); };
+  form.addEventListener("input", ready);
+  ready();
+  const send = async (action, values) => {
+    confirm.disabled = skip.disabled = true;
+    note.textContent = tr("labs.saving");
+    try {
+      await postJSON("/api/labs/review", { id: item.id, action, values });
+      await loadLabs(true);
+    } catch (error) {
+      note.textContent = tr("labs.notSaved");
+      confirm.disabled = skip.disabled = false;
+    }
+  };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const changed = LAB_FIELDS.some((key) => inputs[key].value !== inputs[key].dataset.start);
+    const values = Object.fromEntries(LAB_FIELDS.map((key) => [key, inputs[key].value.trim()]));
+    send(changed ? "fix" : "confirm", changed ? values : null);
+  });
+  skip.addEventListener("click", () => send("skip"));
+  form.append(el("div", "queue-actions", confirm, skip));
+  const reasons = el("div", "queue-reasons", ...(item.reasons || []).map((reason) => el("span", "tag partial", tr(`labs.reasons.${reason}`))));
+  return el("article", "queue-item", el("div", "queue-head", labFileLink(item), reasons),
+    item.line ? el("code", "queue-line", item.line) : null,
+    el("p", "queue-source", tr(item.proposal ? "labs.proposed" : "labs.parsedAs")), form, note);
+}
+
+function queueCard(queue) {
+  if (!queue.length) return null;
+  return el("article", "card lab-queue", el("h2", null, tr("labs.queueTitle"), el("span", "lab-count", num(queue.length))),
+    el("p", "card-detail", tr("labs.queueLede")), ...queue.map(queueItem));
+}
+
+// ——— Questions for the doctor: from the numbers and the lab's ranges only ———
+function discussCard(series, latestDay) {
+  const since = addDays(latestDay, -365);
+  const topics = [];
+  for (const s of series) {
+    const last = s.last;
+    if (last.date < since || (last.status !== "high" && last.status !== "low")) continue;
+    const before = s.rows.slice(0, -1).reverse().find((row) => Number.isFinite(row.value));
+    const lines = [tr("labs.discuss.outside", { name: s.label, value: labValue(last), side: tr(`labs.${last.status}`),
+      range: labRange(last.low, last.high, last), date: yearDay(last.date) })];
+    if (before) lines.push(tr("labs.discuss.before", { value: labValue(before), date: yearDay(before.date), side: tr(`labs.${before.status}`) }));
+    const questions = trList(last.status === "high" ? "labs.discuss.questionsHigh" : "labs.discuss.questionsLow")
+      .map((line) => line.replace(/\{name\}/g, s.label));
+    topics.push({ title: s.label, lines, questions });
+  }
+  for (const move of labMoves(series, since)) {
+    if (topics.some((topic) => topic.title === move.series.label)) continue;
+    const lines = [tr("labs.discuss.moved", { name: move.series.label, before: labMain(move.before), after: labMain(move.after),
+      from: yearDay(move.before.date), to: yearDay(move.after.date) })];
+    if (move.before.lab && move.after.lab && move.before.lab !== move.after.lab) lines.push(tr("labs.discuss.otherLab"));
+    topics.push({ title: move.series.label, lines, questions: [tr("labs.discuss.questionMoved", { name: move.series.label })] });
+  }
+  const card = el("article", "card lab-discuss", el("h2", null, tr("labs.discuss.title")), el("p", "card-detail", tr("labs.discuss.lede")));
+  if (!topics.length) card.append(el("p", null, tr("labs.discuss.nothing")));
+  for (const topic of topics) {
+    card.append(el("section", "discuss-topic", el("h3", null, topic.title), ...topic.lines.map((line) => el("p", null, line)),
+      el("ul", "discuss-questions", ...topic.questions.map((line) => el("li", null, line)))));
+  }
+  card.append(el("section", "discuss-topic", el("h3", null, tr("labs.discuss.generalTitle")),
+    el("ul", "discuss-questions", ...trList("labs.discuss.general").map((line) => el("li", null, line)))));
+  return card;
+}
+
+// ——— The files: what was read, how, and a button for the new ones ———
+function labFilesCard(data) {
+  const reader = data.reader || {};
+  const button = el("button", "queue-confirm", tr(reader.running ? "labs.scanning" : "labs.scan"));
+  button.type = "button";
+  button.disabled = Boolean(reader.running);
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = tr("labs.scanning");
+    try { await postJSON("/api/labs/scan", {}); } catch (_) { /* the state below says what happened */ }
+    loadLabs(true);
+  });
+  let outcome = null;
+  if (!reader.running && reader.finished) {
+    outcome = reader.problem === "needs_tools" ? tr("labs.needsTools") : reader.problem ? tr("labs.scanFailed")
+      : reader.read ? tr("labs.scanDone", { read: num(reader.read), sure: num(reader.sure || 0), queued: num(reader.queued || 0) }) : tr("labs.scanNothing");
+  }
+  const list = el("ul", "file-list", ...data.files.map((file) => {
+    const status = file.status === "read" ? tr("labs.status.read", { sure: num(file.sure || 0), queued: num(file.queued || 0) })
+      : tr(`labs.status.${file.status}`);
+    const how = (file.how || []).map((key) => tr(`labs.how.${key}`)).join(", ");
+    const link = labFileLink({ file: file.name, page: 1 });
+    link.textContent = file.name;
+    return el("li", null, link, el("small", null, [file.date ? yearDay(file.date) : "", status, how].filter(Boolean).join(" · ")));
+  }));
+  const fresh = data.files.filter((file) => ["new", "needs_tools", "failed"].includes(file.status)).length;
+  return el("article", "card lab-files", el("h2", null, tr("labs.filesTitle")), el("p", "card-detail", tr("labs.filesLede")),
+    data.files.length ? list : el("p", "card-detail", tr("records.noFiles")),
+    el("div", "lab-scan", button, el("span", "card-detail", fresh ? tr("labs.fresh", { count: fresh }) : "")),
+    outcome ? el("p", reader.problem ? "card-detail card-warn" : "card-detail", outcome) : null,
+    el("p", "kicker", tr("records.folder")), copyRow("", data.folder, tr("records.copyPath")),
+    copyRow(tr("app.terminal"), "python3 -m mealth labs scan"));
+}
+
+function renderLabs() {
+  const view = $("view-labs");
+  const head = sectionHead(tr("nav.labs"), tr("records.labs.title"), tr("records.labs.lede"));
+  const data = labsData;
+  if (!data) { view.replaceChildren(head, el("p", "card-detail", tr("labs.loading"))); return; }
+  const parts = [head];
+  const series = labSeries(data.results || []);
+  if (!series.length) {
+    parts.push(el("div", "record-grid", listCard(tr("records.whatTitle"), trList("records.labs.what")),
+      listCard(tr("records.putTitle"), trList("records.labs.put"))));
+  } else {
+    const latestDay = series.map((s) => s.last.date).sort().pop();
+    const latest = series.filter((s) => s.last.date === latestDay);
+    const outside = latest.filter((s) => s.last.status === "high" || s.last.status === "low");
+    const labs = [...new Set(latest.map((s) => s.last.lab).filter(Boolean))];
+    parts.push(el("p", "lab-latest", statIcon("flask"), el("span", null, [tr("labs.latest", { date: fullDay(latestDay) }), ...labs,
+      tr("labs.latestCount", { count: latest.length }), tr("labs.latestOutside", { count: outside.length })].join(" · "))));
+  }
+  const queue = queueCard(data.queue || []);
+  if (queue) parts.push(queue);
+  if (series.length) {
+    const latestDay = series.map((s) => s.last.date).sort().pop(), since = addDays(latestDay, -365);
+    const out = series.filter((s) => s.last.date >= since && (s.last.status === "high" || s.last.status === "low"));
+    if (out.length) {
+      parts.push(el("section", "lab-block", el("h2", null, tr("labs.outsideTitle")), el("p", "card-detail", tr("labs.outsideLede")),
+        el("div", "lab-grid", ...out.map(labTile))));
+    }
+    const moves = labMoves(series, since).slice(0, 8);
+    if (moves.length) {
+      parts.push(el("section", "lab-block", el("h2", null, tr("labs.movedTitle")), el("p", "card-detail", tr("labs.movedLede")),
+        el("div", "lab-moves", ...moves.map((move) => {
+          const link = el("button", "lab-move");
+          link.type = "button";
+          link.addEventListener("click", () => openLabSeries(move.series));
+          link.append(el("span", null, move.series.label), el("strong", null, `${labMain(move.before)} → ${labMain(move.after)}`),
+            el("small", null, `${move.ratio > 0 ? "+" : "−"}${whole(Math.abs(move.ratio * 100))}% · ${tr("labs.since", { date: yearDay(move.before.date) })}`));
+          return link;
+        }))));
+    }
+    parts.push(discussCard(series, latestDay));
+    const all = el("section", "lab-block", el("h2", null, tr("labs.allTitle")));
+    for (const group of data.groups || []) {
+      const list = series.filter((s) => s.group === group);
+      if (!list.length) continue;
+      all.append(el("h3", "lab-group", tr(`labs.groups.${group}`)), el("div", "lab-grid", ...list.map(labTile)));
+    }
+    parts.push(all);
+  }
+  parts.push(labFilesCard(data));
+  parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("labs.private"))));
+  view.replaceChildren(...parts);
+}

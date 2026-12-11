@@ -127,6 +127,8 @@ const Charts = (() => {
    *   bars (columns from zero, one per point)}]
    * from/to in ms; onPoint(point) is called when a point is clicked; selected is the chosen point's t;
    * average: {value, label} draws the period's mean as a dashed line; onOpen(point) runs on a double click or Enter.
+   * band: {low, high} shades a range behind the line (a lab's reference range; either side may be missing), and a point
+   * with flag: true gets a ring, for a value outside it.
    * The chart takes the keyboard focus: the arrows, Home and End walk the points of the first series, Escape leaves.
    */
   function timeChart(root, options) {
@@ -146,7 +148,8 @@ const Charts = (() => {
     const plotW = Math.max(20, width - margin.left - margin.right), plotH = height - margin.top - margin.bottom;
     const from = o.from, to = Math.max(o.to, o.from + DAY);
     const x = (t) => margin.left + (t - from) / (to - from) * plotW;
-    const values = o.series.flatMap((s) => s.points.map((p) => p.v)).filter(Number.isFinite);
+    const band = o.band && (Number.isFinite(o.band.low) || Number.isFinite(o.band.high)) ? o.band : null;
+    const values = o.series.flatMap((s) => s.points.map((p) => p.v)).concat(band ? [band.low, band.high] : []).filter(Number.isFinite);
     let low = o.yMin !== undefined ? o.yMin : Math.min(...values), high = o.yMax !== undefined ? o.yMax : Math.max(...values);
     if (!Number.isFinite(low) || !Number.isFinite(high)) { low = 0; high = 1; }
     if (low === high) { low -= 1; high += 1; }
@@ -175,6 +178,11 @@ const Charts = (() => {
       node("text", { x: px, y: margin.top + plotH + (compact ? 13 : 16), "text-anchor": "middle", class: "tc-x" }, grid).textContent = tick.label;
     }
     node("line", { x1: margin.left, x2: margin.left + plotW, y1: margin.top + plotH, y2: margin.top + plotH, class: "tc-base" }, grid);
+    if (band) {
+      const top = Number.isFinite(band.high) ? Math.max(margin.top, y(band.high)) : margin.top;
+      const bottom = Number.isFinite(band.low) ? Math.min(margin.top + plotH, y(band.low)) : margin.top + plotH;
+      if (bottom > top) node("rect", { x: margin.left, y: top, width: plotW, height: bottom - top, class: "tc-band" }, grid);
+    }
 
     const plot = node("g", { "clip-path": `url(#${id}c)` }, graph);
     const drawn = [];
@@ -222,6 +230,7 @@ const Charts = (() => {
         if (!alone && (dots === "none" || (dots === "last" && !last))) return;
         if (last) node("circle", { cx: x(p.t), cy: y(p.v), r: compact ? 6 : 8, fill: color, class: "tc-halo" }, plot);
         node("circle", { cx: x(p.t), cy: y(p.v), r: last ? (compact ? 3.2 : 4) : compact ? 2.2 : 2.8, stroke: color, class: "tc-dot" }, plot);
+        if (p.flag) node("circle", { cx: x(p.t), cy: y(p.v), r: compact ? 5 : 7, class: "tc-flag" }, plot);
       });
       if (index === 0 && o.selected !== undefined && o.selected !== null) {
         const chosen = pts.find((p) => p.t === o.selected);

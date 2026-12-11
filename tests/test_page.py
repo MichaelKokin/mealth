@@ -199,6 +199,25 @@ class PageScriptTests(unittest.TestCase):
             for word in banned:
                 self.assertIsNone(re.search(word, text), (code, word))
 
+    def test_lab_ranges_moves_and_words_name_numbers_not_causes(self):
+        out = self.run_page("(use('en'), [labRange(3.9, 5.5, {}, 'mmol/L'), labRange(null, 5.2, {high_open: true}, 'mmol/L'),"
+                            " labRange(60, null, {}, ''), labValue({op: '>', value: 90, printed: '>90', unit: 'mL/min'}),"
+                            " labValue({value: 5.4, printed: '5,40', unit: '%'})])")
+        self.assertEqual(out, ["3.9–5.5 mmol/L", "< 5.2 mmol/L", "≥ 60", ">90 mL/min", "5.40 %"])
+        moves = self.run_page("(use('en'), labMoves(labSeries([{series: 'ldl', date: '2026-01-01', main: 100, name: 'LDL'},"
+                              " {series: 'ldl', date: '2026-06-01', main: 130, name: 'LDL'}, {series: 'hdl', date: '2026-01-01', main: 50},"
+                              " {series: 'hdl', date: '2026-06-01', main: 55}]), '2025-06-01').map((m) => [m.series.key, Math.round(m.ratio * 100)]))")
+        self.assertEqual(moves, [["ldl", 30]])
+        advice = {"ru": ("стоит", "лучше", "советуем", "рекоменд", "норм"), "en": ("should", "better", "recommend", r"\bnormal\b"),
+                  "es": ("debería", "mejor", "recomend", r"\bnormal\b")}
+        for code, banned in advice.items():
+            text = self.run_page(f"(use('{code}'), JSON.stringify(words.labs))").lower()
+            for word in banned:
+                self.assertIsNone(re.search(word, text), (code, word))
+            keys = self.run_page(f"(use('{code}'), [tr('labs.discuss.title'), tr('labs.analytes.vitamin_d'), tr('labs.groups.lipids'),"
+                                 " tr('labs.latestCount', {count: 2}), tr('labs.reasons.ocr'), tr('labs.how.model')])")
+            self.assertFalse(any(key.startswith("labs.") for key in keys), keys)
+
     def test_every_section_has_a_name_in_every_language_and_old_links_still_open(self):
         out = self.run_page("[VIEWS, LEGACY, ['en', 'ru', 'es'].map((code) => (use(code), VIEWS.map((view) => tr(`nav.${view}`))))]")
         views, legacy, names = out

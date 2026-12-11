@@ -1,5 +1,6 @@
 """The page's API: localhost only, every card with source and date, strict headers."""
 import json
+import shutil
 import sqlite3
 import tempfile
 import threading
@@ -130,6 +131,32 @@ class ServerTests(unittest.TestCase):
         for bad in ("2026-13-01", "today", "2026-1-1"):
             response, _ = self.get("/api/day?day=" + bad)
             self.assertEqual(response.status, 400, bad)
+
+    def test_labs_show_only_results_and_the_person_decides_on_the_queue(self):
+        from mealth import labs
+        base = labs.folder(self.config)
+        base.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.config.records_dir)  # other tests expect no records folder
+        self.addCleanup(labs.path_for(self.config).unlink)
+        (base / "march.pdf").write_bytes(b"%PDF-1.4 test")
+        text = "Collection date: 2026-03-02\nGlucose    104    mg/dL    70 - 99\nHomocysteine    11.2    umol/L    5.0 - 15.0"
+        labs.scan(self.config, read=lambda paths: [{"file": str(path), "pages": [{"text": text, "how": "text"}], "error": None}
+                                                   for path in paths])
+        data = json.loads(self.get("/api/labs")[1])
+        self.assertEqual(([row["name"] for row in data["results"]], len(data["queue"])), (["Glucose"], 1))
+        item = data["queue"][0]["id"]
+        self.assertEqual(self.post("/api/labs/review", {"id": item, "action": "confirm"}, origin="http://evil.example")[0], 403)
+        self.assertEqual(self.post("/api/labs/review", {"id": "none", "action": "skip"})[0], 404)
+        self.assertEqual(self.post("/api/labs/review", {"id": item, "action": "fix", "values": {"date": "1999-99-99"}}),
+                         (400, {"error": "bad request", "field": "date"}))
+        status, reply = self.post("/api/labs/review", {"id": item, "action": "fix", "values": {"value": "11.4"}})
+        self.assertEqual((status, reply["result"]["value"], reply["result"]["fixed"]), (200, 11.4, True))
+        data = json.loads(self.get("/api/labs")[1])
+        self.assertEqual((sorted(row["name"] for row in data["results"]), data["queue"]), (["Glucose", "Homocysteine"], []))
+        response, body = self.get("/api/labs/file?name=march.pdf")
+        self.assertEqual((response.status, response.getheader("Content-Type"), body), (200, "application/pdf", b"%PDF-1.4 test"))
+        for name in ("../mealth.json", "/etc/hosts", "", "march.txt"):
+            self.assertEqual(self.get("/api/labs/file?name=" + name)[0].status, 404, name)
 
     def test_server_listens_on_loopback_only(self):
         self.assertEqual(self.httpd.server_address[0], "127.0.0.1")

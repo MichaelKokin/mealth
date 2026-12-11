@@ -13,6 +13,10 @@
     python3 -m mealth body add --day YYYY-MM-DD [--height CM] [--chest CM] [--waist CM] ... --source "tape measure"
     python3 -m mealth garmin inspect daily-summaries [--days 3]
     python3 -m mealth energy
+    python3 -m mealth labs scan|status|queue [--demo]  (lab PDFs and photos in records/labs, read on this Mac)
+    python3 -m mealth labs propose ID --name "…" --value N --unit U [--low N] [--high N] --date YYYY-MM-DD
+    python3 -m mealth labs add FILE --page N --name "…" --value N --unit U [--low N] [--high N] --date YYYY-MM-DD
+                                                 (the agent's reading; it waits on «Labs» until the person confirms)
     python3 -m mealth demo                       (fills data/demo.sqlite3 and data/demo-journal.json with labelled sample data)
     python3 -m mealth serve [--demo]             (http://127.0.0.1:8780/)
     python3 -m mealth services print|install --yes|uninstall
@@ -29,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import body, energy, food_log, guide, i18n, metrics, oauth, records, services, state
+from . import body, energy, food_log, guide, i18n, labs, metrics, oauth, records, services, state
 from . import config as config_module
 from .http import ApiError
 from .store import ProvenanceError, Store
@@ -297,7 +301,62 @@ def cmd_demo(args, cfg):
     from . import journal
     path = journal.path_for(cfg, demo=True)
     journal.save(path, {"days": demo.journal(rows, datetime.now(cfg.tz).date())})
-    print(f"Demo journal: {path}. Run: python3 -m mealth serve --demo")
+    print(f"Demo journal: {path}.")
+    print(f"Demo labs: {demo_labs_fill(cfg)} made-up reports in {labs.folder(cfg, demo=True)}. Run: python3 -m mealth serve --demo")
+
+
+def demo_labs_fill(cfg) -> int:
+    """The demo person's three made-up lab reports: real PDF files, read by the same parser, one queued row proposed."""
+    import shutil
+    from datetime import datetime
+
+    from . import demo_labs
+    today = datetime.now(cfg.tz).date()
+    base = labs.folder(cfg, demo=True)
+    shutil.rmtree(base, ignore_errors=True)
+    labs.path_for(cfg, demo=True).unlink(missing_ok=True)
+    base.mkdir(mode=0o700, parents=True)
+    texts = {}
+    for name, data, pages in demo_labs.reports(today):
+        (base / name).write_bytes(data)
+        texts[str(base / name)] = pages
+    # The text is the one the reader gives for these files (a test checks it when swiftc is here), so the demo needs no build.
+    labs.scan(cfg, demo=True, read=lambda paths: [{"file": str(path), "pages": [{"text": text, "how": "text"} for text in texts[str(path)]],
+                                                   "error": None} for path in paths], today=today)
+    queued = labs.load(cfg, demo=True)["queue"]
+    item = next(row for row in queued if row["line"].startswith(demo_labs.PROPOSAL["line_starts"]))
+    labs.propose(cfg, item["id"], {**demo_labs.PROPOSAL, "date": item["parsed"]["date"]}, demo=True, today=today)
+    return len(texts)
+
+
+def cmd_labs(args, cfg):
+    demo = getattr(args, "demo", False)
+    if args.action == "scan":
+        outcome = labs.scan(cfg, demo)
+        if outcome.get("problem") == "needs_tools":
+            print(outcome["note"] + "\nUntil then the agent can read the files itself: python3 -m mealth labs add …", file=sys.stderr)
+            return 1
+        print(json.dumps(outcome, ensure_ascii=False))
+    elif args.action == "status":
+        data = labs.summary(cfg, demo)
+        print(json.dumps({"folder": data["folder"], "files": data["files"], "results": len(data["results"]),
+                          "queue": len(data["queue"])}, ensure_ascii=False, indent=1))
+    elif args.action == "queue":
+        data = labs.summary(cfg, demo)
+        print(json.dumps([{key: item.get(key) for key in ("id", "file", "page", "line", "reasons", "parsed", "proposal")}
+                          for item in data["queue"]], ensure_ascii=False, indent=1))
+    else:
+        values = {key: getattr(args, key) for key in ("name", "value", "unit", "low", "high", "date", "analyte")}
+        try:
+            if args.action == "propose":
+                item = labs.propose(cfg, args.target, values, demo)
+            else:
+                item = labs.add(cfg, args.target, args.page, values, demo)
+        except KeyError:
+            raise ValueError(f"no queued row {args.target}; see python3 -m mealth labs queue") from None
+        except FileNotFoundError:
+            raise ValueError(f"{args.target} is not a file in {labs.folder(cfg, demo)}") from None
+        print(f"Waiting on «Labs» for the person to confirm: {item['id']}")
 
 
 def cmd_serve(args, cfg):
@@ -405,6 +464,15 @@ def main(argv=None):
     p.add_argument("--json", action="store_true")
     sub.add_parser("energy")
     sub.add_parser("demo")
+    p = sub.add_parser("labs")
+    p.add_argument("action", choices=("scan", "status", "queue", "propose", "add"))
+    p.add_argument("target", nargs="?", help="propose: the queued row's id; add: the file in records/labs")
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--page", type=int, default=1)
+    for key in ("name", "unit", "date", "analyte"):
+        p.add_argument("--" + key)
+    for key in ("value", "low", "high"):
+        p.add_argument("--" + key, type=float)
     p = sub.add_parser("serve")
     p.add_argument("--port", type=int)
     p.add_argument("--demo", action="store_true")
@@ -417,12 +485,15 @@ def main(argv=None):
     p.add_argument("--url", help="with build: always open this local page and start nothing")
     p.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "labs" and args.action in ("propose", "add") and not (args.target and args.name and args.value is not None
+                                                                             and args.date):
+        parser.error("labs propose|add need the target, --name, --value and --date")
     if getattr(args, "days", 1) is not None and getattr(args, "days", 1) < 1:
         parser.error("--days must be positive")
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
                "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
-               "demo": cmd_demo, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
+               "demo": cmd_demo, "labs": cmd_labs, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
     try:
         return handler(args, cfg) or 0
     except (ValueError, ProvenanceError) as error:

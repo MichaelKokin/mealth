@@ -189,9 +189,15 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
   with source and date, partial days marked, calculations marked. The Agent page is all green or shows an honest
   error and its fix.
 - Show the person where medical documents and lab results go: «Medical record» and «Labs» name their folder
-  (`records/medical`, `records/labs`) with a «Copy the path» button, and list the files found there. This version
-  lists the files and does not read them; do not open them or paste them into the chat unless the person asks
-  about a specific one.
+  (`records/medical`, `records/labs`) with a «Copy the path» button. «Medical record» only lists its files; do not
+  open them or paste them into the chat unless the person asks about a specific one.
+- Lab files are read on the Mac (`references/labs.md`): `python3 -m mealth labs scan` or «Read new files» on «Labs».
+  A PDF with text is read directly, a scan or photo by macOS's own text recognition (needs the Command Line Tools,
+  as the app does). Rows the parser is sure of become results; the rest wait in «To check». Look at the queue with
+  `labs queue`; for a row you can read in the file, store your reading with `labs propose ID …`, and for a file the
+  reader could not read, `labs add FILE --page N …`. A proposal is never a result: only the person confirms, fixes or
+  skips each row on the page. Never confirm on their behalf, never invent a value, and give no diagnosis: the page
+  flags a value only as outside the lab's own range and suggests questions for their doctor.
 - With a morning score (WHOOP recovery, Oura readiness, Garmin Body Battery) the page also shows «Charge», «What is
   different today» and «What goes with …» (`references/insights.md`): what each source gives, what is skipped and
   why. Apple Health alone has no morning score, so these cards stay hidden; say so instead of promising them.
@@ -212,7 +218,8 @@ One header with the sections, the live pulse when a strap sends it, and the lang
 | Overview | what the years-long view will hold, and right now: days of device data and the files in each records folder |
 | Body | every measurement as a card; a card opens its history with the source of each reading, and how to add one |
 | Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all; main adds this week against the week before and month by month, activity the workouts, calories eaten and spent by day; «All values» opens one chart with average, median, lowest, highest and «4 weeks before», a date opens that whole day |
-| Medical record, Labs | what goes in the folder, what will appear, the folder path, and the files already there |
+| Medical record | what goes in the folder, what will appear, the folder path, and the files already there |
+| Labs | the latest test, «To check» (rows waiting for the person: confirm, fix, skip), results outside the lab's range, changes since the previous test, questions for the doctor, every test by group with its history (a tile opens the trend with the lab's range and the file and page of each value), and the files with how each was read |
 | Agent | the sources, their status, steps and the values to copy |
 
 Older links `#today` and `#connect` open «Charts» and «Agent».

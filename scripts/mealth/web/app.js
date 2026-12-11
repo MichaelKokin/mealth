@@ -8,6 +8,7 @@ const VIEWS = ["about", "overview", "body", "charts", "medical", "labs", "agent"
 const LEGACY = { today: "charts", connect: "agent" };
 
 let summaryData = null, energyData = null, insightData = null, journalData = null, recordsData = null, storyData = null;
+let labsData = null, labsJSON = "";
 let todayJSON = "", connectJSON = "", recordsJSON = "", currentView = null;
 let serverLanguage = null; // the language kept in mealth.json, as /api/summary last said
 
@@ -1292,7 +1293,21 @@ async function loadRecords() {
   if (!text || text === recordsJSON) return;
   recordsJSON = text;
   recordsData = JSON.parse(text);
-  if (["overview", "medical", "labs"].includes(currentView)) renderRecords(currentView);
+  if (["overview", "medical"].includes(currentView)) renderRecords(currentView);
+}
+
+// «Labs» reads /api/labs; while the reader works in the background the page asks again every few seconds.
+let labsTimer = null;
+async function loadLabs(force) {
+  const text = await fetch("/api/labs").then((r) => r.text()).catch(() => "");
+  if (!text) return;
+  const data = JSON.parse(text);
+  clearTimeout(labsTimer);
+  if (data.reader && data.reader.running) labsTimer = setTimeout(() => loadLabs(true), 2500);
+  if (text === labsJSON && !force) return;
+  labsJSON = text;
+  labsData = data;
+  if (currentView === "labs") renderLabs();
 }
 
 async function loadPulse() {
@@ -1313,6 +1328,7 @@ function renderView(view) {
   else if (view === "body") renderBody(routeDetail);
   else if (view === "charts") renderCharts();
   else if (view === "agent") renderConnect();
+  else if (view === "labs") renderLabs();
   else renderRecords(view);
 }
 
@@ -1332,7 +1348,8 @@ function route() {
   }
   document.title = `MEALTH · ${tr(`nav.${view}`)}`;
   if (view === "agent") loadConnect();
-  if (["overview", "medical", "labs"].includes(view)) loadRecords();
+  if (["overview", "medical"].includes(view)) loadRecords();
+  if (view === "labs") loadLabs();
   renderView(view);
   if (changed) window.scrollTo(0, 0);
 }

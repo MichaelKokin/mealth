@@ -1079,5 +1079,166 @@
    "elliptical": "Elíptica",
    "activity": "Actividad"
   }
+ },
+ "labs": {
+  "loading": "Leyendo los análisis…",
+  "private": "Los archivos de análisis y los resultados se quedan en este Mac: MEALTH no los envía a ningún sitio, y records/ y data/ nunca se añaden a git.",
+  "latest": "Último análisis: {date}",
+  "latestCount": {
+   "one": "{count} resultado",
+   "other": "{count} resultados"
+  },
+  "latestOutside": {
+   "one": "{count} fuera del rango del laboratorio",
+   "other": "{count} fuera del rango del laboratorio"
+  },
+  "queueTitle": "Por revisar",
+  "queueLede": "El lector no estaba seguro de estas filas. Ninguna cuenta hasta que la confirmes: compárala con el archivo, corrige lo que esté mal o sáltala.",
+  "reasons": {
+   "name": "nombre fuera de la lista",
+   "unit": "unidad desconocida para esta prueba",
+   "range": "rango no leído",
+   "value": "valor no leído",
+   "leftover": "texto de más en la línea",
+   "twice": "la prueba aparece dos veces",
+   "ocr": "leído de un escaneo o foto",
+   "date": "el informe no tiene una fecha clara",
+   "model": "leído por el agente"
+  },
+  "proposed": "Propuesto por el agente a partir del archivo: revísalo",
+  "parsedAs": "Tal como lo leyó el lector",
+  "field": {
+   "name": "Prueba",
+   "value": "Valor",
+   "unit": "Unidad",
+   "low": "Rango desde",
+   "high": "hasta",
+   "date": "Fecha del análisis"
+  },
+  "confirm": "Confirmar",
+  "skip": "Saltar",
+  "saving": "Guardando…",
+  "notSaved": "No guardado: revisa el nombre, el valor y la fecha.",
+  "openShort": "{file} · pág. {page}",
+  "high": "por encima del rango del laboratorio",
+  "low": "por debajo del rango del laboratorio",
+  "in": "dentro del rango del laboratorio",
+  "unknown": "sin rango del laboratorio",
+  "outsideTitle": "Fuera del rango del laboratorio",
+  "outsideLede": "El último resultado de cada prueba, dentro del año anterior al más reciente. Solo se usa el rango del propio laboratorio: un valor fuera de él es un dato sobre el número, no un diagnóstico.",
+  "movedTitle": "Cambios desde el análisis anterior",
+  "movedLede": "Un cambio de una quinta parte o más entre los dos últimos resultados de una prueba.",
+  "since": "desde {date}",
+  "allTitle": "Todos los resultados",
+  "count": {
+   "one": "{count} resultado desde {year}",
+   "other": "{count} resultados desde {year}"
+  },
+  "groups": {
+   "metabolic": "Azúcar",
+   "lipids": "Lípidos",
+   "kidney": "Riñones",
+   "liver": "Hígado",
+   "blood": "Hemograma",
+   "iron": "Hierro",
+   "vitamins": "Vitaminas",
+   "thyroid": "Tiroides",
+   "inflammation": "Inflamación",
+   "electrolytes": "Sales",
+   "other": "Otras pruebas"
+  },
+  "analytes": {
+   "glucose": "Glucosa",
+   "hba1c": "Hemoglobina glicada",
+   "cholesterol": "Colesterol total",
+   "ldl": "Colesterol LDL",
+   "hdl": "Colesterol HDL",
+   "triglycerides": "Triglicéridos",
+   "creatinine": "Creatinina",
+   "egfr": "FGe",
+   "uric_acid": "Ácido úrico",
+   "alt": "ALT",
+   "ast": "AST",
+   "ggt": "GGT",
+   "bilirubin": "Bilirrubina total",
+   "hemoglobin": "Hemoglobina",
+   "hematocrit": "Hematocrito",
+   "rbc": "Hematíes",
+   "wbc": "Leucocitos",
+   "platelets": "Plaquetas",
+   "mcv": "VCM",
+   "ferritin": "Ferritina",
+   "iron": "Hierro",
+   "vitamin_d": "Vitamina D (25-OH)",
+   "vitamin_b12": "Vitamina B12",
+   "folate": "Ácido fólico",
+   "tsh": "TSH",
+   "free_t4": "T4 libre",
+   "crp": "PCR",
+   "sodium": "Sodio",
+   "potassium": "Potasio"
+  },
+  "trend": {
+   "band": "La franja sombreada es el rango del laboratorio en el último análisis, en {unit}.",
+   "converted": "Los resultados en otras unidades se convierten a {unit} para la línea; la tabla los muestra como en el informe.",
+   "date": "Fecha",
+   "value": "Valor",
+   "range": "Rango del laboratorio",
+   "source": "Archivo",
+   "how": "Cómo llegó aquí"
+  },
+  "how": {
+   "parser": "leído por el lector",
+   "parserConfirmed": "leído por el lector, confirmado por ti",
+   "model": "leído por el agente, confirmado por ti",
+   "fixed": "corregido por ti",
+   "text": "texto del PDF",
+   "ocr": "reconocimiento de texto"
+  },
+  "discuss": {
+   "title": "Preguntas para el médico",
+   "lede": "Hechas solo con los números y los rangos del laboratorio. Son preguntas, no conclusiones: el médico sabe lo que los números no muestran.",
+   "outside": "{name}: {value}, {side} ({range}), el {date}.",
+   "before": "El resultado anterior: {value}, el {date}, {side}.",
+   "moved": "{name} pasó de {before} a {after} entre el {from} y el {to}.",
+   "otherLab": "Los dos resultados vienen de laboratorios distintos, y cada laboratorio puede medir de forma algo diferente.",
+   "questionsHigh": [
+    "¿Qué puede subir {name} por encima del rango del laboratorio, y me afecta algo de eso?",
+    "¿Vale la pena repetir {name}, y cuándo?"
+   ],
+   "questionsLow": [
+    "¿Qué puede bajar {name} por debajo del rango del laboratorio, y me afecta algo de eso?",
+    "¿Vale la pena repetir {name}, y cuándo?"
+   ],
+   "questionMoved": "¿Significa algo este cambio en {name}, o está dentro de la variación habitual de la prueba?",
+   "generalTitle": "Para cualquier consulta",
+   "general": [
+    "¿Pudo algo del día del análisis (comida, ejercicio, enfermedad, medicamentos) influir en estos resultados?",
+    "¿Cuáles de estas pruebas vale la pena seguir, y cada cuánto?"
+   ],
+   "nothing": "Todos los últimos resultados están dentro de los rangos del laboratorio, y ninguno cambió una quinta parte o más."
+  },
+  "filesTitle": "Archivos en la carpeta de análisis",
+  "filesLede": "Un PDF con texto se lee directamente; un escaneo o una foto, con el reconocimiento de texto del propio Mac. Nada sale de este Mac.",
+  "status": {
+   "read": "{sure} resultados, {queued} por revisar",
+   "new": "aún sin leer",
+   "empty": "sin texto",
+   "unreadable": "no se pudo abrir",
+   "locked": "protegido con contraseña",
+   "needs_tools": "necesita las Command Line Tools",
+   "failed": "no se pudo leer",
+   "gone": "ya no está en la carpeta"
+  },
+  "scan": "Leer archivos nuevos",
+  "scanning": "Leyendo… un escaneo o una foto puede tardar un minuto",
+  "fresh": {
+   "one": "{count} archivo sin leer",
+   "other": "{count} archivos sin leer"
+  },
+  "scanDone": "Hecho: {read} archivos leídos, {sure} resultados, {queued} por revisar.",
+  "scanNothing": "No hay nada nuevo en la carpeta.",
+  "needsTools": "Para leer hacen falta las Command Line Tools: ejecuta xcode-select --install en Terminal. Mientras tanto, el agente puede leer los archivos y añadir aquí lo que lea, para que lo confirmes.",
+  "scanFailed": "No se pudieron leer los archivos. El agente puede leerlos y añadir aquí lo que lea, para que lo confirmes."
  }
 }

@@ -1063,5 +1063,166 @@
    "elliptical": "Elliptical",
    "activity": "Activity"
   }
+ },
+ "labs": {
+  "loading": "Reading the lab results…",
+  "private": "The lab files and the results stay on this Mac: MEALTH sends them nowhere, and records/ and data/ are never added to git.",
+  "latest": "Latest test: {date}",
+  "latestCount": {
+   "one": "{count} result",
+   "other": "{count} results"
+  },
+  "latestOutside": {
+   "one": "{count} outside the lab's range",
+   "other": "{count} outside the lab's range"
+  },
+  "queueTitle": "To check",
+  "queueLede": "The parser was not sure about these rows. None of them counts until you confirm it: compare each with the file, change what is wrong, or skip it.",
+  "reasons": {
+   "name": "test name not in the list",
+   "unit": "unit not known for this test",
+   "range": "range not read",
+   "value": "value not read",
+   "leftover": "extra text on the line",
+   "twice": "the test appears twice",
+   "ocr": "read from a scan or photo",
+   "date": "no clear date in the report",
+   "model": "read by the agent"
+  },
+  "proposed": "Proposed by the agent from the file: check it",
+  "parsedAs": "As the parser read it",
+  "field": {
+   "name": "Test",
+   "value": "Value",
+   "unit": "Unit",
+   "low": "Lab range from",
+   "high": "to",
+   "date": "Date of the test"
+  },
+  "confirm": "Confirm",
+  "skip": "Skip",
+  "saving": "Saving…",
+  "notSaved": "Not saved: check the test name, the value and the date.",
+  "openShort": "{file} · page {page}",
+  "high": "above the lab's range",
+  "low": "below the lab's range",
+  "in": "within the lab's range",
+  "unknown": "no range from the lab",
+  "outsideTitle": "Outside the lab's range",
+  "outsideLede": "The latest result of each test, within a year of the newest one. Only the lab's own range is used: a value outside it is a fact about the number, not a diagnosis.",
+  "movedTitle": "Changed since the previous test",
+  "movedLede": "A change of a fifth or more between the last two results of a test.",
+  "since": "since {date}",
+  "allTitle": "All results",
+  "count": {
+   "one": "{count} result since {year}",
+   "other": "{count} results since {year}"
+  },
+  "groups": {
+   "metabolic": "Sugar",
+   "lipids": "Lipids",
+   "kidney": "Kidneys",
+   "liver": "Liver",
+   "blood": "Blood count",
+   "iron": "Iron",
+   "vitamins": "Vitamins",
+   "thyroid": "Thyroid",
+   "inflammation": "Inflammation",
+   "electrolytes": "Salts",
+   "other": "Other tests"
+  },
+  "analytes": {
+   "glucose": "Glucose",
+   "hba1c": "HbA1c",
+   "cholesterol": "Total cholesterol",
+   "ldl": "LDL cholesterol",
+   "hdl": "HDL cholesterol",
+   "triglycerides": "Triglycerides",
+   "creatinine": "Creatinine",
+   "egfr": "eGFR",
+   "uric_acid": "Uric acid",
+   "alt": "ALT",
+   "ast": "AST",
+   "ggt": "GGT",
+   "bilirubin": "Total bilirubin",
+   "hemoglobin": "Haemoglobin",
+   "hematocrit": "Haematocrit",
+   "rbc": "Red blood cells",
+   "wbc": "White blood cells",
+   "platelets": "Platelets",
+   "mcv": "MCV",
+   "ferritin": "Ferritin",
+   "iron": "Iron",
+   "vitamin_d": "Vitamin D (25-OH)",
+   "vitamin_b12": "Vitamin B12",
+   "folate": "Folate",
+   "tsh": "TSH",
+   "free_t4": "Free T4",
+   "crp": "CRP",
+   "sodium": "Sodium",
+   "potassium": "Potassium"
+  },
+  "trend": {
+   "band": "The shaded band is the lab's range on the latest test, in {unit}.",
+   "converted": "Results in other units are converted to {unit} for the line; the table keeps them as printed.",
+   "date": "Date",
+   "value": "Value",
+   "range": "Lab's range",
+   "source": "File",
+   "how": "How it got here"
+  },
+  "how": {
+   "parser": "read by the parser",
+   "parserConfirmed": "read by the parser, confirmed by you",
+   "model": "read by the agent, confirmed by you",
+   "fixed": "corrected by you",
+   "text": "text of the PDF",
+   "ocr": "text recognition"
+  },
+  "discuss": {
+   "title": "Questions for the doctor",
+   "lede": "Made from the numbers and the lab's ranges only. These are questions, not conclusions: the doctor knows what the numbers do not show.",
+   "outside": "{name}: {value}, {side} ({range}) on {date}.",
+   "before": "The result before: {value} on {date}, {side}.",
+   "moved": "{name} went from {before} to {after} between {from} and {to}.",
+   "otherLab": "The two results come from different labs, and labs can measure a little differently.",
+   "questionsHigh": [
+    "What can put {name} above the lab's range, and does any of it apply to me?",
+    "Is it worth repeating {name}, and when?"
+   ],
+   "questionsLow": [
+    "What can put {name} below the lab's range, and does any of it apply to me?",
+    "Is it worth repeating {name}, and when?"
+   ],
+   "questionMoved": "Does this change in {name} mean anything, or is it within the usual variation of the test?",
+   "generalTitle": "For any visit",
+   "general": [
+    "Could anything on the day of the test (food, exercise, illness, medicines) have affected these results?",
+    "Which of these tests are worth following, and how often?"
+   ],
+   "nothing": "All of the latest results are within the lab's ranges, and none moved by a fifth or more."
+  },
+  "filesTitle": "Files in the labs folder",
+  "filesLede": "A PDF with text is read directly; a scan or a photo through the Mac's own text recognition. Nothing leaves this Mac.",
+  "status": {
+   "read": "{sure} results, {queued} to check",
+   "new": "not read yet",
+   "empty": "no text found",
+   "unreadable": "could not open",
+   "locked": "password-protected",
+   "needs_tools": "needs the Command Line Tools",
+   "failed": "could not read",
+   "gone": "no longer in the folder"
+  },
+  "scan": "Read new files",
+  "scanning": "Reading… a scan or photo can take a minute",
+  "fresh": {
+   "one": "{count} file not read yet",
+   "other": "{count} files not read yet"
+  },
+  "scanDone": "Done: {read} files read, {sure} results, {queued} to check.",
+  "scanNothing": "Nothing new in the folder.",
+  "needsTools": "Reading needs the Command Line Tools: run xcode-select --install in Terminal. Until then the agent can read the files and add what it reads here, for you to confirm.",
+  "scanFailed": "The files could not be read. The agent can read them and add what it reads here, for you to confirm."
  }
 }
