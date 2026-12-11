@@ -155,7 +155,7 @@ def demo_payload(config, today: date | None = None) -> dict:
              "schedule": {"time": "07:30", "installed": True}}
     return {"setup": {"done": list(STEPS), "skipped": [], "next": None}, "profile": {"name": config.profile.get("name")},
             "model": {"choice": {"kind": "claude_code", "name": None, "demo": True},
-                      "test": {"ok": True, "model": "Claude Code (demo)", "seconds": 3.1, "at": nxt.isoformat()[:10]},
+                      "test": {"ok": True, "model": "Claude Code (demo)", "seconds": 3.1, "at": today.isoformat()},
                       "key_saved": None, "available": {"claude_code": True, "codex": False, "ollama": [], "keys": {}}},
             "storage": {"folder": "~/Library/Application Support/MEALTH", "default": "~/Library/Application Support/MEALTH"},
             "backup": {"on": True, "folder": "iCloud Drive/MEALTH Backup", "icloud": True, "home": True,

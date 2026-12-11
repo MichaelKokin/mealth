@@ -382,6 +382,7 @@ class Setup(Base):
         self.assertIn("none", states)
         self.assertTrue(shown["backup"]["on"])
         self.assertTrue(shown["model"]["choice"]["demo"])
+        self.assertLessEqual(shown["model"]["test"]["at"], TODAY.isoformat())  # a past check, never tomorrow
 
     def test_wizard_in_terminal_with_every_step_skipped(self):
         answers = iter(["-"] * 7 + [""])
