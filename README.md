@@ -86,9 +86,9 @@ It is built locally and never downloaded, so it is not notarised and needs no Ga
 
 | Section | What it shows |
 | --- | --- |
-| About me | a figure drawn from your height and tape measurements (not a photo), and a card with your body, measurements, today live and sleep |
+| About me | a 3D figure built from your height, weight, body fat and tape measurements (not a photo), an «Inside» view with the main organs as a plain schematic, and a card with your body, measurements, today live and sleep; share a picture of the numbers you choose, see where each number comes from, download the figure as a 3D model. Optionally, a 3D model from your own photos, made on your Mac with Apple's Object Capture |
 | Overview | «Health since YYYY»: key numbers with their change over the years, a short state of things from all sources with each sentence linked to its source, illness and treatment by topic across the years, weight and body composition, key lab tests, heart, sleep and steps, and a list by year |
-| Body | every measurement as a card; tap one for its history and the source of each reading |
+| Body | every measurement as a card; tap one for its history and the source of each reading; changes over time; add a measurement on the page |
 | Charts | the day's tiles, this week against the week before, the day journal, food, pulse and calories, then charts by group for 7 days up to all time, month by month, workouts and eaten against spent by day; «All values» opens a chart with its statistics, a date opens every number of that day |
 | Medical record | entries read from your documents (you confirm each), «What matters now» (visits to book, rechecks, questions for the doctor, missing results), topics by body system with a status and a strip of years, conditions, medicines, allergies, vaccinations, a timeline, and your own answers |
 | Labs | lab results read from your PDFs and photos on this Mac: what changed since the same lab's previous test, topics and questions for your doctor, what is outside the lab's range, every test by body system; rows the reader was not sure about wait for you to confirm |

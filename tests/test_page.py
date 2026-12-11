@@ -1,5 +1,5 @@
 """The page: one accent instead of a vendor's traffic lights, every word from a dictionary, and its own functions run
-in node exactly as the browser loads them (the five scripts in one shared scope, with the language dictionaries)."""
+in node exactly as the browser loads them (the six scripts in one shared scope, with the language dictionaries)."""
 import json
 import re
 import shutil
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[1] / "scripts" / "mealth" / "web"
-SCRIPTS = ("base.js", "charts.js", "figure.js", "pages.js", "app.js")
+SCRIPTS = ("base.js", "charts.js", "figure.js", "body3d.js", "pages.js", "app.js")
 
 
 class PageLookTests(unittest.TestCase):
@@ -30,8 +30,8 @@ class PageLookTests(unittest.TestCase):
                      ".influence-range.lower{stroke:var(--flag)}"):
             self.assertIn(name, self.css)
 
-    def test_the_page_loads_the_five_scripts_in_order_and_nothing_inline(self):
-        self.assertEqual(re.findall(r'<script src="/([a-z]+\.js)"></script>', self.html), list(SCRIPTS))
+    def test_the_page_loads_the_six_scripts_in_order_and_nothing_inline(self):
+        self.assertEqual(re.findall(r'<script src="/([a-z0-9]+\.js)"></script>', self.html), list(SCRIPTS))
         self.assertNotRegex(self.html, r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=")
         for view in ("about", "overview", "body", "charts", "medical", "labs", "agent"):
             self.assertIn(f'id="view-{view}"', self.html)
@@ -62,7 +62,7 @@ const DICTS = {};
 for (const file of fs.readdirSync(path.join(web, "lang"))) DICTS[file.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(web, "lang", file), "utf8"));
 const context = vm.createContext({ console, document: stub, window: stub, location: { hash: "" }, Intl, DICTS,
   setInterval: () => 0, setTimeout: () => 0, fetch: () => new Promise(() => {}) });
-for (const name of ["base.js", "charts.js", "figure.js", "pages.js", "app.js"]) {
+for (const name of ["base.js", "charts.js", "figure.js", "body3d.js", "pages.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(web, name), "utf8"), context, { filename: name });
 }
 vm.runInContext("function use(code) { words = DICTS[code]; english = DICTS.en; lang = code; localeTag = DICTS[code]._meta.locale; zone = 'UTC'; return code; }", context);
@@ -234,6 +234,23 @@ class PageScriptTests(unittest.TestCase):
                                 " tr('medical.topicMeta', {count: 2, year: 2020}), tr('overview.historyTitle', {year: 2019}),"
                                 " tr('overview.labsOutside', {out: 3, count: 7, year: 2020}), tr('overview.devicesTitle', {source: 'Oura'})])")
             self.assertFalse(any("{" in line or line.startswith(("medical.", "overview.")) for line in out), out)
+
+    def test_about_figure_share_and_sources_words_are_in_every_language_without_advice(self):
+        import sys
+        sys.path.insert(0, str(WEB.parents[1]))
+        from mealth import wording
+        organs = ["brain", "lungs", "heart", "liver", "stomach", "kidneys", "intestines", "bladder"]
+        for code in ("en", "ru", "es"):
+            text = self.run_page(f"(use('{code}'), JSON.stringify([words.about, words.figure, words.share, words.sources, words.body]))")
+            self.assertEqual(wording.problems(text), [], code)
+            out = self.run_page(f"(use('{code}'), [...{organs}.map((k) => tr(`figure.organs.${{k}}`)), tr('about.inside'), tr('about.outside'),"
+                                " tr('about.share'), tr('about.sources'), tr('about.download'), tr('about.photoUnsupported.intel'),"
+                                " tr('sources.kinds.estimate'), tr('sources.from.heartbeats'), tr('share.groups.health'), tr('share.health.medicines'),"
+                                " tr('body.formSaved', {count: 2}), tr('metrics.inseam'), tr('metrics.foot_length'), tr('metrics.sleeve'),"
+                                " numberLabel({group: 'live', metric: 'blood'}), numberValue({metric: 'heartbeats', value: 4200, unit: 'beats'}),"
+                                " ...trList('about.photoHow')])")
+            self.assertFalse(any("{" in line or re.match(r"^[a-z]+\.[a-zA-Z_.]+$", line) for line in out), (code, out))
+            self.assertEqual(len(out), len(organs) + 19, code)
 
     def test_every_section_has_a_name_in_every_language_and_old_links_still_open(self):
         out = self.run_page("[VIEWS, LEGACY, ['en', 'ru', 'es'].map((code) => (use(code), VIEWS.map((view) => tr(`nav.${view}`))))]")

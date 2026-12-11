@@ -15,7 +15,8 @@ from .timeutil import iso
 # A made-up person for «About me»: nobody real, so the demo can show a name, an age and a figure.
 PROFILE = {"name": "Alex Rowan", "born": "1990-03-14"}
 # Their tape measurements in cm on three days (days before today); the waist and chest go down with the weight.
-TAPE = {110: {"height": 178, "chest": 103.5, "waist": 88.5, "hips": 101, "neck": 39.5, "upper_arm": 33, "thigh": 58, "calf": 38.5},
+TAPE = {110: {"height": 178, "chest": 103.5, "waist": 88.5, "hips": 101, "neck": 39.5, "upper_arm": 33, "thigh": 58, "calf": 38.5,
+              "foot_length": 27, "sleeve": 63.5, "inseam": 82},
         60: {"chest": 102, "waist": 86, "hips": 100, "neck": 39, "upper_arm": 32.5, "thigh": 57.5, "calf": 38.5},
         12: {"chest": 101, "waist": 84, "hips": 99, "neck": 38.5, "upper_arm": 33, "thigh": 57, "calf": 38}}
 

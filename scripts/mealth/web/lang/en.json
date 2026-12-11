@@ -121,7 +121,10 @@
   "workout_kcal": "Workout energy",
   "workout_hr_avg": "Workout average heart rate",
   "workout_hr_max": "Workout highest heart rate",
-  "workout_km": "Workout distance"
+  "workout_km": "Workout distance",
+  "foot_length": "Foot length",
+  "sleeve": "Sleeve",
+  "inseam": "Inseam"
  },
  "groups": {
   "body": "Body",
@@ -564,14 +567,48 @@
   "week": "7-night average",
   "bmiNote": "from height and weight",
   "updated": "updated {time}",
-  "figureNote": "Drawn from your height and tape measurements, not from a photo.",
+  "figureNote": "A 3D figure built from your height, weight, body fat and tape measurements, not from a photo. Drag to turn it.",
   "figureEmpty": "The figure takes its proportions from your height and tape measurements. Tell the agent, for example: “I am 178 cm, waist 84”.",
   "figureLabel": "A figure drawn to your proportions: {list}",
   "pin": "{date} · {source}",
   "linkCharts": "All charts",
   "linkBody": "Every measurement",
   "linkAgent": "Connect a source",
-  "notYet": "not yet"
+  "notYet": "not yet",
+  "figurePhotos": "Your 3D model from photos, made on this Mac. Drag to turn it.",
+  "outside": "Outside",
+  "inside": "Inside",
+  "insideNote": "A plain schematic of the main organs, placed by your proportions: for orientation, not anatomy.",
+  "share": "Share",
+  "sources": "Where the numbers come from",
+  "download": "Download 3D model",
+  "heartbeats": "Heartbeats today",
+  "breaths": "Breaths today",
+  "blood": "Blood pumped today",
+  "liveEmpty": "No device has sent today's numbers yet.",
+  "sleepEmpty": "No sleep from a device yet.",
+  "photoTitle": "A 3D model from photos (optional)",
+  "photoText": "Instead of the figure from measurements, this Mac can build your own 3D model from 20–100 photos with Apple's Object Capture. Nothing is uploaded; you can switch back at any time.",
+  "photoHow": [
+   "Wear fitted clothes and stand still in good, even light, arms a little away from the body.",
+   "Someone walks around you twice, at chest height and lower, taking a photo every few steps: about 40–80 photos, each overlapping the next.",
+   "Put the photos in one folder and tell the agent: “make my 3D model from the photos in ~/Pictures/body”."
+  ],
+  "photoUnsupported": {
+   "intel": "This Mac cannot run Object Capture: it needs Apple silicon. The figure from measurements stays.",
+   "old_macos": "Object Capture needs macOS 12 or later. The figure from measurements stays.",
+   "not_mac": "Object Capture runs only on a Mac. The figure from measurements stays."
+  },
+  "photoRunning": "Building the model from photos on this Mac: {percent}%.",
+  "photoFailed": "The model from photos did not work out: {message}",
+  "showPhotos": "Show the model from photos",
+  "showMeasures": "Show the figure from measurements",
+  "base": "Base figure",
+  "bases": {
+   "neutral": "Neutral",
+   "male": "Male",
+   "female": "Female"
+  }
  },
  "body": {
   "title": "Body",
@@ -582,7 +619,16 @@
   "change": "{value} since {date}",
   "composition": "Composition",
   "addTitle": "Adding a measurement",
-  "addText": "Tell the agent in the chat, for example “waist 84 cm today”: it writes the number with the date and the source. Or in Terminal:"
+  "addText": "Type the numbers you measured, with the day and who measured; or tell the agent in the chat, for example “waist 84 cm today”. In Terminal:",
+  "formDay": "Day",
+  "formSource": "Measured by",
+  "formSourceHint": "tape measure",
+  "formSave": "Save",
+  "formSaved": "Saved: {count}",
+  "formNotSaved": "Not saved: check the numbers (cm) and the day.",
+  "trendsTitle": "Changes over time",
+  "trendsLede": "Every measurement with more than one reading: first, last and the line between.",
+  "trendFrom": "{value} since {date}"
  },
  "records": {
   "folder": "Folder on this Mac",
@@ -1659,5 +1705,64 @@
   "yearLine": "visits and examinations: {entries} · lab dates: {labs}",
   "yearWeight": "weight about {weight}",
   "noHistory": "Nothing over the years yet: documents, lab files and weigh-ins will build this page."
+ },
+ "figure": {
+  "label": "A 3D figure built from your measurements",
+  "organs": {
+   "brain": "Brain",
+   "lungs": "Lungs",
+   "heart": "Heart",
+   "liver": "Liver",
+   "stomach": "Stomach",
+   "kidneys": "Kidneys",
+   "intestines": "Intestines",
+   "bladder": "Bladder"
+  }
+ },
+ "sources": {
+  "title": "Where the numbers come from",
+  "lede": "Every number on «About me»: its source, its date and how it came about.",
+  "kinds": {
+   "measured": "measured by a device",
+   "reported": "written down by you or a clinic",
+   "estimate": "a device's estimate",
+   "calculated": "calculated here"
+  },
+  "close": "Close",
+  "noDate": "no date",
+  "from": {
+   "profile": "your profile",
+   "height_weight": "height and weight",
+   "heartbeats": "resting pulse × minutes since midnight",
+   "blood": "heartbeats × about 70 ml",
+   "breaths": "breathing rate × minutes since midnight",
+   "labs": "lab reports",
+   "medical": "medical record"
+  }
+ },
+ "share": {
+  "title": "Share a card",
+  "lede": "A picture made on this Mac. Choose what it shows; nothing is uploaded. Weight, measurements and health data start off.",
+  "groups": {
+   "about": "About",
+   "body": "Body",
+   "tape": "Measurements",
+   "live": "Today",
+   "sleep": "Sleep",
+   "health": "Health data"
+  },
+  "health": {
+   "labs_outside": "Tests outside the lab's range",
+   "conditions": "Conditions in the record",
+   "medicines": "Medicines in the record"
+  },
+  "preview": "Preview",
+  "save": "Save the picture",
+  "shareSheet": "Share…",
+  "close": "Close",
+  "medical": "health data",
+  "footer": "MEALTH · made on this Mac",
+  "name": "Name",
+  "age": "Age"
  }
 }

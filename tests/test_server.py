@@ -173,6 +173,30 @@ class ServerTests(unittest.TestCase):
         connection.close()
         return response.status, json.loads(body or b"null")
 
+    def test_a_measurement_from_the_body_page_reshapes_the_figure_and_downloads_as_glb(self):
+        status, reply = self.post("/api/body/add", {"day": self.today(), "source": "tape", "values": {"waist": 91, "inseam": 80, "x": 3}})
+        self.assertEqual((status, reply["values"]), (200, {"waist": 91.0, "inseam": 80.0}))
+        status, _ = self.post("/api/body/add", {"day": self.today(), "source": "tape", "values": {"waist": 900}})
+        self.assertEqual(status, 400)
+        response, body = self.get("/api/figure")
+        figure = json.loads(body)
+        self.assertEqual(response.status, 200)
+        self.assertEqual((figure["values"]["waist"]["value"], figure["values"]["waist"]["source"]), (91, "tape"))
+        self.assertIn("weight", figure["given"])
+        self.assertEqual(len(figure["organs"]["labels"]), 8)
+        response, body = self.get("/api/figure/model")
+        self.assertEqual((response.status, response.getheader("Content-Type")), (200, "model/gltf-binary"))
+        self.assertIn("attachment", response.getheader("Content-Disposition"))
+        self.assertEqual(body[:4], b"glTF")
+        numbers = json.loads(self.get("/api/about")[1])["numbers"]
+        waist = next(n for n in numbers if n["key"] == "tape.waist")
+        self.assertEqual((waist["kind"], waist["share"]), ("reported", False))
+        status, _ = self.post("/api/figure/settings", {"base": "giant"})
+        self.assertEqual(status, 400)
+        status, reply = self.post("/api/figure/settings", {"base": "female"})
+        self.assertEqual((status, reply["figure"]["base"]), (200, "female"))
+        self.assertEqual(json.loads(self.get("/api/figure")[1])["base"], "female")
+
     def test_the_journal_is_written_by_a_tap_and_read_back(self):
         today = self.today()
         status, reply = self.post("/api/journal", {"day": today, "habit": "nap", "value": True})

@@ -1,4 +1,4 @@
-// MEALTH page, part 3 of 5: a figure drawn to the person's proportions — height and tape measurements, nothing else.
+// MEALTH page, part 3 of 6: a figure drawn to the person's proportions — height and tape measurements, nothing else.
 // Not a photo and not a 3D scan: a front view in centimetres. A circumference becomes a front width (the torso is
 // an ellipse a little deeper than half its width, limbs are round), and every station sits where it sits on most
 // adult bodies as a share of height. Missing numbers fall back to an average adult, so the figure is always whole.

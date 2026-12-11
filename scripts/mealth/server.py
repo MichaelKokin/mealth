@@ -7,7 +7,8 @@ It reads, with a few small exceptions the page itself writes: a tap in the day j
 day's food total typed or pasted into the food field (POST /api/food, the same rows as `food add`), the language
 chosen in the header (POST /api/language, kept in mealth.json), the person's decision on a lab row in the review queue
 (POST /api/labs/review) and «Read new files» on «Labs» (POST /api/labs/scan), and the same two for a document on «Medical
-record» (POST /api/medical/review, /api/medical/scan) with the questionnaire's answers (POST /api/medical/profile) and a topic's status the person chose (POST /api/medical/topic). All
+record» (POST /api/medical/review, /api/medical/scan) with the questionnaire's answers (POST /api/medical/profile) and a topic's status the person chose (POST /api/medical/topic), the figure's base and which figure to show (POST
+/api/figure/settings) and a measurement added on «Body» (POST /api/body/add). All
 accept only JSON from the page's own origin, and only a little of it. GET /api/labs/file and /api/medical/file show a file
 from records/labs or records/medical, and nothing outside them. The words of the page and of this module come from the language dictionaries (web/lang).
 """
@@ -21,20 +22,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import (connect, demo, energy, food_log, i18n, insights, journal, labs, medical, metrics, overview, pulse, records,
-               story, workouts)
+from . import (about, body, connect, demo, energy, figure3d, food_log, i18n, insights, journal, labs, medical, metrics, overview,
+               photo3d, pulse, records, story, workouts)
 from .store import Store
 from .timeutil import iso, parse_time, utc_now
 
 WEB = Path(__file__).resolve().parent / "web"
-SCRIPTS = ("base.js", "charts.js", "figure.js", "pages.js", "app.js")  # in this order: each may use the ones before
+SCRIPTS = ("base.js", "charts.js", "figure.js", "body3d.js", "pages.js", "app.js")  # in this order: each may use the ones before
 STATIC = {"/": "index.html", "/style.css": "style.css", "/icon.svg": "icon.svg", "/heart.svg": "heart.svg",
           "/decor/grain.svg": "decor/grain.svg", **{f"/{name}": name for name in SCRIPTS},
           **{f"/decor/{name}.webp": f"decor/{name}.webp" for name in ("pulse", "ribbon", "pearls", "heart", "capsule", "drop")}}
 SPARK_DAYS = 30
 WRITES = {"/api/journal": 1024, "/api/food": 8192, "/api/language": 256,  # the page's only writes, largest body in bytes
           "/api/labs/review": 2048, "/api/labs/scan": 64, "/api/medical/review": 16384, "/api/medical/scan": 64,
-          "/api/medical/profile": 32768, "/api/medical/topic": 256}
+          "/api/medical/profile": 32768, "/api/medical/topic": 256, "/api/figure/settings": 128, "/api/body/add": 1024}
 FILE_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".heic": "image/heic",
               ".heif": "image/heif", ".tif": "image/tiff", ".tiff": "image/tiff", ".webp": "image/webp"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -83,6 +84,27 @@ def summary(store: Store, config) -> dict:
             "cards": cards, "sources": store.sources(), "demo": demo_mode, "apple": apple,
             "profile": demo.PROFILE if demo_mode else config.profile,
             "food_field": (not plan or "food" in plan) and "eaten_kcal" not in config.skipped() | hidden}
+
+
+def figure_payload(store: Store, config) -> dict:
+    """The figure for «About me»: the one from measurements, and the photo model when the person chose it."""
+    demo_mode = getattr(config, "demo", False)
+    out = figure3d.figure(store, config, base=(config.data.get("figure") or {}).get("base") or ("male" if demo_mode else None))
+    state = {"state": "none", "model": False, "show": "measurements", "support": photo3d.support()} if demo_mode else photo3d.follow(config)
+    out["photos"] = {key: state.get(key) for key in ("state", "model", "show", "support", "fraction", "reason", "message")}
+    out["photo_mesh"] = photo3d.model(config) if not demo_mode and state.get("show") == "photos" and state.get("model") else None
+    return out
+
+
+def figure_settings(config, values: dict) -> dict:
+    if "base" in values:
+        if values["base"] not in figure3d.BASES:
+            raise ValueError("base")
+        config.data.setdefault("figure", {})["base"] = values["base"]
+        config.save()
+    if "show" in values and not getattr(config, "demo", False):
+        photo3d.choose(config, str(values["show"]))
+    return {"figure": config.data.get("figure") or {}}
 
 
 def journal_path(config):
@@ -208,6 +230,12 @@ def make_handler(store: Store, config, port: int):
                     self.send_lab_file(query.get("name", [""])[0], medical.folder(config, getattr(config, "demo", False)))
                 elif route.path == "/api/overview":
                     self.send_json(overview.build(store, config, getattr(config, "demo", False)))
+                elif route.path == "/api/figure":
+                    self.send_json(figure_payload(store, config))
+                elif route.path == "/api/figure/model":
+                    self.send_figure_file(store)
+                elif route.path == "/api/about":
+                    self.send_json({"numbers": about.numbers(store, config, getattr(config, "demo", False))})
                 elif route.path == "/privacy":
                     self.send_bytes(privacy_page(config.language).encode(), "text/html; charset=utf-8")
                 else:
@@ -261,6 +289,14 @@ def make_handler(store: Store, config, port: int):
                 elif path == "/api/medical/topic":
                     reply = {"topic_status": medical.set_topic_status(config, str(values.get("topic") or ""), values.get("status") or None,
                                                                       getattr(config, "demo", False))}
+                elif path == "/api/figure/settings":
+                    reply = figure_settings(config, values)
+                elif path == "/api/body/add":
+                    raw = values.get("values") if isinstance(values.get("values"), dict) else {}
+                    numbers = {key: float(raw[key]) for key in metrics.MEASUREMENTS if isinstance(raw.get(key), (int, float))}
+                    rows = body.entries(str(values.get("day") or ""), numbers, values.get("source"), config.tz)
+                    rows = [row for row in rows if row["metric"] not in config.skipped()]
+                    reply = {"saved": store.add(rows), "values": {row["metric"]: row["value"] for row in rows}}
                 elif path == "/api/medical/profile":
                     reply = {"profile": medical.set_profile(config, values.get("profile"), getattr(config, "demo", False))}
                 else:
@@ -288,6 +324,25 @@ def make_handler(store: Store, config, port: int):
             if kind.startswith("text/") or kind.endswith("javascript"):
                 kind += "; charset=utf-8"
             self.send_bytes(path.read_bytes(), kind)
+
+        def send_figure_file(self, store):
+            """«Download 3D model»: the photo model's USDZ when that figure is shown, else the figure as GLB."""
+            demo_mode = getattr(config, "demo", False)
+            shown = photo3d.status(config)["show"] if not demo_mode else "measurements"
+            usdz = photo3d.folder(config) / "model.usdz"
+            if shown == "photos" and usdz.is_file():
+                body_bytes, kind, name = usdz.read_bytes(), "model/vnd.usdz+zip", "mealth-figure.usdz"
+            else:
+                built = figure3d.figure(store, config, base=(config.data.get("figure") or {}).get("base") or ("male" if demo_mode else None))
+                body_bytes, kind, name = figure3d.glb(built["mesh"]), "model/gltf-binary", "mealth-figure.glb"
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body_bytes)))
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body_bytes)
 
         def send_lab_file(self, name: str, folder: Path | None = None):
             """One file of the labs (or medical) folder, shown in the browser. Only a file inside that folder, of a known type."""

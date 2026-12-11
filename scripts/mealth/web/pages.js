@@ -1,4 +1,4 @@
-// MEALTH page, part 4 of 5: «About me», «Body» and the three record pages («Overview», «Medical record», «Labs»).
+// MEALTH page, part 5 of 6: «About me», «Body» and the three record pages («Overview», «Medical record», «Labs»).
 // They read the state app.js loads (summaryData, pulseState, recordsData); every number keeps its source and date.
 "use strict";
 
@@ -90,14 +90,105 @@ function cardStat(card, icon, href, extra = {}) {
     note: card.day === today ? null : relDay(card.day) + (card.summed && unfinished(card) ? ` · ${tr("app.partial")}` : ""), ...extra };
 }
 
-// ——— «About me»: the figure on the left, one glass card of current numbers on the right ———
-function renderAbout() {
+// ——— «About me»: the 3D figure on the left, one glass card of current numbers on the right ———
+let figureData = null, aboutNumbers = null, figureView = null, figureInside = false;
+const TAPE_ABOUT = ["chest", "waist", "hips", "foot_length", "sleeve", "inseam"];
+
+async function loadFigure() {
+  if (!figureData) {
+    [figureData, aboutNumbers] = await Promise.all([readJSON("/api/figure").catch(() => null),
+      readJSON("/api/about").then((r) => r.numbers).catch(() => [])]);
+  }
+  return figureData;
+}
+
+function forgetFigure() { figureData = null; aboutNumbers = null; }
+
+// A number from /api/about in words: its label and its value with the unit, in the page's language.
+function numberLabel(item) {
+  if (item.group === "about") return tr(`share.${item.metric}`);
+  if (item.group === "health") return tr(`share.health.${item.metric}`);
+  if (["heartbeats", "breaths", "blood"].includes(item.metric)) return tr(`about.${item.metric}`);
+  return tr(`metrics.${item.metric}`);
+}
+
+function numberValue(item) {
+  if (item.metric === "name") return item.value;
+  if (item.metric === "age") { const age = ageOn(item.value, today); return age === null ? "—" : tr("units.years", { count: age }); }
+  if (item.metric === "blood") return new Intl.NumberFormat(localeTag, { style: "unit", unit: "liter", unitDisplay: "short", maximumFractionDigits: 0 }).format(item.value);
+  if (item.unit === "beats" || item.unit === "breaths") return num(item.value, 0);
+  if (item.metric === "sleep_minutes") return hoursText(item.value);
+  const digits = Number.isInteger(item.value) ? 0 : 1;
+  return unitText(item.value, item.unit || "", digits);
+}
+
+function figureStage(cards) {
+  const stage = el("div", "about-stage");
+  const holder = el("div", "figure-view");
+  const note = el("p", "figure-note");
+  stage.append(holder, note);
+  const data = figureData;
+  if (!data) {  // the plain drawing from before, when the 3D figure cannot be had
+    const { frame, measured } = Figure.view(cards, (key) => { location.hash = `body/${key}`; });
+    holder.append(frame);
+    note.textContent = measured.length ? tr("about.figureNote") : tr("about.figureEmpty");
+    return stage;
+  }
+  const photos = data.photos || {};
+  const usePhoto = photos.show === "photos" && data.photo_mesh;
+  figureView = Body3D.view(data, { labels: (key) => tr(`metrics.${key}`), onPin: (key) => { location.hash = `body/${key}`; } });
+  if (usePhoto) figureView.setPhoto(data.photo_mesh);
+  const toggle = el("div", "segmented figure-toggle");
+  toggle.setAttribute("role", "group");
+  for (const [inside, key] of [[false, "about.outside"], [true, "about.inside"]]) {
+    const button = el("button", inside === figureInside ? "chosen" : null, tr(key));
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(inside === figureInside));
+    button.disabled = Boolean(usePhoto) && inside;
+    button.addEventListener("click", () => {
+      figureInside = inside;
+      figureView.setInside(inside);
+      for (const b of toggle.children) { b.classList.toggle("chosen", b === button); b.setAttribute("aria-pressed", String(b === button)); }
+      note.textContent = inside ? tr("about.insideNote") : tr(usePhoto ? "about.figurePhotos" : "about.figureNote");
+    });
+    toggle.append(button);
+  }
+  if (figureInside && !usePhoto) figureView.setInside(true);
+  holder.append(toggle, figureView.frame);
+  note.textContent = figureInside ? tr("about.insideNote") : usePhoto ? tr("about.figurePhotos") : data.given.length ? tr("about.figureNote") : tr("about.figureEmpty");
+  stage.append(photoOffer(photos));
+  return stage;
+}
+
+// The optional model from photos: how to take them, whether this Mac can, and the switch between the two figures.
+function photoOffer(photos) {
+  const box = el("details", "photo-offer");
+  box.append(el("summary", null, tr("about.photoTitle")), el("p", "card-detail", tr("about.photoText")));
+  const support = photos.support || {};
+  if (!support.ok) box.append(el("p", "photo-state", tr(`about.photoUnsupported.${support.reason || "not_mac"}`)));
+  else if (photos.state === "running") box.append(el("p", "photo-state", tr("about.photoRunning", { percent: Math.round((photos.fraction || 0) * 100) })));
+  else if (photos.state === "failed") box.append(el("p", "photo-state", tr("about.photoFailed", { message: photos.message || "" })));
+  box.append(el("ol", "photo-how", ...(trList("about.photoHow")).map((line) => el("li", null, line))));
+  if (photos.model) {
+    const show = photos.show === "photos" ? "measurements" : "photos";
+    const button = el("button", "button quiet", tr(show === "photos" ? "about.showPhotos" : "about.showMeasures"));
+    button.type = "button";
+    button.addEventListener("click", async () => { await postJSON("/api/figure/settings", { show }).catch(() => null); forgetFigure(); renderAbout(); });
+    box.append(button);
+  }
+  if (photos.state === "running") box.open = true;
+  return box;
+}
+
+async function renderAbout() {
   const data = summaryData, view = $("view-about");
   if (!data) return;
+  await loadFigure();
+  if (summaryData !== data) return;
   const cards = cardsByMetric(), profile = data.profile || {};
-  const { frame, measured } = Figure.view(cards, (key) => { location.hash = `body/${key}`; });
-  const stage = el("div", "about-stage", el("div", "figure-view", frame),
-    el("p", "figure-note", measured.length ? tr("about.figureNote") : tr("about.figureEmpty")));
+  const stage = figureStage(cards);
+  const numbers = aboutNumbers || [];
+  const byKey = Object.fromEntries(numbers.map((item) => [item.key, item]));
 
   const age = ageOn(profile.born, today);
   const status = el("p", "about-status", age !== null && age >= 0 ? tr("about.status", { age: tr("units.years", { count: age }), date: longDay(today) }) : longDay(today));
@@ -119,23 +210,25 @@ function renderAbout() {
   }
   const bodyItems = [cardStat(cards.height, "ruler", "#body/height"), cardStat(cards.weight, "scale", "#body/weight"), bmi,
     cardStat(cards.body_fat, "drop", "#body/body_fat")];
-  const tapeItems = ["chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf"]
-    .map((key) => cardStat(cards[key], "tape", `#body/${key}`, { spark: null, note: null }));
+  const tapeItems = TAPE_ABOUT.map((key) => cardStat(cards[key], "tape", `#body/${key}`, { spark: null, note: null }));
 
-  // Today, live: the pulse beats at its own rate; the day's totals say they are not final.
+  // Today, live: the pulse beats at its own rate; heartbeats, breaths and blood are counted here and say so.
   const live = pulseState.live;
   const resting = cards.resting_hr || cards.lowest_hr_night;
   const fresh = (c) => c && c.day >= addDays(today, -1);
-  const morning = ["recovery_score", "readiness_score", "body_battery"].map((key) => cards[key]).find(fresh);
+  const counted = (key, icon) => {
+    const item = byKey[`live.${key}`];
+    return item ? { label: tr(`about.${key}`), icon, parts: [[numberValue(item), ""]], href: "#charts/heart",
+      note: tr("sources.kinds.calculated"), title: tr(`sources.from.${item.source_key}`) } : null;
+  };
   const liveItems = [
     live ? { label: tr("about.pulseNow"), icon: "heart", tone: "heart", beat: pulseState.bpm, id: "about-pulse",
       parts: [[whole(pulseState.bpm), tr("units.bpmWord")]], href: "#charts/heart", title: `${pulseState.source} · ${tr("app.now")}` } : null,
     resting ? cardStat(resting, "beats", "#charts/heart", { tone: live ? null : "heart", beat: live ? 0 : resting.value }) : null,
     fresh(cards.steps) ? cardStat(cards.steps, "steps", "#charts/activity") : null,
     fresh(cards.active_kcal) ? cardStat(cards.active_kcal, "flame", "#charts/activity") : null,
-    fresh(cards.eaten_kcal) ? cardStat(cards.eaten_kcal, "plate", "#charts/calories") : null,
-    morning ? cardStat(morning, "gauge", "#charts") : null,
-  ].filter(Boolean).slice(0, 6);
+    counted("heartbeats", "beats"), counted("breaths", "drop"), counted("blood", "heart"),
+  ].filter(Boolean).slice(0, 7);
 
   const sleep = cards.sleep_minutes;
   const week = sleep ? sleep.spark.filter((p) => p.day > addDays(today, -8)).map((p) => p.value) : [];
@@ -146,21 +239,133 @@ function renderAbout() {
     cardStat(cards.sleep_score, "gauge", "#charts/sleep"),
     cardStat(cards.hrv_rmssd || cards.hrv_night, "beats", "#charts/heart"),
   ];
+  const emptySection = (title, text) => el("section", "stat-section", el("h2", null, title), el("p", "stat-empty", text));
 
   card.append(...[statSection(tr("about.sections.body"), bodyItems), statSection(tr("about.sections.tape"), tapeItems, "tape-stats"),
-    statSection(tr("about.sections.live"), liveItems, "tri-stats"), statSection(tr("about.sections.sleep"), sleepItems)].filter(Boolean));
+    statSection(tr("about.sections.live"), liveItems, "tri-stats") || emptySection(tr("about.sections.live"), tr("about.liveEmpty")),
+    statSection(tr("about.sections.sleep"), sleepItems) || emptySection(tr("about.sections.sleep"), tr("about.sleepEmpty"))].filter(Boolean));
 
   const fetched = (data.sources || []).map((s) => s.fetched_at).filter(Boolean).sort().pop();
   const foot = el("div", "about-foot");
   if (fetched) foot.append(el("span", "stats-updated", tr("about.updated", { time: `${relDay(new Date(fetched).toLocaleDateString("en-CA", { timeZone: zone }))}, ${fmtTime(fetched)}` })));
   const links = el("nav", "about-links");
+  const action = (key, run) => { const b = el("button", "corner-link", tr(key)); b.type = "button"; b.addEventListener("click", run); return b; };
+  const download = el("a", "corner-link", tr("about.download"));
+  download.href = "/api/figure/model";
+  download.setAttribute("download", "");
+  links.append(action("about.share", () => openShare(numbers, profile)), el("span", "dot-sep", "·"),
+    action("about.sources", () => openSources(numbers)), el("span", "dot-sep", "·"), download);
+  const more = el("nav", "about-links small");
   for (const [href, key] of [["#charts", "about.linkCharts"], ["#body", "about.linkBody"], ["#agent", "about.linkAgent"]]) {
     const link = el("a", "corner-link", tr(key), " →");
     link.href = href;
-    links.append(link);
+    more.append(link);
   }
-  card.append(foot, links);
+  card.append(foot, links, more);
   view.replaceChildren(el("section", "about", stage, card));
+}
+
+// «Where the numbers come from»: every number on the page with its source, its date and how it came about.
+function openSources(numbers) {
+  const groups = ["about", "body", "tape", "live", "sleep", "health"];
+  const parts = [el("p", "card-detail", tr("sources.lede"))];
+  for (const group of groups) {
+    const items = numbers.filter((item) => item.group === group);
+    if (!items.length) continue;
+    const table = el("div", "sources-list");
+    for (const item of items) {
+      table.append(el("div", "sources-row", el("span", "sources-name", numberLabel(item), item.medical ? el("small", "sources-medical", tr("share.medical")) : null),
+        el("strong", null, numberValue(item)),
+        el("span", "sources-meta", `${item.source_key ? tr(`sources.from.${item.source_key}`) : item.source || "—"} · ${item.day ? fullDay(item.day) : tr("sources.noDate")}`),
+        el("span", `sources-kind kind-${item.kind}`, tr(`sources.kinds.${item.kind}`))));
+    }
+    parts.push(el("h3", "group-title", tr(`share.groups.${group}`)), table);
+  }
+  showDialog(tr("sources.title"), ...parts);
+}
+
+// «Share»: a picture made in the page from the chosen numbers. Medical numbers, weight and measurements start off.
+const shareChoice = {};
+
+function openShare(numbers, profile) {
+  const chosen = (item) => (item.key in shareChoice ? shareChoice[item.key] : item.share);
+  const preview = el("canvas", "share-canvas");
+  const picks = el("div", "share-picks");
+  const groups = ["about", "body", "tape", "live", "sleep", "health"];
+  const redraw = () => drawShareCard(preview, numbers.filter(chosen), profile);
+  for (const group of groups) {
+    const items = numbers.filter((item) => item.group === group);
+    if (!items.length) continue;
+    const box = el("fieldset", "share-group", el("legend", null, tr(`share.groups.${group}`)));
+    for (const item of items) {
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = chosen(item);
+      input.dataset.key = item.key;
+      input.addEventListener("change", () => { shareChoice[item.key] = input.checked; redraw(); });
+      box.append(el("label", item.medical ? "share-pick medical" : "share-pick", input, el("span", null, numberLabel(item)),
+        el("small", null, numberValue(item))));
+    }
+    picks.append(box);
+  }
+  const save = el("button", "button", tr("share.save"));
+  save.type = "button";
+  save.addEventListener("click", () => {
+    const link = el("a");
+    link.href = preview.toDataURL("image/png");
+    link.download = `mealth-${today}.png`;
+    link.click();
+  });
+  const actions = el("div", "share-actions", save);
+  if (navigator.canShare) {
+    const share = el("button", "button quiet", tr("share.shareSheet"));
+    share.type = "button";
+    share.addEventListener("click", () => preview.toBlob(async (blob) => {
+      const file = new File([blob], `mealth-${today}.png`, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file] }).catch(() => null);
+    }));
+    actions.append(share);
+  }
+  showDialog(tr("share.title"), el("p", "card-detail", tr("share.lede")),
+    el("div", "share-layout", picks, el("div", "share-preview", el("p", "kicker", tr("share.preview")), preview, actions)));
+  redraw();
+}
+
+function drawShareCard(canvas, items, profile) {
+  const style = getComputedStyle(document.documentElement);
+  const color = (name, fallback) => `rgb(${(style.getPropertyValue(name).trim() || fallback)})`;
+  const W = 1080, pad = 72;
+  const rows = items.filter((item) => item.group !== "about");
+  const H = Math.max(720, 360 + Math.ceil(rows.length / 2) * 150);
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const fill = ctx.createLinearGradient(0, 0, W, H);
+  fill.addColorStop(0, color("--share-top", "232,238,255"));
+  fill.addColorStop(1, color("--share-bottom", "250,240,250"));
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 0, W, H);
+  const font = getComputedStyle(document.body).fontFamily;
+  const ink = color("--share-ink", "20,24,40"), soft = color("--share-soft", "90,96,120");
+  const name = items.find((item) => item.metric === "name"), age = items.find((item) => item.metric === "age");
+  ctx.fillStyle = ink;
+  ctx.font = `300 76px ${font}`;
+  ctx.fillText(name ? name.value : tr("about.title"), pad, 150);
+  ctx.fillStyle = soft;
+  ctx.font = `400 34px ${font}`;
+  ctx.fillText([age ? numberValue(age) : null, longDay(today)].filter(Boolean).join(" · "), pad, 210);
+  rows.forEach((item, i) => {
+    const x = pad + (i % 2) * (W - pad * 2) / 2, y = 320 + Math.floor(i / 2) * 150;
+    ctx.fillStyle = soft;
+    ctx.font = `400 28px ${font}`;
+    ctx.fillText(numberLabel(item), x, y);
+    ctx.fillStyle = ink;
+    ctx.font = `500 54px ${font}`;
+    ctx.fillText(numberValue(item), x, y + 62);
+  });
+  ctx.fillStyle = soft;
+  ctx.font = `400 24px ${font}`;
+  ctx.fillText(tr("share.footer"), pad, H - pad / 1.5);
 }
 
 // Only the beating number changes every two seconds; the rest of the card stays as it is.
@@ -172,7 +377,8 @@ function updateAboutPulse() {
 }
 
 // ——— «Body»: measurement cards beside the history of the chosen one ———
-const BODY_CARDS = ["height", "weight", "body_fat", "bmi", "chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf"];
+const TAPE_KEYS = ["height", "chest", "waist", "hips", "neck", "upper_arm", "thigh", "calf", "foot_length", "sleeve", "inseam"];
+const BODY_CARDS = ["height", "weight", "body_fat", "bmi", ...TAPE_KEYS.slice(1)];
 const COMPOSITION = ["fat_mass", "lean_mass", "muscle_mass", "bone_mass", "hydration"];
 const historyCache = new Map();
 let bodyChoice = null;
@@ -240,7 +446,7 @@ async function renderBody(choice) {
   if (!data) return;
   const cards = cardsByMetric();
   const present = BODY_CARDS.filter((key) => cards[key]);
-  const shown = BODY_CARDS.filter((key) => cards[key] || Figure.STATIONS.includes(key));
+  const shown = BODY_CARDS.filter((key) => cards[key] || TAPE_KEYS.includes(key));
   bodyChoice = shown.includes(choice) && cards[choice] ? choice : present.includes(bodyChoice) ? bodyChoice : present[0] || null;
   const head = sectionHead(tr("nav.body"), tr("body.title"), tr("body.lede"));
   const sheet = el("div", "body-sheet", ...shown.map((key) => tapeCard(key, cards[key], key === bodyChoice)));
@@ -257,9 +463,87 @@ async function renderBody(choice) {
         return node;
       }))));
   }
+  const trends = await bodyTrends(cards);
+  if (trends) parts.push(trends);
   const command = `python3 -m mealth body add --day ${today} --waist 84 --source "tape measure"`;
-  parts.push(el("article", "card body-add", el("h2", null, tr("body.addTitle")), el("p", "card-detail", tr("body.addText")), copyRow(tr("app.terminal"), command)));
+  parts.push(el("article", "card body-add", el("h2", null, tr("body.addTitle")), el("p", "card-detail", tr("body.addText")), bodyForm(cards),
+    copyRow(tr("app.terminal"), command)));
   view.replaceChildren(...parts);
+}
+
+// «Changes over time»: each measurement with more than one reading, first to last, with its line.
+async function bodyTrends(cards) {
+  const keys = BODY_CARDS.filter((key) => cards[key]);
+  const histories = await Promise.all(keys.map((key) => bodyHistory(key)));
+  const tiles = [];
+  keys.forEach((key, i) => {
+    const card = cards[key];
+    const rows = (histories[i].rows || []).filter((row) => row.source && row.day && Number.isFinite(row.value));
+    if (rows.length < 2 || rows[0].day === rows[rows.length - 1].day) return;
+    const first = rows[0], last = rows[rows.length - 1], change = last.value - first.value;
+    const plot = el("div", "trend-plot");
+    const tile = el("button", "trend-tile", el("span", "tape-name", card.label),
+      el("strong", null, unitText(last.value, card.unit, card.decimals)),
+      el("small", null, tr("body.trendFrom", { value: (change > 0 ? "+" : change < 0 ? "−" : "") + unitText(Math.abs(change), card.unit, card.decimals),
+        date: shortDay(first.day) })), plot);
+    tile.type = "button";
+    tile.addEventListener("click", () => { location.hash = `body/${key}`; });
+    requestAnimationFrame(() => Charts.timeChart(plot, { compact: true, height: 60, from: Date.parse(first.day), to: Date.parse(last.day),
+      label: tr("charts.chartLabel", { title: card.label }),
+      series: [{ points: rows.map((row) => ({ t: Date.parse(row.day), v: row.value, label: row.source })), format: (v) => unitText(v, card.unit, card.decimals) }] }));
+    tiles.push(tile);
+  });
+  if (!tiles.length) return null;
+  return el("section", "body-more", el("h2", "group-title", tr("body.trendsTitle")), el("p", "card-detail", tr("body.trendsLede")),
+    el("div", "trend-grid", ...tiles));
+}
+
+// Adding a measurement here: the numbers in cm, the day and who measured; the server writes them like `body add`.
+function bodyForm(cards) {
+  const form = el("form", "body-form");
+  const fields = el("div", "body-form-fields");
+  for (const key of TAPE_KEYS) {
+    const input = el("input");
+    input.type = "number";
+    input.step = "0.1";
+    input.min = "10";
+    input.max = "250";
+    input.name = key;
+    input.inputMode = "decimal";
+    if (cards[key]) input.placeholder = num(cards[key].value, cards[key].decimals);
+    fields.append(el("label", "body-field", el("span", null, tr(`metrics.${key}`)), input));
+  }
+  const day = el("input");
+  day.type = "date";
+  day.name = "day";
+  day.value = today;
+  day.max = today;
+  const source = el("input");
+  source.type = "text";
+  source.name = "source";
+  source.maxLength = 60;
+  source.placeholder = tr("body.formSourceHint");
+  const save = el("button", "button", tr("body.formSave"));
+  save.type = "submit";
+  const said = el("p", "body-form-said");
+  said.setAttribute("role", "status");
+  form.append(fields, el("div", "body-form-row", el("label", "body-field", el("span", null, tr("body.formDay")), day),
+    el("label", "body-field", el("span", null, tr("body.formSource")), source), save), said);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const values = {};
+    for (const input of fields.querySelectorAll("input")) if (input.value !== "") values[input.name] = Number(input.value);
+    try {
+      const reply = await postJSON("/api/body/add", { day: day.value, source: source.value || tr("body.formSourceHint"), values });
+      said.textContent = tr("body.formSaved", { count: Object.keys(reply.values || {}).length });
+      historyCache.clear();
+      forgetFigure();
+      await loadData();
+    } catch (_) {
+      said.textContent = tr("body.formNotSaved");
+    }
+  });
+  return form;
 }
 
 // ——— «Overview», «Medical record», «Labs»: live empty states. What appears here, what to put where, what is there now ———

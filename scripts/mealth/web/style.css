@@ -437,6 +437,78 @@ body[data-view=about] footer.sources{display:none}
 .figure-pin:focus-visible{outline:none}
 .figure-pin:focus-visible::before{box-shadow:0 0 0 3px var(--accent),0 0 12px 4px rgba(93,141,246,.6)}
 @keyframes pin-glow{50%{box-shadow:0 0 0 2px var(--accent-hi),0 0 16px 7px transparent}}
+/* The 3D figure: a canvas the size of the stage, its points as small buttons over it */
+:root{--fig-skin:206,220,250;--fig-tape:93,141,246;--organ-brain:236,170,190;--organ-lungs:120,170,240;--organ-heart:229,72,77;
+  --organ-liver:170,90,80;--organ-stomach:240,170,110;--organ-kidneys:190,100,120;--organ-intestines:235,190,150;--organ-bladder:240,210,110;
+  --share-top:226,235,255;--share-bottom:250,240,252;--share-ink:15,26,51;--share-soft:80,92,125}
+@media (prefers-color-scheme:dark){:root{--fig-skin:120,145,215;--fig-tape:157,184,255}}
+.body3d{position:relative;width:100%;height:100%;touch-action:pan-y}
+.body3d-canvas{display:block;width:100%;height:100%;cursor:grab}
+.body3d-canvas:active{cursor:grabbing}
+.body3d-pins{position:absolute;inset:0;pointer-events:none}
+.body3d-pin{position:absolute;z-index:1;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;
+  background:transparent;transform:translate(-50%,-50%);cursor:pointer;color:var(--ink);pointer-events:auto}
+.body3d-pin i{width:8px;height:8px;border-radius:50%;background:var(--page);box-shadow:0 0 0 2px var(--accent-hi),0 0 10px 3px rgba(93,141,246,.5)}
+.body3d-pin span,.body3d-pin.organ b{position:absolute;left:22px;display:flex;flex-direction:column;gap:2px;padding:7px 11px;border:1px solid var(--line);
+  border-radius:12px;background:var(--glass);box-shadow:0 8px 24px rgba(0,40,90,.12);font-size:12.5px;line-height:1.35;white-space:nowrap;
+  text-align:left;pointer-events:none;opacity:0;transition:opacity .2s}
+.body3d-pin span b{font-size:12px;font-weight:500;color:var(--accent)}
+.body3d-pin span small{font-size:11px;color:var(--quiet)}
+.body3d-pin.pin-left span{left:auto;right:22px}
+.body3d-pin:hover span,.body3d-pin:focus-visible span{opacity:1}
+.body3d-pin.organ{width:auto;height:auto;pointer-events:none;transform:translate(0,-50%)}
+.body3d-pin.organ.pin-left{transform:translate(-100%,-50%)}
+.body3d-pin.organ b{position:static;opacity:1;padding:3px 9px;font-size:11.5px;font-weight:500;color:var(--ink)}
+.figure-toggle{position:absolute;z-index:2;top:6px;left:50%;transform:translateX(-50%)}
+.segmented{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--pill-line);border-radius:999px;background:var(--pill)}
+.segmented button{padding:5px 14px;border:0;border-radius:999px;background:transparent;color:var(--soft);font:inherit;font-size:12.5px;cursor:pointer}
+.segmented button.chosen{background:var(--accent);color:var(--page)}
+.segmented button:disabled{opacity:.4;cursor:default}
+.photo-offer{max-width:46ch;margin:10px auto 0;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--pill);font-size:12.5px;color:var(--soft)}
+.photo-offer summary{cursor:pointer;color:var(--accent);font-weight:500}
+.photo-offer .card-detail{margin:8px 0}
+.photo-how{margin:6px 0 8px;padding-left:18px;line-height:1.45}
+.photo-state{margin:6px 0;color:var(--ink)}
+.dot-sep{color:var(--quiet)}
+button.corner-link{padding:0;border:0;background:none;font:inherit;cursor:pointer}
+.about-links.small{margin-top:4px;opacity:.85}
+.sources-list{display:grid;gap:2px;margin-bottom:12px}
+#detail-body h3.group-title{margin:16px 0 2px;font-size:16px;font-weight:600}
+.share-preview{position:sticky;top:0}
+.sources-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.6fr) auto;gap:4px 14px;align-items:baseline;
+  padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.sources-name small,.share-pick.medical small{margin-left:6px}
+.sources-medical{padding:1px 7px;border-radius:999px;background:var(--wash);color:var(--flag);font-size:10.5px}
+.sources-meta{color:var(--quiet);font-size:12px}
+.sources-kind{padding:2px 8px;border-radius:999px;background:var(--wash);color:var(--accent);font-size:11px;white-space:nowrap}
+.sources-kind.kind-calculated{color:var(--sleep)}.sources-kind.kind-estimate{color:var(--move)}.sources-kind.kind-reported{color:var(--food)}
+.share-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.share-group{margin:0 0 10px;padding:0;border:0}
+.share-group legend{margin-bottom:4px;font-size:12px;font-weight:600;color:var(--quiet);text-transform:uppercase;letter-spacing:.04em}
+.share-pick{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:13px}
+.share-pick small{color:var(--quiet)}
+.share-pick.medical span::after{content:" ●";color:var(--flag);font-size:9px}
+.share-canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px}
+.share-actions{display:flex;gap:8px;margin-top:10px}
+.button.quiet{background:var(--pill);color:var(--accent);border:1px solid var(--line)}
+.trend-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.trend-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--glass);
+  box-shadow:var(--glass-shadow);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.trend-tile strong{font-size:20px;font-weight:500}
+.trend-tile small{color:var(--quiet);font-size:12px}
+.trend-plot{height:60px;margin-top:4px}
+.body-form{display:grid;gap:12px;margin:10px 0}
+.body-form-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px 12px}
+.body-form-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.body-field{display:grid;gap:3px;font-size:12px;color:var(--quiet)}
+.body-field input{padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--ink);font:inherit;font-size:14px}
+.body-form-said{min-height:1em;margin:0;font-size:12.5px;color:var(--soft)}
+@media (max-width:760px){
+  .share-layout{grid-template-columns:1fr}
+  .sources-row{grid-template-columns:1fr auto;}
+  .sources-meta{grid-column:1/-1}
+  .body3d-pin span{display:none}
+}
 .figure-note{max-width:44ch;margin-top:10px;font-size:12px;line-height:1.45;color:var(--quiet);text-align:center}
 
 .about-card{position:relative;z-index:2;padding:22px 22px 14px;border:1px solid var(--pill-line);border-radius:26px;

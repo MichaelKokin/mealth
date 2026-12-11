@@ -124,7 +124,10 @@
   "workout_kcal": "Energía del entrenamiento",
   "workout_hr_avg": "Pulso medio del entrenamiento",
   "workout_hr_max": "Pulso máximo del entrenamiento",
-  "workout_km": "Distancia del entrenamiento"
+  "workout_km": "Distancia del entrenamiento",
+  "foot_length": "Largo del pie",
+  "sleeve": "Largo de manga",
+  "inseam": "Entrepierna"
  },
  "groups": {
   "body": "Cuerpo",
@@ -575,14 +578,48 @@
   "week": "Media de 7 noches",
   "bmiNote": "por altura y peso",
   "updated": "actualizado {time}",
-  "figureNote": "Dibujada con tu altura y tus medidas, no con una foto.",
+  "figureNote": "Una figura 3D hecha con tu altura, peso, grasa corporal y medidas, no con una foto. Arrástrala para girarla.",
   "figureEmpty": "La figura toma sus proporciones de tu altura y tus medidas. Díselo al agente, por ejemplo: «mido 178 cm, cintura 84».",
   "figureLabel": "Una figura con tus proporciones: {list}",
   "pin": "{date} · {source}",
   "linkCharts": "Todos los gráficos",
   "linkBody": "Todas las medidas",
   "linkAgent": "Conectar una fuente",
-  "notYet": "todavía no"
+  "notYet": "todavía no",
+  "figurePhotos": "Tu modelo 3D a partir de fotos, hecho en este Mac. Arrástralo para girarlo.",
+  "outside": "Fuera",
+  "inside": "Dentro",
+  "insideNote": "Un esquema simple de los órganos principales según tus proporciones: para orientarse, no es anatomía.",
+  "share": "Compartir",
+  "sources": "De dónde salen los números",
+  "download": "Descargar el modelo 3D",
+  "heartbeats": "Latidos hoy",
+  "breaths": "Respiraciones hoy",
+  "blood": "Sangre bombeada hoy",
+  "liveEmpty": "Ningún dispositivo ha enviado aún los datos de hoy.",
+  "sleepEmpty": "Aún no hay sueño de un dispositivo.",
+  "photoTitle": "Un modelo 3D a partir de fotos (opcional)",
+  "photoText": "En lugar de la figura por medidas, este Mac puede crear tu propio modelo 3D con 20–100 fotos usando Object Capture de Apple. No se sube nada; puedes volver a la figura por medidas cuando quieras.",
+  "photoHow": [
+   "Lleva ropa ajustada y quédate quieto con buena luz uniforme, los brazos un poco separados del cuerpo.",
+   "Otra persona da dos vueltas a tu alrededor, a la altura del pecho y más abajo, y hace una foto cada pocos pasos: unas 40–80 fotos que se solapan.",
+   "Pon las fotos en una carpeta y dile al agente: «haz mi modelo 3D con las fotos de ~/Pictures/body»."
+  ],
+  "photoUnsupported": {
+   "intel": "Este Mac no puede usar Object Capture: necesita Apple silicon. Se queda la figura por medidas.",
+   "old_macos": "Object Capture necesita macOS 12 o posterior. Se queda la figura por medidas.",
+   "not_mac": "Object Capture solo funciona en un Mac. Se queda la figura por medidas."
+  },
+  "photoRunning": "Creando el modelo con fotos en este Mac: {percent}%.",
+  "photoFailed": "El modelo con fotos no salió: {message}",
+  "showPhotos": "Mostrar el modelo con fotos",
+  "showMeasures": "Mostrar la figura por medidas",
+  "base": "Figura base",
+  "bases": {
+   "neutral": "Neutra",
+   "male": "Masculina",
+   "female": "Femenina"
+  }
  },
  "body": {
   "title": "Cuerpo",
@@ -593,7 +630,16 @@
   "change": "{value} desde el {date}",
   "composition": "Composición",
   "addTitle": "Cómo añadir una medida",
-  "addText": "Díselo al agente en el chat, por ejemplo «cintura 84 cm hoy»: anota el número con la fecha y la fuente. O en Terminal:"
+  "addText": "Escribe lo que mediste, con el día y quién midió; o díselo al agente en el chat, por ejemplo «cintura 84 cm hoy». En Terminal:",
+  "formDay": "Día",
+  "formSource": "Medido por",
+  "formSourceHint": "cinta métrica",
+  "formSave": "Guardar",
+  "formSaved": "Guardado: {count}",
+  "formNotSaved": "No se guardó: revisa los números (cm) y el día.",
+  "trendsTitle": "Cambios con el tiempo",
+  "trendsLede": "Cada medida con más de una lectura: la primera, la última y la línea entre ellas.",
+  "trendFrom": "{value} desde {date}"
  },
  "records": {
   "folder": "Carpeta en este Mac",
@@ -1675,5 +1721,64 @@
   "yearLine": "visitas y exploraciones: {entries} · fechas de análisis: {labs}",
   "yearWeight": "peso de unos {weight}",
   "noHistory": "Aún no hay nada a lo largo de los años: los documentos, los análisis y los pesajes irán llenando esta página."
+ },
+ "figure": {
+  "label": "Una figura 3D hecha con tus medidas",
+  "organs": {
+   "brain": "Cerebro",
+   "lungs": "Pulmones",
+   "heart": "Corazón",
+   "liver": "Hígado",
+   "stomach": "Estómago",
+   "kidneys": "Riñones",
+   "intestines": "Intestinos",
+   "bladder": "Vejiga"
+  }
+ },
+ "sources": {
+  "title": "De dónde salen los números",
+  "lede": "Cada número de «Sobre mí»: su fuente, su fecha y cómo se obtuvo.",
+  "kinds": {
+   "measured": "medido por un dispositivo",
+   "reported": "anotado por ti o por una clínica",
+   "estimate": "una estimación del dispositivo",
+   "calculated": "calculado aquí"
+  },
+  "close": "Cerrar",
+  "noDate": "sin fecha",
+  "from": {
+   "profile": "tu perfil",
+   "height_weight": "altura y peso",
+   "heartbeats": "pulso en reposo × minutos desde medianoche",
+   "blood": "latidos × unos 70 ml",
+   "breaths": "frecuencia respiratoria × minutos desde medianoche",
+   "labs": "informes de análisis",
+   "medical": "historial médico"
+  }
+ },
+ "share": {
+  "title": "Compartir una tarjeta",
+  "lede": "Una imagen hecha en este Mac. Elige qué muestra; no se sube nada. El peso, las medidas y los datos de salud empiezan apagados.",
+  "groups": {
+   "about": "Sobre mí",
+   "body": "Cuerpo",
+   "tape": "Medidas",
+   "live": "Hoy",
+   "sleep": "Sueño",
+   "health": "Datos de salud"
+  },
+  "health": {
+   "labs_outside": "Análisis fuera del rango",
+   "conditions": "Afecciones en el historial",
+   "medicines": "Medicamentos en el historial"
+  },
+  "preview": "Vista previa",
+  "save": "Guardar la imagen",
+  "shareSheet": "Compartir…",
+  "close": "Cerrar",
+  "medical": "datos de salud",
+  "footer": "MEALTH · hecho en este Mac",
+  "name": "Nombre",
+  "age": "Edad"
  }
 }

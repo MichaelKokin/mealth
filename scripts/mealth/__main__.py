@@ -292,6 +292,29 @@ def cmd_body(args, cfg):
                       "source": args.source}, ensure_ascii=False))
 
 
+def cmd_figure(args, cfg):
+    """The 3D figure: its base, the optional model from photos (Object Capture on this Mac), and the GLB export."""
+    from . import figure3d, photo3d
+    if args.action == "base":
+        if args.value not in figure3d.BASES:
+            print("base is one of: " + ", ".join(figure3d.BASES), file=sys.stderr)
+            return 2
+        cfg.data.setdefault("figure", {})["base"] = args.value
+        cfg.save()
+        print(json.dumps({"base": args.value}))
+    elif args.action == "photos":
+        print(json.dumps(photo3d.start(cfg, args.value), ensure_ascii=False))
+    elif args.action == "status":
+        print(json.dumps(photo3d.follow(cfg), ensure_ascii=False))
+    elif args.action == "show":
+        print(json.dumps(photo3d.choose(cfg, args.value), ensure_ascii=False))
+    elif args.action == "export":
+        built = figure3d.figure(Store(cfg.store_path), cfg)
+        Path(args.value).expanduser().write_bytes(figure3d.glb(built["mesh"]))
+        print(json.dumps({"saved": str(Path(args.value).expanduser())}))
+    return 0
+
+
 def cmd_energy(args, cfg):
     print(json.dumps(energy.summary(Store(cfg.store_path), cfg), ensure_ascii=False, indent=1))
 
@@ -592,6 +615,9 @@ def main(argv=None):
     for key in metrics.MEASUREMENTS:
         b.add_argument("--" + key.replace("_", "-"), dest=key, type=float, metavar="CM")
     b.add_argument("--source", required=True, help='who measured, e.g. "tape measure" or "clinic"')
+    p = sub.add_parser("figure", help="the 3D figure: base, model from photos, export")
+    p.add_argument("action", choices=("base", "photos", "status", "show", "export"))
+    p.add_argument("value", nargs="?", help="base: neutral|male|female; photos: a folder; show: photos|measurements; export: a .glb path")
     p = sub.add_parser("garmin")
     g = p.add_subparsers(dest="action", required=True).add_parser("inspect")
     g.add_argument("endpoint")
@@ -645,7 +671,7 @@ def main(argv=None):
         parser.error("--days must be positive")
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
-               "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
+               "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "figure": cmd_figure, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
                "demo": cmd_demo, "labs": cmd_labs, "medical": cmd_medical, "overview": cmd_overview, "daily": cmd_daily, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
     try:
         return handler(args, cfg) or 0

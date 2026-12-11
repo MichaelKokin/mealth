@@ -1,4 +1,4 @@
-// MEALTH page, part 2 of 5: small SVG charts. A time axis, smooth lines with a soft gradient, one hover readout.
+// MEALTH page, part 2 of 6: small SVG charts. A time axis, smooth lines with a soft gradient, one hover readout.
 // No dependencies; dates and numbers are written in the chosen language (localeTag from base.js).
 "use strict";
 

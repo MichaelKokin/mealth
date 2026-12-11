@@ -1,4 +1,4 @@
-// MEALTH page, part 5 of 5: «Charts» (the day at a glance, the day journal with the food field, the live pulse,
+// MEALTH page, part 6 of 6: «Charts» (the day at a glance, the day journal with the food field, the live pulse,
 // calories with their explanation, «From your own data», then chart groups over a chosen period), «Agent» (where each
 // source stands, what the person does next, values to copy into vendor forms), loading, the language and the routes.
 // The rule of the page: a number without its source and date is never drawn. Every word comes from web/lang.
@@ -1261,7 +1261,7 @@ async function loadData() {
     readJSON("/api/story").catch(() => null)]);
   const text = JSON.stringify([data.cards, data.sources, data.today, data.food_field, data.profile, data.language, energy, insights, journal, story]);
   if (text === todayJSON) return false;
-  if (todayJSON) { seriesCache.clear(); historyCache.clear(); workoutsCache.clear(); }
+  if (todayJSON) { seriesCache.clear(); historyCache.clear(); workoutsCache.clear(); forgetFigure(); }
   storyData = story;
   todayJSON = text;
   summaryData = data;

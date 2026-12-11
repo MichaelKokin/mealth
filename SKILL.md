@@ -79,9 +79,12 @@ Ask everything in **one** message with sensible defaults, so the person can answ
 4. Food diary: none / an app that writes to Apple Health / an AI chat / notes.
 5. Anything not to show, or not to collect at all. Not to show → `"hide"` (the rows stay in the store); not to
    collect → `"skip"` (importers and syncs drop it before the store).
-6. For «About me», all optional: the name to show, the birth year or date (for the age), and the height and any tape
-   measurements they know (neck, chest, waist, hips, upper arm, thigh, calf). The figure on «About me» is drawn from
-   these numbers; without them it shows an average outline and says what it needs.
+6. For «About me», all optional: the name to show, the birth year or date (for the age), the base figure (neutral,
+   male or female: only the proportions a missing number falls back to), and the height and any tape measurements
+   they know (neck, chest, waist, hips, upper arm, thigh, calf, foot length, sleeve, inseam). The 3D figure on «About
+   me» is built from these numbers with weight and body fat; without them it shows an average body and says so.
+   Then offer, skippable in one word: «Or a 3D model of you from 20–100 photos, made on this Mac?» (see Step 5,
+   «3D model from photos»).
 7. For «Medical record», all optional and skippable in one word: known conditions, surgeries, allergies, medicines and
    supplements with doses, family history, vaccinations, the doctors they see, their goals. Store the answers with
    `python3 -m mealth medical profile --set -` (JSON, `references/medical.md`); the person edits them on the page.
@@ -165,6 +168,12 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
   the day's calories or a pasted «ДНЕВНИК …» line from a chat; show it to the person once.
 - **Calories spent by energy balance** → `references/energy-balance.md` (≥7 complete diary days and ≥6 weigh-in days
   with body fat in 28 days). The page explains the calculation under the calorie card.
+- **3D model from photos** → `references/figure.md`. Only after a yes, and only with the person's own folder of
+  photos: `python3 -m mealth figure photos <folder>`. It checks the Mac first (Apple silicon, macOS 12 or later; else
+  it says so and the figure from measurements stays), builds `mealth/capture.swift` once with `swiftc` and runs
+  Apple's Object Capture on this Mac in the background (10–40 min, no person time); nothing is uploaded.
+  `figure status` shows progress; when done, «About me» shows the model, and `figure show measurements` (or the
+  button on the page) switches back. How to take the photos is on the page and in the reference.
 - **Live pulse** → `references/bluetooth-heart-rate.md`. macOS asks for Bluetooth once; only the person can allow it.
 - **A daily check** → `python3 -m mealth daily`: a cheap fingerprint of the records folders, the device days, the
   answers and the dates reached. A quiet day prints «quiet day, model not called» and touches nothing; otherwise it
@@ -231,9 +240,9 @@ One header with the sections, the live pulse when a strap sends it, and the lang
 
 | Section | What it shows |
 | --- | --- |
-| About me | a figure drawn from the height and tape measurements, and a card: body (height, weight, BMI, body fat), measurements, today live (pulse, steps, calories, morning score), sleep |
+| About me | a 3D figure built from height, weight, body fat and tape measurements (drag to turn; each point shows its value, date and source), «Outside / Inside» with a plain schematic of the main organs, the optional model from photos; a card: body (height, weight, BMI, body fat), measurements (chest, waist, hips, foot, sleeve, inseam), today live (pulse, resting pulse, steps, calories, and heartbeats, breaths and blood pumped counted here and labelled so), sleep; «Share» (a picture made on the page from the numbers the person picks: weight, measurements and health data start off), «Where the numbers come from» (each number's source, date and whether a device measured it, estimated it, the person wrote it or the page counted it), «Download 3D model» (GLB, or the photo model's USDZ) |
 | Overview | «Health since YYYY»: key numbers (weight, body fat, key tests, night pulse) with the change since the first value; the agent's short state of things in four sections, every sentence with its sources (until the agent writes one, the facts the page computes itself); illness and treatment as one row per topic across the years; monthly weight and body fat; key tests on one time scale with the lab's range; a year of pulse, HRV, sleep and steps; a list by year; the daily check's last result and the sources right now |
-| Body | every measurement as a card; a card opens its history with the source of each reading, and how to add one |
+| Body | every measurement as a card; a card opens its history with the source of each reading; «Changes over time» for each measurement with more than one reading; a form to add measurements with the day and who measured (or `body add`) |
 | Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all; main adds this week against the week before and month by month, activity the workouts, calories eaten and spent by day; «All values» opens one chart with average, median, lowest, highest and «4 weeks before», a date opens that whole day |
 | Medical record | «To check» (entries the agent proposed from the documents: confirm, fix, skip); «What matters now» (book a visit, recheck, question for the doctor, no result yet), each card leading to its topic; topics by body system with a status the person can change, the latest conclusion quoted and a strip of years; current conditions, medicines, allergies and vaccinations each with its source; a timeline of dated chips by year with filters (a chip opens its entry); the person's own answers (editable); the files with their status |
 | Labs | the latest test, «To check» (rows waiting for the person: confirm, fix, skip), «What changed» for any test date (further from or closer to the lab's range than the same lab's previous result) with topics for the doctor, results outside the lab's range in the last year, notable changes, every test by system (a tile opens the trend with the lab's range and the file and page of each value), and the files with how each was read |

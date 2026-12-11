@@ -1,4 +1,4 @@
-// MEALTH page, part 1 of 5: words, numbers, dates and small DOM helpers shared by the other scripts.
+// MEALTH page, part 1 of 6: words, numbers, dates and small DOM helpers shared by the other scripts.
 // Every word on the page comes from a language dictionary (/lang/<code>.json); English fills in any key a
 // translation lacks. Numbers, dates and units are formatted with Intl in the chosen language.
 "use strict";
