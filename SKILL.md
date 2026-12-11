@@ -211,7 +211,7 @@ One header with the sections, the live pulse when a strap sends it, and the lang
 | About me | a figure drawn from the height and tape measurements, and a card: body (height, weight, BMI, body fat), measurements, today live (pulse, steps, calories, morning score), sleep |
 | Overview | what the years-long view will hold, and right now: days of device data and the files in each records folder |
 | Body | every measurement as a card; a card opens its history with the source of each reading, and how to add one |
-| Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all |
+| Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all; main adds this week against the week before and month by month, activity the workouts, calories eaten and spent by day; «All values» opens one chart with average, median, lowest, highest and «4 weeks before», a date opens that whole day |
 | Medical record, Labs | what goes in the folder, what will appear, the folder path, and the files already there |
 | Agent | the sources, their status, steps and the values to copy |
 

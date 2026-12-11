@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import json
 import mimetypes
-from datetime import datetime, timedelta
+import re
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import connect, demo, energy, food_log, i18n, insights, journal, metrics, pulse, records
+from . import connect, demo, energy, food_log, i18n, insights, journal, metrics, pulse, records, story, workouts
 from .store import Store
 from .timeutil import iso, parse_time, utc_now
 
@@ -162,6 +163,17 @@ def make_handler(store: Store, config, port: int):
                 elif route.path == "/api/series":
                     days = int(query.get("days", ["90"])[0])
                     self.send_json(series(store, config, query.get("metric", [""])[0], days))
+                elif route.path == "/api/workouts":
+                    days = max(1, min(int(query.get("days", ["30"])[0]), 3650))
+                    self.send_json(workouts.summary(store, config, days))
+                elif route.path == "/api/story":
+                    self.send_json(story.summary(store, config))
+                elif route.path == "/api/day":
+                    day = query.get("day", [""])[0]
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                        raise ValueError("day must be YYYY-MM-DD")
+                    date.fromisoformat(day)
+                    self.send_json(story.day(store, config, day))
                 elif route.path == "/api/energy":
                     self.send_json(energy.summary(store, config))
                 elif route.path == "/api/insights":

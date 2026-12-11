@@ -18,10 +18,10 @@ PROVIDER = {
     "name": "oura", "label": "Oura",
     "authorize_url": "https://cloud.ouraring.com/oauth/authorize",
     "token_url": "https://api.ouraring.com/oauth/token",
-    "scopes": "daily heartrate spo2",
+    "scopes": "daily heartrate spo2 workout",
     "pkce": True,
 }
-COLLECTIONS = ("daily_sleep", "sleep", "daily_readiness", "daily_activity", "daily_spo2")
+COLLECTIONS = ("daily_sleep", "sleep", "daily_readiness", "daily_activity", "daily_spo2", "workout")
 
 
 def fetch(collection: str, token: str, start: str, end: str, get=request) -> list:
@@ -76,6 +76,11 @@ def observations(raw: dict, tz) -> list:
         out.append(_row("lowest_hr_night", doc.get("lowest_heart_rate"), "bpm", day, time=end))
         out.append(_row("hr_night_avg", doc.get("average_heart_rate"), "bpm", day, time=end))
         out.append(_row("respiratory_rate", doc.get("average_breath"), "/min", day, time=end))
+        for metric, field in (("sleep_deep", "deep_sleep_duration"), ("sleep_rem", "rem_sleep_duration"),
+                              ("sleep_light", "light_sleep_duration"), ("sleep_awake", "awake_time")):
+            if isinstance(doc.get(field), (int, float)):
+                out.append(_row(metric, round(doc[field] / 60), "min", day, time=end))
+        out.append(_row("sleep_efficiency", doc.get("efficiency"), "%", day, time=end))
         if doc.get("bedtime_start"):  # hours on the local clock, after midnight 24+; the row's time is the onset
             onset = parse_time(doc["bedtime_start"])
             local = onset.astimezone(tz)
@@ -93,6 +98,19 @@ def observations(raw: dict, tz) -> list:
     for doc in raw.get("daily_spo2", []):
         average = (doc.get("spo2_percentage") or {}).get("average")
         out.append(_row("spo2", average, "%", doc["day"], note="Oura: average during sleep"))
+    # Workouts at their end, with the activity in the note, so workouts.py can put each session together again.
+    for doc in raw.get("workout", []):
+        if not doc.get("end_datetime"):
+            continue
+        end = parse_time(doc["end_datetime"])
+        day, note = end.astimezone(tz).date().isoformat(), "Oura workout" + (": " + str(doc["activity"])[:60] if doc.get("activity") else "")
+        if doc.get("start_datetime"):
+            minutes = (end - parse_time(doc["start_datetime"])).total_seconds() / 60
+            if 0 < minutes < 24 * 60:
+                out.append(_row("workout_minutes", round(minutes), "min", day, time=iso(end), note=note))
+        out.append(_row("workout_kcal", doc.get("calories"), "kcal", day, time=iso(end), note=note))
+        if isinstance(doc.get("distance"), (int, float)) and doc["distance"] > 0:
+            out.append(_row("workout_km", round(doc["distance"] / 1000, 2), "km", day, time=iso(end), note=note))
     samples = [row for row in raw.get("heartrate", []) if isinstance(row.get("bpm"), (int, float))]
     if samples:
         last = max(samples, key=lambda row: row["timestamp"])

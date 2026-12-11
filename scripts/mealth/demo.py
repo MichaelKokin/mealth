@@ -20,6 +20,10 @@ TAPE = {110: {"height": 178, "chest": 103.5, "waist": 88.5, "hips": 101, "neck":
         12: {"chest": 101, "waist": 84, "hips": 99, "neck": 38.5, "upper_arm": 33, "thigh": 57, "calf": 38}}
 
 
+# (sport, usual minutes, minutes per km or None)
+WORKOUTS = (("running", 40, 5.6), ("cycling", 60, 2.4), ("strength_training", 45, None), ("walking", 50, 11.5), ("yoga", 35, None))
+
+
 def rows(tz, days: int = 120, today: date | None = None, language: str = "en", food: bool = True) -> list:
     """food=False leaves the diary out, for a person whose plan has none. Readiness here leans on the night's sleep
     and the day before, so the readouts have something to find; it is still made up."""
@@ -38,6 +42,7 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
             row["note"] = note
         out.append(row)
 
+    extra = random.Random(13)  # its own stream: the stages and workouts leave every older demo number as it was
     weight = 84.0 + days * 0.06 - 42 * 0.06
     active_before = 420
     for n in range(days, -1, -1):
@@ -51,6 +56,20 @@ def rows(tz, days: int = 120, today: date | None = None, language: str = "en", f
         add("bedtime", bedtime, "clock", day, "Oura", when=onset)
         add("sleep_minutes", sleep, "min", day, "Oura", time(7, rng.randint(0, 50)))
         add("sleep_score", min(96, 62 + (sleep - 360) // 5 + rng.randint(-4, 4)), "score", day, "Oura")
+        deep, rem, awake = round(sleep * extra.uniform(0.14, 0.22)), round(sleep * extra.uniform(0.19, 0.26)), extra.randint(18, 55)
+        for metric, value in (("sleep_deep", deep), ("sleep_rem", rem), ("sleep_light", sleep - deep - rem), ("sleep_awake", awake),
+                              ("sleep_efficiency", round(sleep / (sleep + awake) * 100))):
+            add(metric, value, "%" if metric == "sleep_efficiency" else "min", day, "Oura", time(7, 5))
+        # About three workouts a week, at their end, the way a source writes them (workouts.py puts them together).
+        if n and extra.random() < (0.55 if weekend else 0.35):
+            sport, minutes, pace = extra.choice(WORKOUTS)
+            minutes += extra.randint(-10, 15)
+            end = datetime.combine(day, time(extra.choice((8, 13, 18, 19)), extra.choice((0, 15, 30, 45))), tz)
+            note = "Oura workout: " + sport
+            add("workout_minutes", minutes, "min", day, "Oura", note=note, when=end)
+            add("workout_kcal", round(minutes * extra.uniform(6.5, 9.5)), "kcal", day, "Oura", note=note, when=end)
+            if pace:
+                add("workout_km", round(minutes / pace, 2), "km", day, "Oura", note=note, when=end)
         add("readiness_score", max(35, min(97, readiness)), "score", day, "Oura")
         add("hrv_night", 42 + rng.randint(-8, 9) + (sleep - 410) // 25, "ms", day, "Oura", time(7, 5),
             note="Oura: average HRV during sleep")

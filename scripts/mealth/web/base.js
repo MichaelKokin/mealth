@@ -54,7 +54,7 @@ const bpmText = (n) => tr("units.bpm", { value: whole(n) });
 const percent = (value, max) => `${(Math.max(0, Math.min(value / max, 1)) * 100).toFixed(1)}%`;
 
 // Units Intl knows are written by Intl; the rest come from the dictionary.
-const INTL_UNITS = { kg: "kilogram", cm: "centimeter", g: "gram", ms: "millisecond", "%": "percent", "°C": "celsius" };
+const INTL_UNITS = { kg: "kilogram", cm: "centimeter", g: "gram", ms: "millisecond", "%": "percent", "°C": "celsius", km: "kilometer" };
 const BARE_UNITS = new Set(["", "score", "steps", "strain", "kg/m²", "clock"]);
 function unitParts(value, unit, digits = 0) {
   if (INTL_UNITS[unit]) {

@@ -87,6 +87,11 @@ def observations(raw: dict, tz) -> list:
         parts = [stages.get(f"total_{name}_time_milli") for name in ("light_sleep", "rem_sleep", "slow_wave_sleep")]
         if all(_number(part) for part in parts):
             add("sleep_minutes", round(sum(parts) / 60000), "min", day, row["end"])
+        for metric, field in (("sleep_light", "light_sleep"), ("sleep_rem", "rem_sleep"), ("sleep_deep", "slow_wave_sleep"),
+                              ("sleep_awake", "awake")):
+            if _number(stages.get(f"total_{field}_time_milli")):
+                add(metric, round(stages[f"total_{field}_time_milli"] / 60000), "min", day, row["end"])
+        add("sleep_efficiency", score.get("sleep_efficiency_percentage"), "%", day, row["end"])
         add("respiratory_rate", score.get("respiratory_rate"), "/min", day, row["end"])
         add("sleep_performance", score.get("sleep_performance_percentage"), "%", day, row["end"])
         # WHOOP's sleep need for this night: baseline plus sleep debt and recent strain, minus recent naps.
@@ -121,10 +126,22 @@ def observations(raw: dict, tz) -> list:
             add("total_kcal", round(score["kilojoule"] / KJ_PER_KCAL), "kcal", day, row["end"],
                 "WHOOP: finished cycle, sleep to sleep")
     # Every scored workout with its strain, at its end; from strain 8 the readouts count it as training, not a walk.
+    # Its other numbers go at the same moment with the same note, so workouts.py can put the session together again.
     for row in raw.get("workouts", []):
         if row.get("end") and row.get("score_state") in (None, "SCORED"):
-            add("workout_strain", (row.get("score") or {}).get("strain"), "strain", day_of(row["end"]), row["end"],
-                "WHOOP workout" + (": " + str(row["sport_name"])[:60] if row.get("sport_name") else ""))
+            score, day = row.get("score") or {}, day_of(row["end"])
+            note = "WHOOP workout" + (": " + str(row["sport_name"])[:60] if row.get("sport_name") else "")
+            add("workout_strain", score.get("strain"), "strain", day, row["end"], note)
+            if row.get("start"):
+                minutes = (parse_time(row["end"]) - parse_time(row["start"])).total_seconds() / 60
+                if 0 < minutes < 24 * 60:
+                    add("workout_minutes", round(minutes), "min", day, row["end"], note)
+            if _number(score.get("kilojoule")):
+                add("workout_kcal", round(score["kilojoule"] / KJ_PER_KCAL), "kcal", day, row["end"], note)
+            add("workout_hr_avg", score.get("average_heart_rate"), "bpm", day, row["end"], note)
+            add("workout_hr_max", score.get("max_heart_rate"), "bpm", day, row["end"], note)
+            if _number(score.get("distance_meter")) and score["distance_meter"] > 0:
+                add("workout_km", round(score["distance_meter"] / 1000, 2), "km", day, row["end"], note)
     return out
 
 

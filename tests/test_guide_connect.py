@@ -141,7 +141,7 @@ class GuideTests(unittest.TestCase):
                   for item in step["copy"]}
         self.assertEqual(values["Redirect URI"], "http://localhost:9124/callback")
         self.assertEqual(values["Privacy Policy"], "http://localhost:9123/privacy")
-        self.assertEqual(values["Scopes"], "daily heartrate spo2")
+        self.assertEqual(values["Scopes"], "daily heartrate spo2 workout")
 
     def test_every_language_is_complete(self):
         for language in ("ru", "en", "es"):

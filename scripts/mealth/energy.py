@@ -94,8 +94,9 @@ def calibrate(window: dict, device: dict, eaten: dict):
     return window["kcal"] / mean(same)
 
 
-def energy_days(device: dict, eaten: dict, windows=()) -> dict:
-    """One row per day with whatever is known; a balance only when both sides are known for the whole day."""
+def energy_days(device: dict, eaten: dict, windows=(), workouts=None) -> dict:
+    """One row per day with whatever is known; a balance only when both sides are known for the whole day.
+    workouts: {day: kcal} of recorded workouts from the same device, scaled like its day and never above it."""
     windows = sorted(windows, key=lambda window: window["until"])
     factors = [(window["until"], calibrate(window, device, eaten)) for window in windows]
     begun = windows[0]["from"] if windows else None
@@ -120,6 +121,8 @@ def energy_days(device: dict, eaten: dict, windows=()) -> dict:
             scale = factor(day)
             if scale:
                 row["burned"] = round(device[day] * scale)
+                if workouts and day in workouts:
+                    row["workouts"] = min(round(workouts[day] * scale), row["burned"])
                 if row.get("food_final"):
                     row["balance"] = row["eaten"] - row["burned"]
         rows[day] = row
@@ -160,7 +163,12 @@ def summary(store, config) -> dict:
     finals = sorted(day for day, row in eaten.items() if row["final"])
     windows = [formula(eaten, weights, fat, day) for day in finals]
     spent = windows[-1] if windows else {"ready": False, "food_days": 0, "need_food_days": MIN_FOOD_DAYS}
-    rows = energy_days(device, eaten, [window for window in windows if window["ready"]])
+    # Workout energy only from the device that gave the day's total, so the part is measured like the whole.
+    workouts = {}
+    for row in store.rows("workout_kcal"):
+        if row["source"] == device_name and "workout_kcal" not in config.hidden():
+            workouts[row["day"]] = workouts.get(row["day"], 0) + row["value"]
+    rows = energy_days(device, eaten, [window for window in windows if window["ready"]], workouts)
     return {"formula": spent, "days": rows,
             "sources": {"food": sorted({row["source"] for row in eaten.values()}), "scale": scale,
                         "device": device_name}}

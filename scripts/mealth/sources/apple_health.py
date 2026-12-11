@@ -46,6 +46,12 @@ QUANTITIES = {
 }
 SLEEP = "HKCategoryTypeIdentifierSleepAnalysis"
 ASLEEP = {"HKCategoryValueSleepAnalysisAsleep" + stage for stage in ("", "Unspecified", "Core", "Deep", "REM")}
+# Watches and rings that tell the stages apart write them as their own values; Core is Apple's name for light sleep.
+STAGES = {"HKCategoryValueSleepAnalysisAsleepCore": "sleep_light", "HKCategoryValueSleepAnalysisAsleepDeep": "sleep_deep",
+          "HKCategoryValueSleepAnalysisAsleepREM": "sleep_rem", "HKCategoryValueSleepAnalysisAwake": "sleep_awake"}
+WORKOUT = "HKWorkoutActivityType"
+DURATION = {"min": 1, "s": 1 / 60, "h": 60}
+DISTANCE = {"km": 1, "m": 0.001, "mi": 1.609344}
 NEW_SESSION = timedelta(minutes=90)
 
 
@@ -158,6 +164,8 @@ def read_export(path: Path, tz, progress=None) -> dict:
     means = defaultdict(lambda: [0.0, 0])
     samples = {}
     sleep = defaultdict(list)
+    stages = defaultdict(list)
+    workouts = []
     counts = defaultdict(int)
     exported = None
     if in_icloud_only(path):
@@ -181,8 +189,11 @@ def read_export(path: Path, tz, progress=None) -> dict:
                 try:
                     if element.tag == "ExportDate":
                         exported = parse_time(fields["value"])
+                    elif element.tag == "Workout":
+                        workouts.extend(_workout(element, tz))
+                        counts["workouts"] += 1
                     elif element.tag == "Record":
-                        _record(fields, tz, sums, means, samples, sleep, counts)
+                        _record(fields, tz, sums, means, samples, sleep, counts, stages)
                         seen += 1
                         if progress and seen % 500000 == 0:
                             progress(seen)
@@ -209,18 +220,61 @@ def read_export(path: Path, tz, progress=None) -> dict:
         for day, minutes in asleep_minutes(intervals, tz).items():
             rows.append({"metric": "sleep_minutes", "value": minutes, "unit": "min", "day": day, "source": source,
                          "via": via, "kind": "measured"})
+    for (source, metric), intervals in stages.items():
+        for day, minutes in asleep_minutes(intervals, tz).items():
+            rows.append({"metric": metric, "value": minutes, "unit": "min", "day": day, "source": source,
+                         "via": via, "kind": "measured"})
+    rows.extend({**row, "via": via} for row in workouts)
     return {"rows": rows, "counts": dict(counts), "exported_at": iso(exported) if exported else None}
 
 
-def _record(fields, tz, sums, means, samples, sleep, counts):
+def sport_name(kind: str) -> str:
+    """HKWorkoutActivityTypeTraditionalStrengthTraining → traditional strength training."""
+    words, word = [], ""
+    for letter in kind[len(WORKOUT):] if kind.startswith(WORKOUT) else kind:
+        if letter.isupper() and word:
+            words.append(word)
+            word = ""
+        word += letter.lower()
+    return " ".join(words + [word] if word else words)
+
+
+def _workout(element, tz) -> list:
+    """One workout as rows at its end: minutes, energy and distance, from its attributes or its WorkoutStatistics."""
+    fields = element.attrib
+    end = parse_time(fields["endDate"])
+    minutes = float(fields["duration"]) * DURATION[fields.get("durationUnit", "min")] if fields.get("duration") else None
+    kcal = float(fields["totalEnergyBurned"]) * KCAL[fields.get("totalEnergyBurnedUnit", "kcal")] if fields.get("totalEnergyBurned") else None
+    km = float(fields["totalDistance"]) * DISTANCE[fields.get("totalDistanceUnit", "km")] if fields.get("totalDistance") else None
+    for stat in element.iter("WorkoutStatistics"):
+        kind = stat.get("type", "")
+        if kcal is None and kind.endswith("ActiveEnergyBurned") and stat.get("sum"):
+            kcal = float(stat.get("sum")) * KCAL[stat.get("unit", "kcal")]
+        elif km is None and kind.startswith(PREFIX + "Distance") and stat.get("sum"):
+            km = float(stat.get("sum")) * DISTANCE[stat.get("unit", "km")]
+    sport = sport_name(fields.get("workoutActivityType", ""))
+    base = {"day": end.astimezone(tz).date().isoformat(), "time": iso(end), "source": (fields.get("sourceName") or "Apple Health").strip(),
+            "kind": "measured", "note": "Apple Health workout" + (": " + sport[:60] if sport else "")}
+    out = []
+    for metric, value, unit, digits in (("workout_minutes", minutes, "min", 0), ("workout_kcal", kcal, "kcal", 0), ("workout_km", km, "km", 2)):
+        if value is not None and math.isfinite(value) and value > 0 and not (metric == "workout_minutes" and value >= 24 * 60):
+            out.append({**base, "metric": metric, "value": round(value, digits), "unit": unit})
+    return out
+
+
+def _record(fields, tz, sums, means, samples, sleep, counts, stages=None):
     kind = fields.get("type", "")
     source = (fields.get("sourceName") or "Apple Health").strip()
     if kind == SLEEP:
-        if fields.get("value") in ASLEEP:
+        value = fields.get("value")
+        if value in ASLEEP or (stages is not None and value in STAGES):
             start, end = parse_time(fields["startDate"]), parse_time(fields["endDate"])
             if end > start:
-                sleep[source].append((start, end))
-                counts["sleep"] += 1
+                if value in ASLEEP:
+                    sleep[source].append((start, end))
+                    counts["sleep"] += 1
+                if stages is not None and value in STAGES:
+                    stages[(source, STAGES[value])].append((start, end))
         return
     if not kind.startswith(PREFIX):
         return

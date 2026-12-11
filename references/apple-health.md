@@ -40,6 +40,8 @@ of iCloud Drive and imports a new export as soon as it lands. Other folders: `"s
 | RespiratoryRate, OxygenSaturation | `respiratory_rate`, `spo2` | mean per source |
 | BodyMass, BodyFatPercentage, LeanBodyMass, BodyMassIndex, Height, WaistCircumference | `weight`, `body_fat`, `lean_mass`, `bmi`, `height`, `waist` | every reading with its exact time |
 | SleepAnalysis (asleep stages only) | `sleep_minutes` | per source, to the day you woke up; overlaps count once, a gap over 90 minutes starts a new sleep |
+| SleepAnalysis stages (AsleepCore, AsleepDeep, AsleepREM, Awake) | `sleep_light`, `sleep_deep`, `sleep_rem`, `sleep_awake` | the same way, each stage on its own; only from devices that tell the stages apart |
+| Workout | `workout_minutes`, `workout_kcal`, `workout_km` | one row each at the workout's end, the activity type in the note; energy and distance from the attributes or `WorkoutStatistics` |
 
 Each row's `source` is the record's `sourceName` (for example "Oura", "Renpho", "Garmin Connect", the watch's name),
 and `via` is "Apple Health export YYYY-MM-DD" with the export date. Values in units the importer does not know are

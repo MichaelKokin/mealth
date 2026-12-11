@@ -107,7 +107,7 @@ def sources(config) -> dict:
                  "do": _t("oura.steps.1.do"),
                  "copy": [("Display Name", "MEALTH"), ("Description", "Personal dashboard on my own Mac"),
                           ("Website", v["home"]), ("Privacy Policy", v["privacy"]), ("Terms of Service", v["privacy"]),
-                          ("Redirect URI", v["redirect"]), ("Scopes", "daily heartrate spo2")],
+                          ("Redirect URI", v["redirect"]), ("Scopes", "daily heartrate spo2 workout")],
                  "why": _t("oura.steps.1.why")},
                 {"who": "person", "minutes": 2,
                  "do": _t("oura.steps.2.do"),

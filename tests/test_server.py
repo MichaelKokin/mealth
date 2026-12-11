@@ -118,6 +118,19 @@ class ServerTests(unittest.TestCase):
         response, _ = self.get("/../../etc/passwd")
         self.assertEqual(response.status, 404)
 
+    def test_workouts_story_and_one_day(self):
+        _, body = self.get("/api/workouts?days=30")
+        self.assertEqual((json.loads(body)["source"], json.loads(body)["sessions"]), (None, []))
+        _, body = self.get("/api/story")
+        self.assertEqual((json.loads(body)["week"], json.loads(body)["months"]), ([], []))  # one day of data: nothing to compare
+        _, body = self.get("/api/day?day=" + date.today().isoformat())
+        values = json.loads(body)["values"]
+        self.assertLessEqual({("weight", "Withings"), ("steps", "Oura")}, {(v["metric"], v["source"]) for v in values})
+        self.assertEqual(values[0]["label"], "Вес")  # body comes first, in the language kept in mealth.json
+        for bad in ("2026-13-01", "today", "2026-1-1"):
+            response, _ = self.get("/api/day?day=" + bad)
+            self.assertEqual(response.status, 400, bad)
+
     def test_server_listens_on_loopback_only(self):
         self.assertEqual(self.httpd.server_address[0], "127.0.0.1")
 

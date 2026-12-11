@@ -123,8 +123,11 @@ const Charts = (() => {
   }
 
   /**
-   * series: [{name, color, points: [{t, v, label?}], area, dots ('all'|'last'|'none'), maxGap (days), format(v)}]
-   * from/to in ms; onPoint(point) is called when a point is clicked; selected is the chosen point's t.
+   * series: [{name, color, points: [{t, v, label?}], area, dots ('all'|'last'|'none'), maxGap (days), format(v),
+   *   bars (columns from zero, one per point)}]
+   * from/to in ms; onPoint(point) is called when a point is clicked; selected is the chosen point's t;
+   * average: {value, label} draws the period's mean as a dashed line; onOpen(point) runs on a double click or Enter.
+   * The chart takes the keyboard focus: the arrows, Home and End walk the points of the first series, Escape leaves.
    */
   function timeChart(root, options) {
     root.classList.add("tc");
@@ -185,6 +188,18 @@ const Charts = (() => {
         const run = runs[runs.length - 1];
         if (run.length && p.t - run[run.length - 1].t > gap) runs.push([p]); else run.push(p);
       }
+      if (s.bars) {
+        const gaps = pts.slice(1).map((p, i) => x(p.t) - x(pts[i].t)).filter((g) => g > 0);
+        const wide = Math.max(3, Math.min(28, (gaps.length ? Math.min(...gaps) : plotW / 8) * 0.62));
+        const zero = y(Math.max(low, Math.min(high, 0)));
+        for (const p of pts) {
+          const top = Math.min(y(p.v), zero), tall = Math.max(1, Math.abs(zero - y(p.v)));
+          node("rect", { x: (x(p.t) - wide / 2).toFixed(1), y: top.toFixed(1), width: wide.toFixed(1), height: tall.toFixed(1), rx: Math.min(4, wide / 3),
+            fill: color, class: p.open ? "tc-bar open" : "tc-bar" }, plot);
+        }
+        drawn.push({ series: s, points: pts, color });
+        return;
+      }
       if (s.area !== false) {
         const gradient = node("linearGradient", { id: id + "g" + index, x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
         node("stop", { offset: "0%", "stop-color": color, "stop-opacity": compact ? 0.16 : 0.22 }, gradient);
@@ -215,6 +230,15 @@ const Charts = (() => {
       drawn.push({ series: s, points: pts, color });
     });
 
+    if (o.average && Number.isFinite(o.average.value) && o.average.value > low && o.average.value < high) {
+      const level = y(o.average.value);
+      node("line", { x1: margin.left, x2: margin.left + plotW, y1: level, y2: level, class: "tc-mean" }, graph);
+      if (o.average.label) {
+        node("text", { x: margin.left + plotW - 2, y: level - 6 < margin.top + 8 ? level + 13 : level - 6, "text-anchor": "end",
+          class: "tc-mean-label" }, graph).textContent = o.average.label;
+      }
+    }
+
     const cross = node("line", { class: "tc-cross", y1: margin.top, y2: margin.top + plotH, visibility: "hidden" }, graph);
     const marker = node("circle", { class: "tc-marker", r: 5, visibility: "hidden" }, graph);
     const old = root.querySelector(":scope > svg");
@@ -227,7 +251,25 @@ const Charts = (() => {
       tip.hidden = true; cross.setAttribute("visibility", "hidden"); marker.setAttribute("visibility", "hidden"); target = null;
       graph.classList.remove("pointing");
     };
-    graph.addEventListener("pointerleave", hide);
+    const point = (p, d, above) => {
+      target = p;
+      graph.classList.toggle("pointing", Boolean(o.onPoint));
+      cross.setAttribute("x1", x(p.t)); cross.setAttribute("x2", x(p.t)); cross.setAttribute("visibility", "visible");
+      marker.setAttribute("cx", x(p.t)); marker.setAttribute("cy", y(p.v)); marker.setAttribute("stroke", d.color);
+      marker.setAttribute("visibility", "visible");
+      const format = d.series.format || plain;
+      const lines = [format(p.v), p.date || dateLong().format(p.t), p.label];
+      // Other series at the same moment (eaten beside spent) join the readout.
+      for (const other of drawn) {
+        if (other === d) continue;
+        const same = other.points.find((q) => q.t === p.t);
+        if (same) lines.push(`${other.series.name ? other.series.name + ": " : ""}${(other.series.format || plain)(same.v)}`);
+      }
+      // Above the higher of the point and the pointer, so the readout never covers the pointer.
+      showTip(root, tip, x(p.t), Math.min(y(p.v), above === undefined ? y(p.v) : above), lines);
+      graph.setAttribute("aria-valuetext", lines.filter(Boolean).join(", "));
+    };
+    graph.addEventListener("pointerleave", () => { if (document.activeElement !== graph) hide(); });
     graph.addEventListener("pointermove", (event) => {
       const area = graph.getBoundingClientRect(), px = event.clientX - area.left, py = event.clientY - area.top;
       let best = null;
@@ -238,17 +280,31 @@ const Charts = (() => {
         }
       }
       if (!best || best.dist > Math.max(40, plotW / 6)) { hide(); return; }
-      const { p, d } = best;
-      target = p;
-      graph.classList.toggle("pointing", Boolean(o.onPoint));
-      cross.setAttribute("x1", x(p.t)); cross.setAttribute("x2", x(p.t)); cross.setAttribute("visibility", "visible");
-      marker.setAttribute("cx", x(p.t)); marker.setAttribute("cy", y(p.v)); marker.setAttribute("stroke", d.color);
-      marker.setAttribute("visibility", "visible");
-      const format = d.series.format || plain;
-      // Above the higher of the point and the pointer, so the readout never covers the pointer.
-      showTip(root, tip, x(p.t), Math.min(y(p.v), py), [format(p.v), p.date || dateLong().format(p.t), p.label]);
+      point(best.p, best.d, py);
     });
     graph.addEventListener("click", () => { if (target && o.onPoint) o.onPoint(target); });
+    graph.addEventListener("dblclick", () => { if (target && o.onOpen) o.onOpen(target); });
+    // The keyboard walks the first series; its readout is the same one the pointer gets.
+    const walk = drawn[0];
+    if (walk && walk.points.length) {
+      graph.setAttribute("tabindex", "0");
+      graph.setAttribute("role", "slider");
+      graph.setAttribute("aria-valuemin", "1");
+      graph.setAttribute("aria-valuemax", String(walk.points.length));
+      let index = walk.points.length - 1;
+      const at = (i) => { index = Math.max(0, Math.min(walk.points.length - 1, i)); graph.setAttribute("aria-valuenow", String(index + 1)); point(walk.points[index], walk); };
+      graph.addEventListener("focus", () => at(index));
+      graph.addEventListener("blur", hide);
+      graph.addEventListener("keydown", (event) => {
+        const keys = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: walk.points.length - 1 };
+        if (event.key in keys) at(keys[event.key]);
+        else if (event.key === "Enter" && target) (o.onOpen || o.onPoint || (() => {}))(target);
+        else if (event.key === " " && target && o.onPoint) o.onPoint(target);
+        else if (event.key === "Escape") { hide(); graph.blur(); }
+        else return;
+        event.preventDefault();
+      });
+    }
   }
 
   // The headline for a period: the mean of the days with data.

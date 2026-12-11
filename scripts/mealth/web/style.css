@@ -570,6 +570,55 @@ a.stat:focus-visible{outline:2px solid var(--accent);outline-offset:0}
   font-size:12px;line-height:1.35;color:var(--soft)}
 .tc-tip-head{font-size:13px;font-weight:500;color:var(--ink)}
 .tc-tip-line{white-space:normal}
+.tc>svg:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.tc-mean{stroke:var(--accent);stroke-opacity:.55;stroke-width:1;stroke-dasharray:3 4}
+.tc .tc-mean-label{fill:var(--accent);paint-order:stroke;stroke:var(--page);stroke-width:4px;stroke-linejoin:round}
+.tc-bar{opacity:.82}
+.tc-bar.open{opacity:.35}
+
+/* Charts: the card's foot, the detail view, one day, the week, the months, workouts, eaten and spent by day */
+.chart-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.linkish{border:0;padding:0;background:none;color:var(--accent);font:inherit;text-align:left;cursor:pointer}
+.linkish:hover{text-decoration:underline}
+.linkish:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.chart-more{margin-top:8px;font-size:12px}
+.energy-head{margin-top:16px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.chart-title-text{font:500 15px/1.25 var(--font)}
+.chart-legend{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--soft)}
+.chart-legend .dot{display:inline-block;margin-left:6px}
+.chart-legend .dot.eaten{background:var(--food)}
+.detail-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:12px 0 4px}
+.detail-stat{display:grid;gap:2px;padding:10px 12px;border-radius:14px;background:var(--wash)}
+.detail-stat strong{font:300 22px/1.15 var(--font);font-variant-numeric:tabular-nums}
+.detail-plot{margin:12px 0 6px}
+.detail-table{margin-top:10px}
+tr.chosen td{background:var(--wash)}
+.detail-days{display:flex;gap:8px;margin-bottom:8px}
+.detail-days button{padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;font-size:13px}
+.detail-days button:disabled{opacity:.4;cursor:default}
+.day-group{margin:16px 0 6px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.day-list{display:grid;gap:2px}
+.day-row{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr) minmax(0,1.2fr);gap:4px 12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.day-row strong{font-weight:500;font-variant-numeric:tabular-nums}
+.week-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:12px}
+.week-row{display:grid;gap:2px;padding:11px 13px;border-radius:16px;background:var(--wash)}
+.week-row strong{font:300 24px/1.15 var(--font);font-variant-numeric:tabular-nums}
+.week-name{color:var(--soft);font-size:12.5px;font-weight:500}
+.week-change{font-size:12.5px;font-weight:500;color:var(--accent)}
+.months-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}
+.months-tile{display:grid;align-content:start;gap:3px;padding:12px 14px;border:0;border-radius:16px;background:var(--wash);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.months-tile:hover{background:var(--accent-track)}
+.months-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.months-plot{margin-top:6px}
+.session-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
+.session-stats dt{font-size:11.5px;color:var(--quiet)}
+.session-stats dd{margin:0 0 4px;font-size:16px;font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+  .day-row{grid-template-columns:minmax(0,1fr) auto}
+  .detail-stats,.week-list,.months-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .week-row,.months-tile{padding:10px 11px}
+  .week-row strong{font-size:20px}
+}
 
 /* ——— «Body»: measurement cards beside the history panel ——— */
 .body-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:18px;align-items:start}

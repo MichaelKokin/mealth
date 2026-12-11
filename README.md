@@ -89,7 +89,7 @@ It is built locally and never downloaded, so it is not notarised and needs no Ga
 | About me | a figure drawn from your height and tape measurements (not a photo), and a card with your body, measurements, today live and sleep |
 | Overview | your years at a glance: what it will hold, and right now how many days of device data and documents are in |
 | Body | every measurement as a card; tap one for its history and the source of each reading |
-| Charts | the day's tiles, the day journal, food, pulse and calories, then charts by group for 7 days up to all time |
+| Charts | the day's tiles, this week against the week before, the day journal, food, pulse and calories, then charts by group for 7 days up to all time, month by month, workouts and eaten against spent by day; «All values» opens a chart with its statistics, a date opens every number of that day |
 | Medical record | doctor letters, discharge summaries, imaging reports, vaccinations: the folder they go in and the files found |
 | Labs | lab results as the lab sent them: the folder they go in and the files found |
 | Agent | your sources, their status, the next step and the values to copy into vendor forms |

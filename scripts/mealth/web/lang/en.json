@@ -111,7 +111,17 @@
   "neck": "Neck",
   "upper_arm": "Upper arm",
   "thigh": "Thigh",
-  "calf": "Calf"
+  "calf": "Calf",
+  "sleep_deep": "Deep sleep",
+  "sleep_rem": "REM sleep",
+  "sleep_light": "Light sleep",
+  "sleep_awake": "Awake in bed",
+  "sleep_efficiency": "Sleep efficiency",
+  "workout_minutes": "Workout time",
+  "workout_kcal": "Workout energy",
+  "workout_hr_avg": "Workout average heart rate",
+  "workout_hr_max": "Workout highest heart rate",
+  "workout_km": "Workout distance"
  },
  "groups": {
   "body": "Body",
@@ -271,7 +281,14 @@
   "perWeek": "{value} a week",
   "noChange": "no change",
   "howKg": "A kilogram of weight is now ≈ {kcal}: with {fat} of fat about {share}% of weight lost is fat (Forbes rule, Hall 2008).",
-  "factor": "Spread over days by {device}: the device itself counted {own} a day, so each of its days is multiplied by {factor}."
+  "factor": "Spread over days by {device}: the device itself counted {own} a day, so each of its days is multiplied by {factor}.",
+  "workoutsPart": "Of the spent: workouts recorded by {device} ≈ {value} a day, the rest of the day {rest}.",
+  "daysTitle": "Eaten and spent by day",
+  "daysSource": "Eaten — complete diary days; spent — the same numbers as the calories card",
+  "daysNone": "Nothing to draw yet: eaten comes from the food diary or a food app in Apple Health, spent from a device that counts the whole day's energy (Oura, WHOOP, Garmin, Apple Watch).",
+  "balanceTitle": "Balance by day",
+  "balanceDetail": "average {value} a day over {days}; below zero is a deficit",
+  "balanceNone": "No day yet with both a complete food total and energy spent."
  },
  "insights": {
   "charge": "Charge",
@@ -489,7 +506,7 @@
  },
  "charts": {
   "title": "Charts",
-  "lede": "The main numbers on one page: sleep, heart, movement and food. The big number is the average for the chosen period. Point at a chart to see a day; click a card to see every value with its source.",
+  "lede": "The main numbers on one page: sleep, heart, movement and food. The big number is the average for the chosen period. Point at a chart to see a day, click to keep it; double-click a point, press Enter or open «All values» for its whole history.",
   "groups": {
    "main": "Main",
    "sleep": "Sleep",
@@ -527,7 +544,10 @@
   "optAverage": "Average {period}",
   "optTotal": "Total {period}",
   "chartLabel": "{title} by date",
-  "emptyGroup": "No numbers in this group yet. The Agent page shows which source adds them."
+  "emptyGroup": "No numbers in this group yet. The Agent page shows which source adds them.",
+  "usualBefore": "Your median for the 4 weeks before: {value} ({count} days with data)",
+  "averageLine": "average {value}",
+  "more": "All values ›"
  },
  "about": {
   "kicker": "About me",
@@ -762,7 +782,7 @@
      "why": "Your own app gives keys to your data only."
     },
     {
-     "do": "Create a new application and fill the fields with the values below (skip any the form lacks). Scopes: tick daily, heartrate and spo2 — MEALTH asks for all three; you can untick some on the consent screen later. Accept the Oura API agreement → create.",
+     "do": "Create a new application and fill the fields with the values below (skip any the form lacks). Scopes: tick daily, heartrate, spo2 and workout — MEALTH asks for all four; you can untick some on the consent screen later. Accept the Oura API agreement → create.",
      "why": "The redirect address must match exactly or Oura refuses."
     },
     {
@@ -776,7 +796,7 @@
    "pitfalls": [
     "No membership → the API answers 403. Check in the Oura app: profile → Membership.",
     "The form refuses http://localhost → enter {redirect_https} and connect with --paste --redirect {redirect_https}: after Allow copy the error page's address into Terminal.",
-    "If the form enables fewer scopes than MEALTH asks for, Oura refuses. Enable daily, heartrate, spo2.",
+    "If the form enables fewer scopes than MEALTH asks for, Oura refuses. Enable daily, heartrate, spo2, workout.",
     "You can untick scopes on the consent screen — MEALTH then skips that data.",
     "Sleep reaches the API after you open the Oura app in the morning.",
     "The old cloud.ouraring.com/oauth/applications only edits old apps; new ones are created at developer.ouraring.com. Oura does not publish the new form's field labels.",
@@ -956,5 +976,92 @@
   "errorTitle": "MEALTH could not open its page",
   "portTaken": "Port {port} is used by another program, not by MEALTH. Set a free \"port\" in mealth.json, or ask the agent.",
   "serverFailed": "The page did not start. What it said is in {log}; ask the agent to look."
+ },
+ "detail": {
+  "lede": "{period} · a point or a date opens that whole day",
+  "average": "Average",
+  "median": "Median",
+  "lowest": "Lowest",
+  "highest": "Highest",
+  "latest": "Latest",
+  "usual": "4 weeks before",
+  "hint": "«4 weeks before» is the median of the same source's 28 days before that day, once 7 of them have data.",
+  "averageLine": "average {value}"
+ },
+ "day": {
+  "before": "← Day before",
+  "after": "Day after →",
+  "none": "No numbers for this day.",
+  "notRead": "This day could not be read.",
+  "lede": "Every number of this day from the source the charts show, beside your own median of the 28 days before.",
+  "usual": "usually {value}",
+  "noUsual": "fewer than 7 days before to compare",
+  "others": {
+   "one": "+{count} more source",
+   "other": "+{count} more sources"
+  }
+ },
+ "story": {
+  "weekTitle": "This week against the week before",
+  "weekSource": "{now} against {before} · complete days only, today is left out",
+  "same": "no change",
+  "weekBefore": "week before: {value}",
+  "weekDays": "days with data: {now} and {before}",
+  "weekNote": "Averages of your own days, one source per number, at least 4 days in each week. A change is only a change: it says nothing about its cause.",
+  "monthsTitle": "Month by month",
+  "monthsSource": "The median of each calendar month, one source per number; a month counts from 3 days with data",
+  "monthOpen": "month not over",
+  "monthsFrom": "{change} since {month} ({value})",
+  "monthsSame": "as in {month}",
+  "monthsNote": "The first and the latest month of the same source. A point opens the whole history.",
+  "monthDays": {
+   "one": "{count} day with data",
+   "other": "{count} days with data"
+  }
+ },
+ "workouts": {
+  "title": "Workouts",
+  "none": "No workouts yet. They come from WHOOP, Oura or an Apple Health export (Apple Watch, Garmin, Strava and other apps that write workouts there).",
+  "others": "also recorded by {list}, not counted twice",
+  "count": {
+   "one": "workout",
+   "other": "workouts"
+  },
+  "period": "{period} · on {days}",
+  "totalTime": "{value} in all",
+  "weeksMinutes": "Minutes per week",
+  "weeksCount": "Workouts per week",
+  "weekOf": "week of {day}",
+  "weekOpen": "week not over",
+  "noneInPeriod": "No workouts in this period.",
+  "pick": {
+   "one": "Workout",
+   "other": "Workout, one of {count}"
+  },
+  "minutes": "Duration",
+  "kcal": "Energy",
+  "km": "Distance",
+  "hrAvg": "Average heart rate",
+  "hrMax": "Highest heart rate",
+  "strain": "Strain",
+  "unnamed": "Workout",
+  "sports": {
+   "running": "Running",
+   "walking": "Walking",
+   "cycling": "Cycling",
+   "swimming": "Swimming",
+   "strength": "Strength training",
+   "hiit": "Interval training",
+   "yoga": "Yoga",
+   "hiking": "Hiking",
+   "rowing": "Rowing",
+   "tennis": "Tennis",
+   "soccer": "Football",
+   "functional_fitness": "Functional fitness",
+   "pilates": "Pilates",
+   "dance": "Dance",
+   "elliptical": "Elliptical",
+   "activity": "Activity"
+  }
  }
 }

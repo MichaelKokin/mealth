@@ -7,13 +7,14 @@
 const VIEWS = ["about", "overview", "body", "charts", "medical", "labs", "agent"];
 const LEGACY = { today: "charts", connect: "agent" };
 
-let summaryData = null, energyData = null, insightData = null, journalData = null, recordsData = null;
+let summaryData = null, energyData = null, insightData = null, journalData = null, recordsData = null, storyData = null;
 let todayJSON = "", connectJSON = "", recordsJSON = "", currentView = null;
 let serverLanguage = null; // the language kept in mealth.json, as /api/summary last said
 
 function fmtValue(card, value) {
   if (card.metric === "sleep_minutes" || card.metric === "sleep_need") return hoursText(value);
   if (card.unit === "clock") return clock(value);
+  if (card.unit === "min") return span(value);
   return unitText(value, card.unit, card.decimals);
 }
 
@@ -356,7 +357,10 @@ function energyAverages(days, from, until) {
   if (!rows.length) return noFood || openFood || noDevice ? { days: 0, noFood, openFood, noDevice } : null;
   const mean = (key) => rows.reduce((total, [, row]) => total + (row[key] || 0), 0) / rows.length;
   const both = rows.filter(([, row]) => Number.isFinite(row.device) && row.device > 0);
+  // Workouts are a part of spent only where the same device recorded them; days without any count as none.
+  const moved = rows.some(([, row]) => Number.isFinite(row.workouts));
   return { days: rows.length, noFood, openFood, noDevice, eaten: mean("eaten"), burned: mean("burned"), balance: mean("balance"),
+    workouts: moved ? mean("workouts") : null,
     total: rows.reduce((total, [, row]) => total + row.balance, 0),
     device: both.length ? both.reduce((total, [, row]) => total + row.device, 0) / both.length : null,
     factor: both.length ? both[both.length - 1][1].burned / both[both.length - 1][1].device : null };
@@ -417,6 +421,10 @@ function energyCard(reply) {
         total: (total > 0 ? "+" : total < 0 ? "−" : "") + kcal(Math.abs(sum.total)) })));
     const scale = Math.max(sum.burned, sum.eaten);
     node.append(el("div", "bars", bar("burned", tr("energy.spentRow"), sum.burned, scale), bar("eaten", tr("energy.eatenRow"), sum.eaten, scale)));
+    if (sum.workouts >= 1) {
+      node.append(el("p", "card-detail", tr("energy.workoutsPart", { value: kcal(sum.workouts), rest: kcal(Math.max(sum.burned - sum.workouts, 0)),
+        device: sources.device || "" })));
+    }
   } else {
     node.append(el("p", "card-detail", energyNoDays(sum)));
   }
@@ -424,20 +432,283 @@ function energyCard(reply) {
   return node;
 }
 
-// ——— Detail: every value of a metric with its source ———
-async function openDetail(item) {
-  const reply = await readJSON(`/api/series?metric=${encodeURIComponent(item.metric)}&days=120`).catch(() => ({ rows: [] }));
-  const table = el("table", null, el("tr", null, el("th", null, tr("app.detailDay")), el("th", null, tr("app.detailValue")), el("th", null, tr("app.detailSource"))));
-  for (const row of (reply.rows || []).slice().reverse()) {
-    if (!row.source || !row.day) continue;
-    table.append(el("tr", null, el("td", null, shortDay(row.day) + (row.time ? " " + fmtTime(row.time) : "")),
-      el("td", null, fmtValue(item, row.value)),
-      el("td", null, row.source + (row.via ? ` · ${row.via}` : "") + (row.note ? ` · ${row.note}` : ""))));
-  }
-  $("detail-body").replaceChildren(table);
-  $("detail-title").textContent = item.label;
+// ——— Detail: one metric over a longer stretch (a larger chart, its average, median, lowest and highest, every value
+// with its source), and one day: every number of that day beside the person's own median of the four weeks before ———
+function detailStats(rows, from, until, summed) {
+  const inside = rows.filter((row) => row.day >= from && row.day <= until && Number.isFinite(row.value) && row.source);
+  const counted = summed && inside.length > 1 ? inside.filter((row) => !unfinished(row)) : inside;
+  if (!counted.length) return null;
+  const values = counted.map((row) => row.value);
+  const pick = (better) => counted.reduce((best, row) => (better(row.value, best.value) ? row : best));
+  const last = inside[inside.length - 1];
+  return { days: counted.length, leftOut: inside.length - counted.length, mean: values.reduce((a, b) => a + b, 0) / values.length,
+    median: Charts.median(values), low: pick((a, b) => a < b), high: pick((a, b) => a > b), last };
+}
+
+// The median of the same source's 28 days before `day`, once seven of them have data.
+function usualBefore(rows, day, source) {
+  const from = addDays(day, -28);
+  const values = rows.filter((row) => row.day >= from && row.day < day && row.source === source && Number.isFinite(row.value) && !unfinished(row))
+    .map((row) => row.value);
+  return values.length >= 7 ? { value: Charts.median(values), days: values.length } : null;
+}
+
+function statCell(name, value, when) {
+  return el("div", "detail-stat", el("span", "today-name", name), el("strong", null, value), when ? el("span", "card-detail", when) : null);
+}
+
+function dayButton(day, text) {
+  const button = el("button", "linkish", text || fullDay(day));
+  button.type = "button";
+  button.addEventListener("click", () => openDay(day));
+  return button;
+}
+
+function showDialog(title, ...parts) {
+  $("detail-title").textContent = title;
   $("detail-close").setAttribute("aria-label", tr("app.close"));
-  $("detail").showModal();
+  $("detail-body").replaceChildren(...parts);
+  const box = $("detail");
+  if (!box.open) box.showModal();
+  box.scrollTop = 0;
+}
+
+async function openDetail(item, focusDay) {
+  const days = chartState.days === 0 ? 0 : Math.max(chartState.days, 90);
+  const reply = await readJSON(`/api/series?metric=${encodeURIComponent(item.metric)}&days=${days || 3650}`).catch(() => ({ rows: [] }));
+  const rows = (reply.rows || []).filter((row) => row.source && row.day && Number.isFinite(row.value));
+  const until = today, from = days ? addDays(today, -(days - 1)) : (rows[0] ? rows[0].day : today);
+  const format = (v) => fmtValue(item, v);
+  const head = el("p", "card-source", tr("detail.lede", { period: fullDay(from) + " — " + fullDay(until) }));
+  const stats = detailStats(rows, from, until, item.summed);
+  if (!stats) { showDialog(item.label, head, el("p", "card-detail", tr("charts.noData"))); return; }
+  const grid = el("div", "detail-stats",
+    statCell(tr("detail.average"), format(stats.mean), tr("charts.withData", { count: stats.days })),
+    statCell(tr("detail.median"), format(stats.median)),
+    statCell(tr("detail.lowest"), format(stats.low.value), shortDay(stats.low.day)),
+    statCell(tr("detail.highest"), format(stats.high.value), shortDay(stats.high.day)),
+    statCell(tr("detail.latest"), format(stats.last.value), `${stats.last.source} · ${relDay(stats.last.day)}`));
+  const plot = el("div", "chart-plot detail-plot");
+  const points = rows.filter((row) => row.day >= from).map((row) => ({ t: Date.parse(row.day), v: row.value, day: row.day, label: row.source }));
+  const table = el("table", null, el("tr", null, el("th", null, tr("app.detailDay")), el("th", null, tr("app.detailValue")),
+    el("th", null, tr("detail.usual")), el("th", null, tr("app.detailSource"))));
+  for (const row of rows.filter((r) => r.day >= from).slice().reverse()) {
+    const usual = usualBefore(rows, row.day, row.source);
+    const line = el("tr", row.day === focusDay ? "chosen" : null, el("td", null, dayButton(row.day, shortDay(row.day) + (row.time ? " " + fmtTime(row.time) : ""))),
+      el("td", null, format(row.value) + (item.summed && unfinished(row) ? ` · ${tr("app.partial")}` : "")),
+      el("td", null, usual ? format(usual.value) : "—"),
+      el("td", null, row.source + (row.via ? ` · ${row.via}` : "") + (row.note && row.note !== "final" ? ` · ${row.note}` : "")));
+    table.append(line);
+  }
+  showDialog(item.label, head, grid, plot, el("p", "insight-note", tr("detail.hint")), el("div", "detail-table", table));
+  requestAnimationFrame(() => Charts.timeChart(plot, { from: Date.parse(from), to: Date.parse(until), height: 230,
+    label: tr("charts.chartLabel", { title: item.label }), yFormat: axisFormat(item), selected: focusDay ? Date.parse(focusDay) : null,
+    average: { value: stats.mean, label: tr("detail.averageLine", { value: format(stats.mean) }) },
+    series: [{ points, format, maxGap: 4 }], onPoint: (p) => openDay(p.day), onOpen: (p) => openDay(p.day) }));
+}
+
+async function openDay(day) {
+  const reply = await readJSON(`/api/day?day=${encodeURIComponent(day)}`).catch(() => null);
+  const nav = el("div", "detail-days");
+  for (const [shift, key] of [[-1, "day.before"], [1, "day.after"]]) {
+    const button = el("button", "ghost", tr(key));
+    button.type = "button";
+    button.disabled = shift > 0 && day >= today;
+    button.addEventListener("click", () => openDay(addDays(day, shift)));
+    nav.append(button);
+  }
+  const values = (reply && reply.values) || [], sessions = (reply && reply.workouts) || [];
+  if (!values.length && !sessions.length) { showDialog(longDay(day), nav, el("p", "card-detail", tr(reply ? "day.none" : "day.notRead"))); return; }
+  const parts = [nav, el("p", "card-source", tr("day.lede"))];
+  let group = null, list = null;
+  for (const item of values) {
+    if (item.group !== group) {
+      group = item.group;
+      list = el("div", "day-list");
+      parts.push(el("h3", "day-group", tr(`groups.${group}`)), list);
+    }
+    const open = el("button", "linkish", item.label);
+    open.type = "button";
+    open.addEventListener("click", () => openDetail(item, day));
+    const usual = item.usual !== null && item.usual !== undefined ? tr("day.usual", { value: fmtValue(item, item.usual) }) : tr("day.noUsual");
+    list.append(el("div", "day-row", open, el("strong", null, fmtValue(item, item.value)), el("span", "card-detail", usual),
+      el("span", "card-detail", item.source + (item.time ? ` · ${fmtTime(item.time)}` : "") + (item.others ? ` · ${tr("day.others", { count: item.others })}` : ""))));
+  }
+  if (sessions.length) {
+    const list = el("div", "day-list");
+    for (const s of sessions) {
+      list.append(el("div", "day-row", el("span", null, sportName(s.sport)), el("strong", null, Number.isFinite(s.minutes) ? span(s.minutes) : "—"),
+        el("span", "card-detail", workoutLines(s).filter(([name]) => name !== tr("workouts.minutes")).map(([, value]) => value).join(" · ")),
+        el("span", "card-detail", `${s.source} · ${fmtTime(s.end)}`)));
+    }
+    parts.push(el("h3", "day-group", tr("workouts.title")), list);
+  }
+  showDialog(longDay(day) + (day.slice(0, 4) !== today.slice(0, 4) ? ` ${day.slice(0, 4)}` : ""), ...parts);
+}
+
+// ——— «This week against the week before» and «Month by month»: /api/story (story.py) ———
+// A change in minutes reads as a span («10 min», «1 h 5 min»), not as a clock-like «0 h 10 min».
+const changeText = (row, delta) => `${delta > 0 ? "↑" : "↓"} ${row.unit === "min" ? span(delta) : fmtValue(row, Math.abs(delta))}`;
+
+function weekCard(data) {
+  const rows = (data && data.week) || [];
+  if (!rows.length) return null;
+  const first = rows[0];
+  const node = el("article", "card week-card wide", el("div", "card-head", el("h2", null, tr("story.weekTitle")), el("span", "tag", tr("app.computed"))),
+    el("p", "card-source", tr("story.weekSource", { now: `${shortDay(first.split)} – ${shortDay(first.until)}`, before: `${shortDay(first.from)} – ${shortDay(addDays(first.split, -1))}` })));
+  const list = el("div", "week-list");
+  for (const row of rows) {
+    const format = (v) => fmtValue(row, v);
+    const flat = format(row.now) === format(row.before);
+    const change = flat ? tr("story.same") : changeText(row, row.change);
+    const open = el("button", "linkish week-name", row.label);
+    open.type = "button";
+    open.addEventListener("click", () => openDetail(row));
+    list.append(el("div", "week-row", open, el("strong", null, format(row.now)), el("span", "week-change", change),
+      el("span", "card-detail", tr("story.weekBefore", { value: format(row.before) })),
+      el("span", "card-detail", `${row.source} · ${tr("story.weekDays", { now: row.days_now, before: row.days_before })}`)));
+  }
+  node.append(list, el("p", "insight-note", tr("story.weekNote")));
+  return node;
+}
+
+const monthName = (month) => dateText(`${month}-15`, { month: "short", year: "numeric" });
+
+function monthsCard(data) {
+  const rows = (data && data.months) || [];
+  if (!rows.length) return null;
+  const node = el("article", "card months-card wide", el("div", "card-head", el("h2", null, tr("story.monthsTitle")), el("span", "tag", tr("app.computed"))),
+    el("p", "card-source", tr("story.monthsSource")));
+  const tiles = el("div", "months-tiles");
+  const charts = [];
+  for (const row of rows) {
+    const format = (v) => fmtValue(row, v);
+    const delta = row.last.value - row.first.value, same = format(Math.abs(delta)) === format(0);
+    const plot = el("div", "months-plot");
+    const open = el("button", "months-tile", el("span", "today-name", row.label), el("strong", "today-value", format(row.last.value)),
+      el("span", "today-detail", `${monthName(row.last.month)}${row.last.open ? ` · ${tr("story.monthOpen")}` : ""}`),
+      el("span", "card-detail", same ? tr("story.monthsSame", { month: monthName(row.first.month) })
+        : tr("story.monthsFrom", { change: changeText(row, delta), value: format(row.first.value), month: monthName(row.first.month) })),
+      plot, el("span", "today-meta", row.source));
+    open.type = "button";
+    open.addEventListener("click", () => openDetail(row));
+    tiles.append(open);
+    charts.push([plot, row]);
+  }
+  node.append(tiles, el("p", "insight-note", tr("story.monthsNote")));
+  requestAnimationFrame(() => {
+    for (const [plot, row] of charts) {
+      const points = row.points.map((p) => ({ t: Date.parse(`${p.month}-15`), v: p.value, date: monthName(p.month), label: tr("story.monthDays", { count: p.days }) }));
+      Charts.timeChart(plot, { from: points[0].t - 20 * Charts.DAY, to: points[points.length - 1].t + 20 * Charts.DAY, height: 50, compact: true,
+        yAxis: false, series: [{ points, format: (v) => fmtValue(row, v), dots: "all" }], label: row.label });
+    }
+  });
+  return node;
+}
+
+// ——— Workouts: /api/workouts (workouts.py) ———
+const workoutsCache = new Map();
+function workoutsFor(days) {
+  const key = String(days || 3650);
+  if (!workoutsCache.has(key)) workoutsCache.set(key, readJSON(`/api/workouts?days=${days || 3650}`).catch(() => null));
+  return workoutsCache.get(key);
+}
+
+function sportName(key) {
+  if (!key) return tr("workouts.unnamed");
+  const word = tr(`workouts.sports.${key}`);
+  return word === `workouts.sports.${key}` ? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : word;
+}
+
+function workoutLines(session) {
+  const lines = [];
+  if (Number.isFinite(session.minutes)) lines.push([tr("workouts.minutes"), span(session.minutes)]);
+  if (Number.isFinite(session.kcal)) lines.push([tr("workouts.kcal"), kcal(session.kcal)]);
+  if (Number.isFinite(session.km)) lines.push([tr("workouts.km"), unitText(session.km, "km", 1)]);
+  if (Number.isFinite(session.hr_avg)) lines.push([tr("workouts.hrAvg"), bpmText(session.hr_avg)]);
+  if (Number.isFinite(session.hr_max)) lines.push([tr("workouts.hrMax"), bpmText(session.hr_max)]);
+  if (Number.isFinite(session.strain)) lines.push([tr("workouts.strain"), num(session.strain, 1)]);
+  return lines;
+}
+
+function workoutsCard(data) {
+  const node = el("article", "card workouts-card wide", el("div", "card-head", el("h2", null, tr("workouts.title"))));
+  if (!data || !data.source) {
+    node.append(el("p", "card-detail", tr("workouts.none")));
+    return node;
+  }
+  node.append(el("p", "card-source", data.source + (data.others.length ? ` · ${tr("workouts.others", { list: data.others.join(", ") })}` : "")));
+  const t = data.totals || { count: 0 };
+  const periodName = tr(`charts.periodName.${chartState.days}`);
+  node.append(el("p", "big", el("span", null, num(t.count)), el("small", null, tr("workouts.count", { count: t.count }))),
+    el("p", "card-detail", [tr("workouts.period", { period: periodName, days: tr("units.days", { count: t.days || 0 }) }),
+      Number.isFinite(t.minutes) && t.count ? tr("workouts.totalTime", { value: span(t.minutes) }) : null,
+      Number.isFinite(t.kcal) && t.count ? kcal(t.kcal) : null,
+      Number.isFinite(t.km) && t.count ? unitText(t.km, "km", 1) : null].filter(Boolean).join(" · ")));
+  if (t.sports && t.sports.length) node.append(el("p", "card-detail", t.sports.map(([key, count]) => `${sportName(key)} · ${num(count)}`).join(", ")));
+  const weeks = data.weeks || [];
+  if (weeks.length >= 2) {
+    const byMinutes = weeks.every((w) => w.minutes !== null && w.minutes !== undefined);
+    const plot = el("div", "chart-plot");
+    node.append(el("h3", "energy-head", tr(byMinutes ? "workouts.weeksMinutes" : "workouts.weeksCount")), plot);
+    // Minutes are drawn in hours, so the axis gets whole hours.
+    const points = weeks.map((w) => ({ t: Date.parse(w.week) + 3 * Charts.DAY, v: byMinutes ? w.minutes / 60 : w.count, open: w.open,
+      date: tr("workouts.weekOf", { day: shortDay(w.week) }), label: tr("workouts.count", { count: w.count }) + (w.open ? ` · ${tr("workouts.weekOpen")}` : "") }));
+    requestAnimationFrame(() => Charts.timeChart(plot, { from: points[0].t - 4 * Charts.DAY, to: points[points.length - 1].t + 4 * Charts.DAY, yMin: 0, height: 150,
+      label: tr("workouts.title"), yFormat: byMinutes ? (v) => tr("units.spanHours", { h: num(v, v % 1 ? 1 : 0) }) : (v) => num(v),
+      series: [{ points, bars: true, format: byMinutes ? (v) => span(v * 60) : (v) => num(v) }] }));
+  }
+  const sessions = data.sessions || [];
+  if (!sessions.length) {
+    node.append(el("p", "card-detail", tr("workouts.noneInPeriod")));
+    return node;
+  }
+  const pick = el("select", "chart-pick");
+  sessions.forEach((s, i) => pick.append(Object.assign(el("option", null, `${shortDay(s.day)} ${fmtTime(s.end)} · ${sportName(s.sport)}`), { value: String(i) })));
+  const stats = el("dl", "session-stats");
+  const show = () => {
+    const session = sessions[Number(pick.value)];
+    stats.replaceChildren(...workoutLines(session).flatMap(([name, value]) => [el("dt", null, name), el("dd", null, value)]));
+  };
+  pick.addEventListener("change", show);
+  node.append(el("label", "chart-show", tr("workouts.pick", { count: sessions.length }), pick), stats);
+  show();
+  return node;
+}
+
+// ——— Eaten and spent by day: /api/energy days, the same numbers as the calories card ———
+function energyDaysCard(reply, from, until) {
+  const days = Object.entries((reply && reply.days) || {}).filter(([day]) => day >= from && day <= until);
+  const eaten = days.filter(([, row]) => Number.isFinite(row.eaten) && row.food_final).map(([day, row]) => ({ t: Date.parse(day), v: row.eaten, day }));
+  const burned = days.filter(([day, row]) => Number.isFinite(row.burned) && day < today).map(([day, row]) => ({ t: Date.parse(day), v: row.burned, day }));
+  const balance = days.filter(([, row]) => Number.isFinite(row.balance)).map(([day, row]) => ({ t: Date.parse(day), v: row.balance, day }));
+  const node = el("article", "card chart energy-days wide", el("h2", "chart-title-text", tr("energy.daysTitle")));
+  if (!eaten.length && !burned.length) {
+    node.append(el("p", "chart-detail", tr("energy.daysNone")));
+    return node;
+  }
+  node.append(el("p", "chart-source", tr("energy.daysSource")));
+  const plot = el("div", "chart-plot");
+  const legend = el("p", "chart-legend", el("i", "dot burned"), tr("energy.spentRow"), " ", el("i", "dot eaten"), tr("energy.eatenRow"));
+  node.append(legend, plot);
+  let balancePlot = null;
+  if (balance.length) {
+    balancePlot = el("div", "chart-plot");
+    const mean = balance.reduce((total, p) => total + p.v, 0) / balance.length;
+    node.append(el("h3", "energy-head", tr("energy.balanceTitle")), el("p", "chart-detail", tr("energy.balanceDetail", {
+      value: (mean > 0 ? "+" : mean < 0 ? "−" : "") + kcal(Math.abs(mean)), days: tr("energy.completeDays", { count: balance.length }) })), balancePlot);
+  } else {
+    node.append(el("p", "chart-detail", tr("energy.balanceNone")));
+  }
+  const signedKcal = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + kcal(Math.abs(v));
+  requestAnimationFrame(() => {
+    Charts.timeChart(plot, { from: Date.parse(from), to: Date.parse(until), label: tr("energy.daysTitle"),
+      series: [{ name: tr("energy.spentRow"), points: burned, format: kcal, maxGap: 2, area: false },
+        { name: tr("energy.eatenRow"), points: eaten, format: kcal, maxGap: 2, area: false, color: "var(--food)" }] });
+    if (balancePlot) Charts.timeChart(balancePlot, { from: Date.parse(from), to: Date.parse(until), height: 140, label: tr("energy.balanceTitle"),
+      series: [{ points: balance, format: signedKcal, bars: true }] });
+  });
+  return node;
 }
 
 // ——— «Charge», «What is different today», «What goes with …». The numbers come from /api/insights (insights.py);
@@ -657,8 +928,8 @@ function influenceCard(data) {
 // ——— «Charts»: groups of chart cards over a chosen period, with the day at a glance on top ———
 const CHART_GROUPS = {
   main: ["recovery_score", "readiness_score", "body_battery", "sleep_minutes", "resting_hr", "hrv_rmssd", "steps", "weight"],
-  sleep: ["sleep_minutes", "sleep_score", "sleep_performance", "sleep_need", "bedtime", "respiratory_rate", "hrv_night", "lowest_hr_night",
-    "hr_night_avg", "skin_temp_deviation", "skin_temp", "spo2"],
+  sleep: ["sleep_minutes", "sleep_score", "sleep_performance", "sleep_need", "sleep_deep", "sleep_rem", "sleep_light", "sleep_awake",
+    "sleep_efficiency", "bedtime", "respiratory_rate", "hrv_night", "lowest_hr_night", "hr_night_avg", "skin_temp_deviation", "skin_temp", "spo2"],
   heart: ["resting_hr", "lowest_hr_night", "hr_avg", "hrv_rmssd", "hrv_sdnn", "hrv_night", "spo2", "recovery_score", "readiness_score", "body_battery"],
   activity: ["steps", "active_kcal", "strain", "workout_strain", "activity_score", "total_kcal"],
   calories: ["eaten_kcal", "total_kcal", "active_kcal", "basal_kcal", "target_kcal", "protein_g", "fat_g", "fiber_g"],
@@ -667,10 +938,11 @@ const PERIODS = [7, 30, 90, 365, 0];
 const chartState = { group: "main", days: 30, chosen: {} };
 const seriesCache = new Map();
 
+// A period's series comes with the four weeks before it, for the usual median of a chosen day.
 function seriesFor(metric, days) {
   const key = `${metric}:${days}`;
   if (!seriesCache.has(key)) {
-    seriesCache.set(key, readJSON(`/api/series?metric=${encodeURIComponent(metric)}&days=${days || 3650}`).catch(() => ({ rows: [] })));
+    seriesCache.set(key, readJSON(`/api/series?metric=${encodeURIComponent(metric)}&days=${days ? days + 28 : 3650}`).catch(() => ({ rows: [] })));
   }
   return seriesCache.get(key);
 }
@@ -690,7 +962,7 @@ function chartCard(card, rows, from, until) {
       open: unfinished(row) }));
   const title = el("button", "chart-title", card.label);
   title.type = "button";
-  title.addEventListener("click", () => openDetail(card));
+  title.addEventListener("click", () => openDetail(card, chartState.chosen[card.metric] || null));
   const sourceLine = el("p", "chart-source", card.source);
   node.append(title, sourceLine);
   if (!points.length) {
@@ -724,30 +996,41 @@ function chartCard(card, rows, from, until) {
       sourceLine.textContent = point.source;
       value.textContent = format(point.v);
       detail.textContent = fullDay(point.day);
-      context.textContent = "";
+      const usual = usualBefore(rows, point.day, point.source);
+      context.textContent = usual ? tr("charts.usualBefore", { value: format(usual.value), count: usual.days }) : "";
     }
     context.hidden = !context.textContent;
     draw(point ? point.t : null);
   };
   const draw = (selected) => Charts.timeChart(plot, { from: Date.parse(from), to: Date.parse(until), selected,
     label: tr("charts.chartLabel", { title: card.label }), yFormat: axisFormat(card),
-    series: [{ points, format, maxGap: 4 }], onPoint: (p) => show(p.day === chartState.chosen[card.metric] ? "" : p.day) });
+    average: sum.days > 2 ? { value: sum.value, label: tr("charts.averageLine", { value: format(sum.value) }) } : null,
+    series: [{ points, format, maxGap: 4 }], onPoint: (p) => show(p.day === chartState.chosen[card.metric] ? "" : p.day),
+    onOpen: (p) => openDetail(card, p.day) });
   pick.addEventListener("change", () => show(pick.value));
-  node.append(value, detail, context, plot, dates, label);
+  const more = el("button", "linkish chart-more", tr("charts.more"));
+  more.type = "button";
+  more.addEventListener("click", () => openDetail(card, chartState.chosen[card.metric] || null));
+  node.append(value, detail, context, plot, dates, el("div", "chart-foot", label, more));
   node.dataset.pending = chartState.chosen[card.metric] || "";
   node.show = show;
   return node;
 }
 
-function groupExtras(group, cards) {
+function groupExtras(group, cards, from, until, extra) {
   if (group === "main") {
     const pulse = pulseCard(cards), energy = energyCard(energyData);
-    return [todayCard(todayModel(cards, energyData), morningNotes(insightData)), journalCard(insightData),
-      pulse || energy ? el("div", pulse && energy ? "hero two wide" : "hero wide", pulse, energy) : null, insightCard(insightData)];
+    return [todayCard(todayModel(cards, energyData), morningNotes(insightData)), weekCard(storyData), journalCard(insightData),
+      pulse || energy ? el("div", pulse && energy ? "hero two wide" : "hero wide", pulse, energy) : null, insightCard(insightData),
+      monthsCard(storyData)];
   }
   if (group === "sleep") return [influenceCard(insightData)];
   if (group === "heart") { const pulse = pulseCard(cards); return [pulse ? el("div", "hero wide", pulse) : null]; }
-  if (group === "calories") { const energy = energyCard(energyData); return [energy ? el("div", "hero wide", energy) : null]; }
+  if (group === "activity") return [workoutsCard(extra)];
+  if (group === "calories") {
+    const energy = energyCard(energyData);
+    return [energy ? el("div", "hero wide", energy) : null, energyDaysCard(energyData, from, until)];
+  }
   return [];
 }
 
@@ -786,13 +1069,14 @@ async function renderCharts() {
     return;
   }
   const keys = CHART_GROUPS[group].filter((key) => cards[key]);
-  const replies = await Promise.all(keys.map((key) => seriesFor(key, chartState.days)));
+  const [extra, ...replies] = await Promise.all([group === "activity" ? workoutsFor(chartState.days) : null,
+    ...keys.map((key) => seriesFor(key, chartState.days))]);
   if (drawing !== chartsDrawing) return; // a newer drawing started while the series were read
   const until = today;
   let from = chartState.days ? addDays(today, -(chartState.days - 1)) : null;
   if (!from) from = replies.flatMap((reply) => (reply.rows || []).map((row) => row.day)).filter(Boolean).sort()[0] || addDays(today, -29);
   const range = el("p", "range", `${fullDay(from)} — ${fullDay(until)}`);
-  const grid = el("div", "charts", ...groupExtras(group, cards).filter(Boolean),
+  const grid = el("div", "charts", ...groupExtras(group, cards, from, until, extra).filter(Boolean),
     ...keys.map((key, i) => chartCard(cards[key], replies[i].rows || [], from, until)));
   if (!grid.children.length) grid.append(el("p", "card-detail", tr("charts.emptyGroup")));
   parts.push(range, grid);
@@ -963,17 +1247,20 @@ async function chooseLanguage(code) {
   todayJSON = connectJSON = recordsJSON = "";
   seriesCache.clear();
   historyCache.clear();
+  workoutsCache.clear();
   await loadData();
   route();
 }
 
 // ——— Loading and routing ———
 async function loadData() {
-  const [data, energy, insights, journal] = await Promise.all([readJSON("/api/summary"),
-    readJSON("/api/energy").catch(() => null), readJSON("/api/insights").catch(() => null), readJSON("/api/journal").catch(() => null)]);
-  const text = JSON.stringify([data.cards, data.sources, data.today, data.food_field, data.profile, data.language, energy, insights, journal]);
+  const [data, energy, insights, journal, story] = await Promise.all([readJSON("/api/summary"),
+    readJSON("/api/energy").catch(() => null), readJSON("/api/insights").catch(() => null), readJSON("/api/journal").catch(() => null),
+    readJSON("/api/story").catch(() => null)]);
+  const text = JSON.stringify([data.cards, data.sources, data.today, data.food_field, data.profile, data.language, energy, insights, journal, story]);
   if (text === todayJSON) return false;
-  if (todayJSON) { seriesCache.clear(); historyCache.clear(); }
+  if (todayJSON) { seriesCache.clear(); historyCache.clear(); workoutsCache.clear(); }
+  storyData = story;
   todayJSON = text;
   summaryData = data;
   energyData = energy;

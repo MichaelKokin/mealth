@@ -170,6 +170,35 @@ class PageScriptTests(unittest.TestCase):
         self.assertEqual(self.run_page("[Charts.periodSummary([4, 8, 6]), Charts.median([3, 1, 2]), Charts.periodSummary([])]"),
                          [{"value": 6, "days": 3, "low": 4, "high": 8}, 2, {"value": None, "days": 0, "low": None, "high": None}])
 
+    def test_the_detail_sums_up_a_stretch_and_a_day_is_compared_with_its_own_four_weeks(self):
+        rows = ("[{day: '2026-12-01', value: 5, source: 'Oura'}, {day: '2026-12-02', value: 9, source: 'Oura'},"
+                " {day: '2026-12-03', value: 7, source: 'Oura'}, {day: '2026-12-04', value: 100, source: 'Oura', note: 'day not over'}]")
+        stats = self.run_page(f"(() => {{ const s = detailStats({rows}, '2026-12-01', '2026-12-04', true);"
+                              " return [s.days, s.leftOut, s.mean, s.median, s.low.day, s.high.day, s.last.value]; })()")
+        self.assertEqual(stats, [3, 1, 7, 7, "2026-12-01", "2026-12-02", 100])
+        self.assertIsNone(self.run_page(f"detailStats({rows}, '2027-01-01', '2027-01-31', false)"))
+        week = ("Array.from({length: 10}, (_, i) => ({day: addDays('2026-11-20', i), value: i, source: i % 2 ? 'Oura' : 'WHOOP'}))"
+                ".concat(Array.from({length: 7}, (_, i) => ({day: addDays('2026-11-01', i), value: 50, source: 'Oura'})))")
+        self.assertEqual(self.run_page(f"[usualBefore({week}, '2026-11-30', 'Oura'), usualBefore({week}, '2026-11-30', 'WHOOP')]"),
+                         [{"value": 50, "days": 11}, None])  # 1 November is the 29th day before: left out
+
+    def test_workout_and_story_words_exist_in_every_language_and_an_unknown_sport_keeps_its_name(self):
+        out = self.run_page("['en', 'ru', 'es'].map((code) => (use(code), [sportName('running'), sportName('kite_surfing'), sportName(null),"
+                            " tr('workouts.count', {count: 3}), tr('story.weekTitle'), tr('detail.median'), tr('day.before'),"
+                            " tr('energy.daysTitle'), tr('metrics.sleep_deep')]))")
+        self.assertEqual([row[0] for row in out], ["Running", "Бег", "Correr"])
+        self.assertTrue(all(row[1] == "Kite surfing" for row in out))
+        self.assertEqual(out[1][3], "тренировки")
+        for row in out:
+            self.assertFalse(any(word.startswith(("workouts.", "story.", "detail.", "day.", "energy.", "metrics.")) for word in row), row)
+        advice = {"ru": ("стоит", "лучше", "советуем", "рекоменд", "норм"), "en": ("should", "better", "recommend", r"\bnormal\b"),
+                  "es": ("debería", "mejor", "recomend", r"\bnormal\b")}
+        for code, banned in advice.items():
+            text = self.run_page(f"(use('{code}'), JSON.stringify([words.story, words.workouts, words.detail, words.day, words.charts,"
+                                 " words.energy.workoutsPart, words.energy.daysNone, words.energy.balanceDetail]))").lower()
+            for word in banned:
+                self.assertIsNone(re.search(word, text), (code, word))
+
     def test_every_section_has_a_name_in_every_language_and_old_links_still_open(self):
         out = self.run_page("[VIEWS, LEGACY, ['en', 'ru', 'es'].map((code) => (use(code), VIEWS.map((view) => tr(`nav.${view}`))))]")
         views, legacy, names = out

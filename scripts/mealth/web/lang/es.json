@@ -114,7 +114,17 @@
   "protein_g": "Proteína",
   "fat_g": "Grasa",
   "fiber_g": "Fibra",
-  "target_kcal": "Objetivo de comida"
+  "target_kcal": "Objetivo de comida",
+  "sleep_deep": "Sueño profundo",
+  "sleep_rem": "Sueño REM",
+  "sleep_light": "Sueño ligero",
+  "sleep_awake": "Despierto en la cama",
+  "sleep_efficiency": "Eficiencia del sueño",
+  "workout_minutes": "Tiempo de entrenamiento",
+  "workout_kcal": "Energía del entrenamiento",
+  "workout_hr_avg": "Pulso medio del entrenamiento",
+  "workout_hr_max": "Pulso máximo del entrenamiento",
+  "workout_km": "Distancia del entrenamiento"
  },
  "groups": {
   "body": "Cuerpo",
@@ -277,7 +287,14 @@
   "perWeek": "{value} a la semana",
   "noChange": "sin cambios",
   "howKg": "Un kilogramo de peso equivale ahora a ≈ {kcal}: con {fat} de grasa, alrededor del {share}% del peso perdido es grasa (regla de Forbes, Hall 2008).",
-  "factor": "Repartidas por días según {device}: el propio dispositivo contó {own} al día, así que cada uno de sus días se multiplica por {factor}."
+  "factor": "Repartidas por días según {device}: el propio dispositivo contó {own} al día, así que cada uno de sus días se multiplica por {factor}.",
+  "workoutsPart": "Del gasto: los entrenamientos que registró {device} ≈ {value} al día, el resto del día {rest}.",
+  "daysTitle": "Comido y gastado por día",
+  "daysSource": "Comido — días completos del diario; gastado — las mismas cifras que la tarjeta de calorías",
+  "daysNone": "Aún no hay nada que dibujar: lo comido viene del diario de comidas o de una app de comida en Apple Health, lo gastado de un dispositivo que cuenta la energía de todo el día (Oura, WHOOP, Garmin, Apple Watch).",
+  "balanceTitle": "Balance por día",
+  "balanceDetail": "media de {value} al día en {days}; bajo cero es un déficit",
+  "balanceNone": "Aún no hay un día con el total de comida completo y la energía gastada."
  },
  "insights": {
   "charge": "Carga",
@@ -499,7 +516,7 @@
  },
  "charts": {
   "title": "Gráficos",
-  "lede": "Los números principales en una página: sueño, corazón, movimiento y comida. El número grande es la media del periodo elegido. Pasa el puntero por un gráfico para ver un día; pulsa una tarjeta para ver cada valor con su fuente.",
+  "lede": "Las cifras principales en una página: sueño, corazón, movimiento y comida. La cifra grande es la media del periodo elegido. Pasa el puntero por un gráfico para ver un día, pulsa para fijarlo; doble clic, Enter o «Todos los valores» abren toda su historia.",
   "groups": {
    "main": "Principal",
    "sleep": "Sueño",
@@ -538,7 +555,10 @@
   "optAverage": "Media {period}",
   "optTotal": "Total {period}",
   "chartLabel": "{title} por fecha",
-  "emptyGroup": "Todavía no hay números en este grupo. La página Agente muestra qué fuente los añade."
+  "emptyGroup": "Todavía no hay números en este grupo. La página Agente muestra qué fuente los añade.",
+  "usualBefore": "Tu mediana de las 4 semanas anteriores: {value} ({count} días con datos)",
+  "averageLine": "media {value}",
+  "more": "Todos los valores ›"
  },
  "about": {
   "kicker": "Sobre mí",
@@ -774,7 +794,7 @@
      "why": "Tu propia app da claves solo para tus datos."
     },
     {
-     "do": "Crea una aplicación nueva y rellena los campos con los valores de abajo (omite los que el formulario no tenga). Scopes: marca daily, heartrate y spo2; MEALTH pide los tres y luego puedes desmarcar alguno en la pantalla de consentimiento. Acepta el acuerdo de la API de Oura → crear.",
+     "do": "Crea una aplicación nueva y rellena los campos con los valores de abajo (omite los que el formulario no tenga). Scopes: marca daily, heartrate, spo2 y workout; MEALTH pide los cuatro y luego puedes desmarcar alguno en la pantalla de consentimiento. Acepta el acuerdo de la API de Oura → crear.",
      "why": "La dirección de redirección debe coincidir exactamente o Oura la rechaza."
     },
     {
@@ -788,7 +808,7 @@
    "pitfalls": [
     "Sin suscripción → la API responde 403. Compruébalo en la app de Oura: perfil → Membership.",
     "El formulario rechaza http://localhost → escribe {redirect_https} y conecta con --paste --redirect {redirect_https}: después de Allow copia en Terminal la dirección de la página de error.",
-    "Si el formulario activa menos scopes de los que pide MEALTH, Oura se niega. Activa daily, heartrate y spo2.",
+    "Si el formulario activa menos scopes de los que pide MEALTH, Oura se niega. Activa daily, heartrate, spo2 y workout.",
     "Puedes desmarcar scopes en la pantalla de consentimiento; MEALTH se salta entonces esos datos.",
     "El sueño llega a la API después de abrir la app de Oura por la mañana.",
     "El antiguo cloud.ouraring.com/oauth/applications solo edita apps viejas; las nuevas se crean en developer.ouraring.com. Oura no publica las etiquetas de los campos del formulario nuevo.",
@@ -968,5 +988,96 @@
   "errorTitle": "MEALTH no pudo abrir su página",
   "portTaken": "El puerto {port} lo usa otro programa, no MEALTH. Pon un \"port\" libre en mealth.json o pídeselo al agente.",
   "serverFailed": "La página no arrancó. Lo que dijo está en {log}; pide al agente que lo mire."
+ },
+ "detail": {
+  "lede": "{period} · un punto o una fecha abren el día entero",
+  "average": "Media",
+  "median": "Mediana",
+  "lowest": "Mínimo",
+  "highest": "Máximo",
+  "latest": "Último",
+  "usual": "4 semanas antes",
+  "hint": "«4 semanas antes» es la mediana de la misma fuente en los 28 días anteriores a ese día, si al menos 7 tienen datos.",
+  "averageLine": "media {value}"
+ },
+ "day": {
+  "before": "← Día anterior",
+  "after": "Día siguiente →",
+  "none": "No hay cifras de este día.",
+  "notRead": "No se pudo leer este día.",
+  "lede": "Cada cifra de este día de la fuente que muestran los gráficos, junto a tu mediana de los 28 días anteriores.",
+  "usual": "lo habitual: {value}",
+  "noUsual": "menos de 7 días antes para comparar",
+  "others": {
+   "one": "+{count} fuente más",
+   "many": "+{count} de fuentes más",
+   "other": "+{count} fuentes más"
+  }
+ },
+ "story": {
+  "weekTitle": "Esta semana frente a la anterior",
+  "weekSource": "{now} frente a {before} · solo días completos, hoy no cuenta",
+  "same": "sin cambios",
+  "weekBefore": "semana anterior: {value}",
+  "weekDays": "días con datos: {now} y {before}",
+  "weekNote": "Medias de tus propios días, una fuente por cifra, al menos 4 días en cada semana. Un cambio es solo un cambio: no dice nada de su causa.",
+  "monthsTitle": "Mes a mes",
+  "monthsSource": "La mediana de cada mes natural, una fuente por cifra; un mes cuenta desde 3 días con datos",
+  "monthOpen": "mes sin terminar",
+  "monthsFrom": "{change} desde {month} ({value})",
+  "monthsSame": "como en {month}",
+  "monthsNote": "El primer y el último mes de la misma fuente. Al pulsar se abre toda la historia.",
+  "monthDays": {
+   "one": "{count} día con datos",
+   "many": "{count} de días con datos",
+   "other": "{count} días con datos"
+  }
+ },
+ "workouts": {
+  "title": "Entrenamientos",
+  "none": "Aún no hay entrenamientos. Llegan de WHOOP, Oura o una exportación de Apple Health (Apple Watch, Garmin, Strava y otras apps que guardan entrenamientos allí).",
+  "others": "también los registró {list}, no se cuentan dos veces",
+  "count": {
+   "one": "entrenamiento",
+   "many": "de entrenamientos",
+   "other": "entrenamientos"
+  },
+  "period": "{period} · en {days}",
+  "totalTime": "{value} en total",
+  "weeksMinutes": "Minutos por semana",
+  "weeksCount": "Entrenamientos por semana",
+  "weekOf": "semana del {day}",
+  "weekOpen": "semana sin terminar",
+  "noneInPeriod": "No hay entrenamientos en este periodo.",
+  "pick": {
+   "one": "Entrenamiento",
+   "many": "Entrenamiento, uno de {count}",
+   "other": "Entrenamiento, uno de {count}"
+  },
+  "minutes": "Duración",
+  "kcal": "Energía",
+  "km": "Distancia",
+  "hrAvg": "Pulso medio",
+  "hrMax": "Pulso máximo",
+  "strain": "Esfuerzo",
+  "unnamed": "Entrenamiento",
+  "sports": {
+   "running": "Correr",
+   "walking": "Caminar",
+   "cycling": "Bicicleta",
+   "swimming": "Natación",
+   "strength": "Fuerza",
+   "hiit": "Entrenamiento por intervalos",
+   "yoga": "Yoga",
+   "hiking": "Senderismo",
+   "rowing": "Remo",
+   "tennis": "Tenis",
+   "soccer": "Fútbol",
+   "functional_fitness": "Entrenamiento funcional",
+   "pilates": "Pilates",
+   "dance": "Baile",
+   "elliptical": "Elíptica",
+   "activity": "Actividad"
+  }
  }
 }

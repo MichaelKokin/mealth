@@ -45,10 +45,10 @@ From a dashboard that ran on this API daily for weeks (late 2026), and https://d
 | Record | Field → metric |
 | --- | --- |
 | recovery `score` | `recovery_score`, `resting_heart_rate` → `resting_hr`, `hrv_rmssd_milli` → `hrv_rmssd` (ms), `spo2_percentage` → `spo2`, `skin_temp_celsius` → `skin_temp` |
-| sleep `score.stage_summary` | light + REM + slow-wave milliseconds → `sleep_minutes`; `respiratory_rate`; `sleep_performance_percentage` → `sleep_performance` |
+| sleep `score.stage_summary` | light + REM + slow-wave milliseconds → `sleep_minutes`; each of them and awake → `sleep_light`, `sleep_rem`, `sleep_deep`, `sleep_awake`; `respiratory_rate`; `sleep_performance_percentage` → `sleep_performance`; `sleep_efficiency_percentage` → `sleep_efficiency` |
 | sleep `score.sleep_needed` | `baseline_milli` + `need_from_sleep_debt_milli` + `need_from_recent_strain_milli` + `need_from_recent_nap_milli` → `sleep_need` (min) |
 | sleep `start` | → `bedtime` (unit `clock`) |
 | cycle `score` | `strain`; finished `kilojoule` → `total_kcal` |
-| workout `score` | `strain` → `workout_strain`, at the workout's `end`, with `sport_name` in the note |
+| workout `score` | at the workout's `end`, with `sport_name` in the note: `strain` → `workout_strain`; `end − start` → `workout_minutes`; `kilojoule` → `workout_kcal`; `average_heart_rate`, `max_heart_rate` → `workout_hr_avg`, `workout_hr_max`; `distance_meter` → `workout_km` |
 
 The morning cards use all of these ([insights.md](insights.md)); a workout from strain 8 counts there as training.

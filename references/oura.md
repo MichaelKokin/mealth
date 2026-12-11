@@ -18,7 +18,8 @@ spec behind https://cloud.ouraring.com/v2/docs) and https://cloud.ouraring.com/d
   says how many seconds to wait.
 - Sleep syncs when the person opens the Oura app; activity and stress may sync in the background.
 - Scopes: `email`, `personal`, `daily`, `heartrate`, `workout`, `tag`, `session`, `spo2`, `heart_health`.
-  MEALTH asks only for `daily heartrate spo2`. The person can untick any of them; MEALTH then skips that collection.
+  MEALTH asks only for `daily heartrate spo2 workout`. The person can untick any of them; MEALTH then skips that collection
+  (an Oura connection made before `workout` was asked for keeps working without workouts; connect again to add them).
 
 ## Connect (the person, about 5 minutes)
 
@@ -40,10 +41,11 @@ Revoke: Oura account → connected apps, or delete the application; delete «MEA
 | Collection | Field → metric |
 | --- | --- |
 | `daily_sleep` | `score` → `sleep_score` |
-| `sleep` (main period of the day: `type` `long_sleep`, else the longest; `deleted` and `rest` skipped) | `total_sleep_duration` s → `sleep_minutes`; `average_hrv` → `hrv_night`; `lowest_heart_rate` → `lowest_hr_night`; `average_heart_rate` → `hr_night_avg`; `average_breath` → `respiratory_rate`; time = `bedtime_end`; `bedtime_start` → `bedtime` (local clock in hours, 24+ after midnight, time = the onset) |
+| `sleep` (main period of the day: `type` `long_sleep`, else the longest; `deleted` and `rest` skipped) | `total_sleep_duration` s → `sleep_minutes`; `average_hrv` → `hrv_night`; `lowest_heart_rate` → `lowest_hr_night`; `average_heart_rate` → `hr_night_avg`; `average_breath` → `respiratory_rate`; `deep_sleep_duration`, `rem_sleep_duration`, `light_sleep_duration`, `awake_time` s → `sleep_deep`, `sleep_rem`, `sleep_light`, `sleep_awake` min; `efficiency` → `sleep_efficiency`; time = `bedtime_end`; `bedtime_start` → `bedtime` (local clock in hours, 24+ after midnight, time = the onset) |
 | `daily_readiness` | `score` → `readiness_score`; `temperature_deviation` °C → `skin_temp_deviation` |
 | `daily_activity` | `steps`; `active_calories` → `active_kcal`; `total_calories` → `total_kcal`; `score` → `activity_score` |
 | `daily_spo2` | `spo2_percentage.average` → `spo2` |
+| `workout` | at `end_datetime`, with `activity` in the note: minutes from `start_datetime` → `workout_minutes`; `calories` → `workout_kcal`; `distance` m → `workout_km` |
 | `heartrate` (last 6 hours) | latest `bpm` → `hr_latest` with its `timestamp` and `source` |
 
 Every collection takes `start_date`/`end_date` (`heartrate` takes `start_datetime`/`end_datetime`) and pages with
@@ -54,7 +56,7 @@ load, and the person's median sleep (Oura's API gives no sleep need). Late train
 training intensity from Oura. Check the `bedtime` card against the Oura app once when connecting.
 
 Other documented collections, not mapped yet: `daily_stress`, `daily_resilience`, `daily_cardiovascular_age`,
-`vO2_max`, `workout`, `session`, `sleep_time`, `tag`, `enhanced_tag`, `rest_mode_period`, `ring_configuration`,
+`vO2_max`, `session`, `sleep_time`, `tag`, `enhanced_tag`, `rest_mode_period`, `ring_configuration`,
 `ring_battery_level`, `personal_info`. Map one only if the person wants it, with a test.
 
 ## Through Apple Health instead
