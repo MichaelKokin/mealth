@@ -28,7 +28,8 @@ from . import labs_parse
 
 SUFFIXES = (".pdf", ".png", ".jpg", ".jpeg", ".heic", ".heif", ".tif", ".tiff", ".webp")
 SWIFT = Path(__file__).resolve().parent / "lab_read.swift"
-FIELDS = ("name", "value", "op", "printed", "unit", "low", "high", "low_open", "high_open", "reference", "analyte", "flag")
+FIELDS = ("name", "kind", "text", "value", "op", "printed", "unit", "low", "high", "low_open", "high_open", "reference",
+          "analyte", "flag")
 EMPTY = {"version": 1, "files": {}, "results": [], "queue": [], "skipped": []}
 
 
@@ -216,7 +217,7 @@ def result(fields: dict, day, lab, file, page, line, read_by: str, confirmed: bo
     row = {key: fields[key] for key in FIELDS if fields.get(key) is not None}
     if not row.get("analyte"):
         row["analyte"] = labs_parse.analyte(row.get("name") or "")
-    row.update(id=short_id(file, page, line or "", row.get("name"), row.get("value"), day), date=day, lab=lab, file=file, page=page,
+    row.update(id=short_id(file, page, line or "", row.get("name"), row.get("value", row.get("text")), day), date=day, lab=lab, file=file, page=page,
                line=line, read_by=read_by, confirmed=confirmed, fixed=fixed)
     return {key: value for key, value in row.items() if value is not None}
 
@@ -230,10 +231,15 @@ def clean(values: dict, today: date) -> dict:
     if not name or len(name) > 80:
         raise ValueError("name")
     out["name"] = name
+    raw = values.get("value") if values.get("value") not in (None, "") else values.get("text")
     try:
-        out["value"] = float(str(values.get("value")).replace(",", "."))
+        out["value"] = float(str(raw).replace(",", "."))
     except (TypeError, ValueError):
-        raise ValueError("value") from None
+        # A result in words: a word the parser knows («Negative», «++»), or any short text on a row read as words.
+        text = str(raw or "").strip()
+        if not text or len(text) > 40 or not (labs_parse.word_kind(text) or values.get("kind") == "text"):
+            raise ValueError("value") from None
+        out.update(kind="text", text=text, value=None)
     if values.get("op") in ("<", ">", "<=", ">="):
         out["op"] = values["op"]
     unit = str(values.get("unit") or "").strip()
@@ -260,6 +266,15 @@ def clean(values: dict, today: date) -> dict:
     out["date"] = day
     key = values.get("analyte")
     out["analyte"] = key if key in labs_parse.ANALYTES else labs_parse.analyte(name)
+    if out.get("kind") == "text":
+        for side in ("low", "high", "low_open", "high_open"):
+            out.pop(side, None)
+        if values.get("reference"):
+            out["reference"] = str(values["reference"])[:40]
+        if values.get("flag"):
+            out["flag"] = str(values["flag"])[:12]
+        out["printed"] = out["text"]
+        return {key: value for key, value in out.items() if value is not None}
     if out["analyte"] and labs_parse.to_main(out["analyte"], out["value"], unit) is None:
         out["analyte"] = None  # a unit this test cannot be converted from: kept as its own series, by its printed name
     if values.get("reference"):
@@ -334,10 +349,16 @@ def review(config, item_id: str, action: str, values: dict | None = None, demo: 
 def enriched(row: dict) -> dict:
     """A result with its place against the lab's range and, where the unit allows, the value in the test's main unit."""
     out = dict(row)
+    key = row.get("analyte")
+    known = key in labs_parse.ANALYTES
+    if row.get("kind") == "text":
+        out["status"] = labs_parse.text_status(row.get("text"), row.get("reference"), row.get("flag"))
+        out.update(series=key if known else "name:" + labs_parse.fold(row.get("name") or ""),
+                   group=labs_parse.ANALYTES[key][0] if known else "other", main=None, main_unit="", main_low=None, main_high=None)
+        return out
     out["status"] = labs_parse.status(row.get("value"), row.get("op"), row.get("low"), row.get("high"),
                                       row.get("low_open", False), row.get("high_open", False))
-    key = row.get("analyte")
-    if key in labs_parse.ANALYTES:
+    if known:
         main = labs_parse.to_main(key, row.get("value"), row.get("unit") or "")
         if main is not None:
             group, unit, _, _ = labs_parse.ANALYTES[key]
@@ -347,6 +368,136 @@ def enriched(row: dict) -> dict:
             return out
     out.update(series="name:" + labs_parse.fold(row.get("name") or "") + "|" + labs_parse.unit_key(row.get("unit") or ""),
                group="other", main=row.get("value"), main_unit=row.get("unit") or "", main_low=row.get("low"), main_high=row.get("high"))
+    return out
+
+
+# ---------- what changed on one date: against the previous result of the same lab ----------
+
+OUTSIDE = ("high", "low", "marked", "differs")
+
+
+def _same(a, b) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(a - b) <= 1e-6 * max(1.0, abs(a), abs(b))
+
+
+def _issue(row: dict, prior: dict) -> str | None:
+    """Why an earlier result cannot be set against this one, or None when it can: another lab, no number with a range,
+    another range."""
+    lab, old = labs_parse.fold(row.get("lab") or ""), labs_parse.fold(prior.get("lab") or "")
+    if not lab or lab != old:
+        return "lab"
+    if not _numeric(prior):
+        return "numeric"
+    if not (_same(row.get("main_low"), prior.get("main_low")) and _same(row.get("main_high"), prior.get("main_high"))
+            and bool(row.get("low_open")) == bool(prior.get("low_open")) and bool(row.get("high_open")) == bool(prior.get("high_open"))):
+        return "range"
+    return None
+
+
+def _numeric(row: dict) -> bool:
+    return (row.get("kind") != "text" and not row.get("op") and isinstance(row.get("main"), (int, float))
+            and (row.get("main_low") is not None or row.get("main_high") is not None) and row.get("status") in ("in", "high", "low"))
+
+
+def _direction(current: dict, previous: dict) -> tuple:
+    """(direction, reason): «further», «closer» or None, and the reason the page names."""
+    now, before = current["status"], previous["status"]
+    if now == "in":
+        return (None, "bothIn") if before == "in" else ("closer", "back")
+    if before == "in":
+        return "further", "left"
+    if before != now:
+        return None, "crossed"
+    if _same(current["main"], previous["main"]):
+        return None, "same"
+    closer = current["main"] < previous["main"] if now == "high" else current["main"] > previous["main"]
+    return ("closer", "closer") if closer else ("further", "further")
+
+
+def changes(results: list, day: str) -> list:
+    """One item per test with a result on `day`: {series, id, previous, direction, reason, attention, others}.
+    The previous result counts only from the same lab, as a number with the same range; else the reason says why not."""
+    series = {}
+    for row in results:
+        series.setdefault(row["series"], []).append(row)
+    items = []
+    for key, rows in series.items():
+        rows = sorted((row for row in rows if row.get("date") and row["date"] <= day), key=lambda row: row["date"])
+        today = [row for row in rows if row["date"] == day]
+        if not today:
+            continue
+        current = next((row for row in today if row["status"] in OUTSIDE), today[0])
+        item = {"series": key, "id": current["id"], "previous": None, "direction": None, "reason": "",
+                "attention": current["status"] in OUTSIDE, "others": [row["id"] for row in today if row is not current]}
+        items.append(item)
+        earlier = [row for row in rows if row["date"] < day]
+        if len(today) > 1:
+            item["reason"] = "several"
+        elif not earlier:
+            item["reason"] = "first"
+        elif not _numeric(current):
+            item["reason"] = "noRange"
+        else:
+            issues = set()
+            for prior in reversed(earlier):
+                issue = _issue(current, prior)
+                if issue:
+                    issues.add(issue)
+                    continue
+                item["previous"] = prior["id"]
+                item["direction"], item["reason"] = _direction(current, prior)
+                item["change"] = (current["main"] - prior["main"]) / abs(prior["main"]) if prior["main"] else None
+                break
+            else:
+                item["reason"] = issues.pop() if len(issues) == 1 else "none"
+    return sorted(items, key=lambda item: item["series"])
+
+
+# Topics for the doctor: tests of one system together (the lipid profile, the liver enzymes), the most important first.
+WEIGHT = {"left": 5, "further": 4, "crossed": 3, "same": 3, "closer": 2, "back": 1}
+
+
+def topics(items: list, results_by_id: dict) -> dict:
+    """{primary: [two topics], secondary: [the rest]}; a topic: {system, items, state, weight}. Only numbers and the
+    lab's ranges decide: a test outside its range, or one that moved away from it or back to it."""
+    chosen = {}
+    for item in items:
+        row = results_by_id[item["id"]]
+        weight = WEIGHT.get(item["reason"]) if item["previous"] else None
+        if weight is None:
+            weight = 3 if item["attention"] else 0
+        if item["direction"] == "closer" and item["reason"] == "back":
+            weight = 1
+        if not weight:
+            continue
+        system = row.get("group") or "other"
+        key = system if system != "other" else "other:" + item["series"]
+        topic = chosen.setdefault(key, {"system": system, "items": [], "weight": 0})
+        topic["items"].append({**item, "weight": weight})
+        topic["weight"] = max(topic["weight"], weight)
+    ordered = []
+    for topic in chosen.values():
+        topic["items"].sort(key=lambda item: -item["weight"])
+        best = topic["items"][0]["weight"]
+        topic["state"] = "further" if best >= 4 else "outside" if best == 3 else "closer" if best == 2 else "back"
+        topic["score"] = topic["weight"] + 0.1 * len(topic["items"])
+        ordered.append(topic)
+    ordered.sort(key=lambda topic: (-topic["score"], labs_parse.SYSTEMS.index(topic["system"])))
+    for topic in ordered:
+        del topic["score"]
+    return {"primary": ordered[:2], "secondary": ordered[2:]}
+
+
+def days(results: list) -> list:
+    """Every date with results, newest first, with what changed on it and the topics for the doctor."""
+    by_id = {row["id"]: row for row in results}
+    out = []
+    for day in sorted({row["date"] for row in results if row.get("date")}, reverse=True):
+        items = changes(results, day)
+        out.append({"date": day, "labs": sorted({by_id[item["id"]].get("lab") for item in items if by_id[item["id"]].get("lab")}),
+                    "items": items, "topics": topics(items, by_id)})
     return out
 
 
@@ -364,7 +515,8 @@ def summary(config, demo: bool = False) -> dict:
     results = sorted((enriched(row) for row in data["results"]), key=lambda row: (row.get("date") or "", row.get("file"), row.get("page", 0)))
     queue = sorted(data["queue"], key=lambda row: (row["file"], row["page"], row.get("added", "")))
     return {"folder": str(base), "exists": base.is_dir(), "files": sorted(files, key=lambda f: f["name"]), "results": results,
-            "queue": queue, "groups": list(labs_parse.GROUPS), "reader": READER.get(path_for(config, demo), {"running": False})}
+            "days": days(results), "queue": queue, "groups": list(labs_parse.GROUPS),
+            "medlineplus": labs_parse.MEDLINEPLUS, "reader": READER.get(path_for(config, demo), {"running": False})}
 
 
 # The page's «Read new files» runs the scan in the background; the page asks for /api/labs until it is done.

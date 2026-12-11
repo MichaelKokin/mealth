@@ -214,7 +214,7 @@ class PageScriptTests(unittest.TestCase):
             text = self.run_page(f"(use('{code}'), JSON.stringify(words.labs))").lower()
             for word in banned:
                 self.assertIsNone(re.search(word, text), (code, word))
-            keys = self.run_page(f"(use('{code}'), [tr('labs.discuss.title'), tr('labs.analytes.vitamin_d'), tr('labs.groups.lipids'),"
+            keys = self.run_page(f"(use('{code}'), [tr('labs.topics.title'), tr('labs.change.further'), tr('labs.why.left'), tr('labs.questions.back', {{names: 'x'}}), tr('labs.analytes.vitamin_d'), tr('labs.groups.lipids'),"
                                  " tr('labs.latestCount', {count: 2}), tr('labs.reasons.ocr'), tr('labs.how.model')])")
             self.assertFalse(any(key.startswith("labs.") for key in keys), keys)
 

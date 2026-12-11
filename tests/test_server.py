@@ -139,7 +139,7 @@ class ServerTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.config.records_dir)  # other tests expect no records folder
         self.addCleanup(labs.path_for(self.config).unlink)
         (base / "march.pdf").write_bytes(b"%PDF-1.4 test")
-        text = "Collection date: 2026-03-02\nGlucose    104    mg/dL    70 - 99\nHomocysteine    11.2    umol/L    5.0 - 15.0"
+        text = "Collection date: 2026-03-02\nGlucose    104    mg/dL    70 - 99\nOmega-3 Index    11.2    umol/L    5.0 - 15.0"
         labs.scan(self.config, read=lambda paths: [{"file": str(path), "pages": [{"text": text, "how": "text"}], "error": None}
                                                    for path in paths])
         data = json.loads(self.get("/api/labs")[1])
@@ -152,7 +152,7 @@ class ServerTests(unittest.TestCase):
         status, reply = self.post("/api/labs/review", {"id": item, "action": "fix", "values": {"value": "11.4"}})
         self.assertEqual((status, reply["result"]["value"], reply["result"]["fixed"]), (200, 11.4, True))
         data = json.loads(self.get("/api/labs")[1])
-        self.assertEqual((sorted(row["name"] for row in data["results"]), data["queue"]), (["Glucose", "Homocysteine"], []))
+        self.assertEqual((sorted(row["name"] for row in data["results"]), data["queue"]), (["Glucose", "Omega-3 Index"], []))
         response, body = self.get("/api/labs/file?name=march.pdf")
         self.assertEqual((response.status, response.getheader("Content-Type"), body), (200, "application/pdf", b"%PDF-1.4 test"))
         for name in ("../mealth.json", "/etc/hosts", "", "march.txt"):

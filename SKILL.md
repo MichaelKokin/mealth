@@ -219,7 +219,7 @@ One header with the sections, the live pulse when a strap sends it, and the lang
 | Body | every measurement as a card; a card opens its history with the source of each reading, and how to add one |
 | Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all; main adds this week against the week before and month by month, activity the workouts, calories eaten and spent by day; «All values» opens one chart with average, median, lowest, highest and «4 weeks before», a date opens that whole day |
 | Medical record | what goes in the folder, what will appear, the folder path, and the files already there |
-| Labs | the latest test, «To check» (rows waiting for the person: confirm, fix, skip), results outside the lab's range, changes since the previous test, questions for the doctor, every test by group with its history (a tile opens the trend with the lab's range and the file and page of each value), and the files with how each was read |
+| Labs | the latest test, «To check» (rows waiting for the person: confirm, fix, skip), «What changed» for any test date (further from or closer to the lab's range than the same lab's previous result) with topics for the doctor, results outside the lab's range in the last year, notable changes, every test by system (a tile opens the trend with the lab's range and the file and page of each value), and the files with how each was read |
 | Agent | the sources, their status, steps and the values to copy |
 
 Older links `#today` and `#connect` open «Charts» and «Agent».

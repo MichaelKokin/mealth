@@ -306,7 +306,7 @@ def cmd_demo(args, cfg):
 
 
 def demo_labs_fill(cfg) -> int:
-    """The demo person's three made-up lab reports: real PDF files, read by the same parser, one queued row proposed."""
+    """The demo person's made-up lab reports: real PDF files, read by the same parser, one queued row proposed."""
     import shutil
     from datetime import datetime
 

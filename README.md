@@ -91,7 +91,7 @@ It is built locally and never downloaded, so it is not notarised and needs no Ga
 | Body | every measurement as a card; tap one for its history and the source of each reading |
 | Charts | the day's tiles, this week against the week before, the day journal, food, pulse and calories, then charts by group for 7 days up to all time, month by month, workouts and eaten against spent by day; «All values» opens a chart with its statistics, a date opens every number of that day |
 | Medical record | doctor letters, discharge summaries, imaging reports, vaccinations: the folder they go in and the files found |
-| Labs | lab results read from your PDFs and photos on this Mac: what is outside the lab's range, how each value moved, questions for your doctor; rows the reader was not sure about wait for you to confirm |
+| Labs | lab results read from your PDFs and photos on this Mac: what changed since the same lab's previous test, topics and questions for your doctor, what is outside the lab's range, every test by body system; rows the reader was not sure about wait for you to confirm |
 | Agent | your sources, their status, the next step and the values to copy into vendor forms |
 
 Tell the agent your height and measurements ("178 cm, waist 84") and it adds them with the day and where they come

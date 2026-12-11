@@ -16,87 +16,9 @@ import re
 import unicodedata
 from datetime import date
 
-# key: (group, main unit, {unit: factor or (factor, offset)} — the main unit itself is 1, names in en / ru / es)
-ANALYTES = {
-    "glucose": ("metabolic", "mg/dL", {"mmol/l": 18.016},
-                ("glucose", "fasting glucose", "glucose fasting", "blood glucose", "plasma glucose", "fasting plasma glucose",
-                 "глюкоза", "глюкоза натощак", "глюкоза крови", "глюкоза в крови",
-                 "glucosa", "glucosa basal", "glucemia", "glucemia basal", "glucosa en ayunas")),
-    "hba1c": ("metabolic", "%", {"mmol/mol": (0.09148, 2.152)},
-              ("hba1c", "hemoglobin a1c", "haemoglobin a1c", "glycated hemoglobin", "glycated haemoglobin", "glycohemoglobin",
-               "a1c", "hba1c ngsp", "hba1c ifcc", "гликированный гемоглобин", "гликозилированный гемоглобин",
-               "hemoglobina glicada", "hemoglobina glicosilada", "hemoglobina a1c")),
-    "cholesterol": ("lipids", "mg/dL", {"mmol/l": 38.67},
-                    ("total cholesterol", "cholesterol total", "cholesterol", "общий холестерин", "холестерин общий",
-                     "холестерин", "colesterol total", "colesterol")),
-    "ldl": ("lipids", "mg/dL", {"mmol/l": 38.67},
-            ("ldl", "ldl cholesterol", "ldl c", "cholesterol ldl", "ldl calculated", "холестерин лпнп", "лпнп",
-             "холестерин липопротеинов низкой плотности", "colesterol ldl", "ldl colesterol", "c ldl", "colesterol ldl c")),
-    "hdl": ("lipids", "mg/dL", {"mmol/l": 38.67},
-            ("hdl", "hdl cholesterol", "hdl c", "cholesterol hdl", "холестерин лпвп", "лпвп",
-             "холестерин липопротеинов высокой плотности", "colesterol hdl", "hdl colesterol", "c hdl", "colesterol hdl c")),
-    "triglycerides": ("lipids", "mg/dL", {"mmol/l": 88.57},
-                      ("triglycerides", "triglyceride", "триглицериды", "trigliceridos", "triglicerido")),
-    "creatinine": ("kidney", "mg/dL", {"umol/l": 1 / 88.42},
-                   ("creatinine", "creatinine serum", "креатинин", "creatinina", "creatinina serica")),
-    "egfr": ("kidney", "mL/min/1.73m²", {},
-             ("egfr", "estimated gfr", "gfr", "egfr ckd epi", "скф", "рскф", "скф ckd epi",
-              "filtrado glomerular", "filtrado glomerular estimado", "fge", "tfg", "tfge")),
-    "uric_acid": ("kidney", "mg/dL", {"umol/l": 1 / 59.48},
-                  ("uric acid", "urate", "мочевая кислота", "acido urico")),
-    "alt": ("liver", "U/L", {},
-            ("alt", "alat", "sgpt", "gpt", "alanine aminotransferase", "alt gpt", "gpt alt", "алт", "аланинаминотрансфераза",
-             "alanina aminotransferasa", "transaminasa gpt")),
-    "ast": ("liver", "U/L", {},
-            ("ast", "asat", "sgot", "got", "aspartate aminotransferase", "ast got", "got ast", "аст", "аспартатаминотрансфераза",
-             "aspartato aminotransferasa", "transaminasa got")),
-    "ggt": ("liver", "U/L", {},
-            ("ggt", "gamma gt", "gamma glutamyl transferase", "gamma glutamyltransferase", "ггт", "гамма гт",
-             "гамма глутамилтрансфераза", "gamma glutamil transferasa")),
-    "bilirubin": ("liver", "mg/dL", {"umol/l": 1 / 17.1},
-                  ("total bilirubin", "bilirubin total", "bilirubin", "билирубин общий", "общий билирубин", "билирубин",
-                   "bilirrubina total", "bilirrubina")),
-    "hemoglobin": ("blood", "g/dL", {"g/l": 0.1},
-                   ("hemoglobin", "haemoglobin", "hgb", "hb", "гемоглобин", "hemoglobina")),
-    "hematocrit": ("blood", "%", {"l/l": 100},
-                   ("hematocrit", "haematocrit", "hct", "гематокрит", "hematocrito")),
-    "rbc": ("blood", "10¹²/L", {},
-            ("rbc", "red blood cells", "red blood cell count", "red cell count", "erythrocytes", "эритроциты",
-             "hematies", "eritrocitos", "recuento de hematies")),
-    "wbc": ("blood", "10⁹/L", {},
-            ("wbc", "white blood cells", "white blood cell count", "white cell count", "leukocytes", "leucocytes",
-             "лейкоциты", "leucocitos", "recuento de leucocitos")),
-    "platelets": ("blood", "10⁹/L", {},
-                  ("platelets", "platelet count", "plt", "thrombocytes", "тромбоциты", "plaquetas", "recuento de plaquetas")),
-    "mcv": ("blood", "fL", {"um3": 1},
-            ("mcv", "mean corpuscular volume", "средний объем эритроцита", "vcm", "volumen corpuscular medio")),
-    "ferritin": ("iron", "ng/mL", {"ug/l": 1},
-                 ("ferritin", "ферритин", "ferritina")),
-    "iron": ("iron", "µg/dL", {"umol/l": 5.585},
-             ("iron", "serum iron", "iron serum", "железо", "железо сывороточное", "сывороточное железо", "hierro",
-              "hierro serico")),
-    "vitamin_d": ("vitamins", "ng/mL", {"nmol/l": 1 / 2.496},
-                  ("vitamin d", "vitamin d 25 oh", "25 oh vitamin d", "25 hydroxyvitamin d", "25 hydroxy vitamin d",
-                   "25 oh d", "vitamin d total", "витамин d", "витамин d 25 oh", "25 oh витамин d", "25 гидроксивитамин d",
-                   "25 он витамин d", "vitamina d", "vitamina d 25 oh", "25 oh vitamina d", "25 hidroxivitamina d")),
-    "vitamin_b12": ("vitamins", "pg/mL", {"pmol/l": 1.355},
-                    ("vitamin b12", "b12", "cobalamin", "cyanocobalamin", "витамин b12", "в12", "цианокобаламин",
-                     "vitamina b12", "cobalamina")),
-    "folate": ("vitamins", "ng/mL", {"nmol/l": 1 / 2.266},
-               ("folate", "folic acid", "serum folate", "фолиевая кислота", "фолаты", "acido folico", "folato")),
-    "tsh": ("thyroid", "mIU/L", {"uiu/ml": 1, "mu/l": 1, "uu/ml": 1},
-            ("tsh", "thyrotropin", "thyroid stimulating hormone", "ттг", "тиреотропный гормон", "tirotropina",
-             "hormona estimulante del tiroides")),
-    "free_t4": ("thyroid", "ng/dL", {"pmol/l": 0.0777},
-                ("free t4", "t4 free", "ft4", "free thyroxine", "thyroxine free", "т4 свободный", "свободный т4", "т4 св",
-                 "t4 libre", "tiroxina libre")),
-    "crp": ("inflammation", "mg/L", {"mg/dl": 10},
-            ("crp", "c reactive protein", "hs crp", "high sensitivity crp", "срб", "с реактивный белок", "c реактивный белок",
-             "pcr", "proteina c reactiva")),
-    "sodium": ("electrolytes", "mmol/L", {"meq/l": 1}, ("sodium", "na", "натрий", "sodio")),
-    "potassium": ("electrolytes", "mmol/L", {"meq/l": 1}, ("potassium", "k", "калий", "potasio")),
-}
-GROUPS = ("metabolic", "lipids", "kidney", "liver", "blood", "iron", "vitamins", "thyroid", "inflammation", "electrolytes", "other")
+from .lab_names import ABSOLUTE, ANALYTES, MEDLINEPLUS, SYSTEMS, URINE  # noqa: F401
+
+GROUPS = SYSTEMS
 
 NUM = r"\d+(?:[.,]\d+)*"
 SEP = r"(?:-|to|a|до|hasta|\.\.|…)"
@@ -137,24 +59,59 @@ def fold(text: str) -> str:
 
 
 SYNONYMS = {fold(name): key for key, (_, _, _, names) in ANALYTES.items() for name in names}
+CONTEXT = {"urine": {fold(name): key for key, names in URINE.items() for name in names}}
 # A name may end with the sample or the method in brackets or after a comma: «Glucose (serum)», «Glucosa, suero».
 TRAILING = re.compile(r"\s*(?:\([^)]*\)|\[[^\]]*\]|,\s*(?:serum|plasma|blood|suero|plasma|sangre|сыворотка|кровь|"
                       r"в сыворотке|в крови|calculated|calculado|расч[её]тн\w*))\s*$", re.I)
 QUALIFIERS = re.compile(r"\b(?:serum|plasma|in serum|en suero|en sangre|в сыворотке|в крови|сыворотки)\b", re.I)
+# Where a part of a report starts: a urine or stool section changes what a plain name means until the next blood section.
+SECTIONS = (
+    ("urine", re.compile(r"^(?:urinalysis|urine(?: analysis| test| examination| chemistry)?|routine urine(?: analysis| test)?|"
+                         r"(?:общий |клинический )?анализ мочи|моча|исследование мочи|analisis de orina|orina|sistematico de orina|"
+                         r"uroanalisis|examen de orina)$")),
+    ("stool", re.compile(r"^(?:stool(?: test| analysis| examination)?|feces|faeces|кал|анализ кала|копрограмма|"
+                         r"исследование кала|heces|analisis de heces)$")),
+    (None, re.compile(r"^(?:complete blood count|full blood count|cbc|blood count|hematology|haematology|biochemistry|chemistry|"
+                      r"blood chemistry|lipid panel|lipid profile|thyroid|hormones|serology|immunology|coagulation|"
+                      r"общий анализ крови|клинический анализ крови|биохимия|биохимия крови|биохимический анализ крови|"
+                      r"липидный профиль|гормоны|серология|коагулограмма|гемостаз|hemograma|bioquimica|perfil lipidico|"
+                      r"hormonas|serologia|coagulacion)$")),
+)
 
 
-def analyte(name: str) -> str | None:
-    """The canonical test for a printed name, or None when the table does not know it."""
+def section(line: str):
+    """«urine», «stool» or None when a line is a section heading of a report, else False."""
+    folded = fold(line)
+    if not folded or len(folded) > 60 or re.search(r"\d", folded):
+        return False
+    for name, pattern in SECTIONS:
+        if pattern.match(folded):
+            return name
+    return False
+
+
+def analyte(name: str, context: str | None = None) -> str | None:
+    """The canonical test for a printed name, or None when the table does not know it. Inside a urine section the
+    urine names come first, and a blood test's name does not count there."""
     tried = name.strip()
+    tables = ([CONTEXT[context]] if context in CONTEXT else []) + [SYNONYMS]
+
+    def look(text):
+        for table in tables:
+            key = table.get(fold(text))
+            if key and (context is None or table is not SYNONYMS or ANALYTES[key][0] == context):
+                return key
+        return None
+
     for _ in range(3):
-        key = SYNONYMS.get(fold(tried))
+        key = look(tried)
         if key:
             return key
         shorter = TRAILING.sub("", tried)
         if shorter == tried:
             break
         tried = shorter
-    return SYNONYMS.get(fold(QUALIFIERS.sub(" ", tried)))
+    return look(QUALIFIERS.sub(" ", tried))
 
 
 # ---------- units ----------
@@ -165,11 +122,6 @@ CYRILLIC_UNITS = (("мкмоль", "umol"), ("ммоль", "mmol"), ("нмоль
                   ("м", "m"))
 COUNT = re.compile(r"^(?:x|×|\*)?10(?:\^|\*|e)?(?P<power>\d{1,2}|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/(?P<volume>l|ul|mm3)$")
 SUPERSCRIPT = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
-MAIN_UNITS = {"mg/dl": "mg/dL", "%": "%", "mmol/l": "mmol/L", "u/l": "U/L", "g/dl": "g/dL", "fl": "fL", "ng/ml": "ng/mL",
-              "ug/dl": "µg/dL", "pg/ml": "pg/mL", "miu/l": "mIU/L", "ng/dl": "ng/dL", "mg/l": "mg/L",
-              "ml/min/1.73m2": "mL/min/1.73m²"}
-
-
 def unit_key(unit: str) -> str:
     """One spelling per unit: «ммоль/л», «mmol/L» and «mmol / l» are the same; «IU/L», «UI/L» and «U/L» too."""
     text = unicodedata.normalize("NFKC", unit).casefold().replace("µ", "u").replace("μ", "u").replace("mc", "u")
@@ -214,8 +166,11 @@ def to_main(key: str, value: float | None, unit: str) -> float | None:
 
 
 def known_unit(key: str) -> bool:
-    return bool(key) and (key in MAIN_UNITS or count_factor(key) is not None
+    return bool(key) and (key in MAIN_KEYS or count_factor(key) is not None
                           or any(key in factors for _, _, factors, _ in ANALYTES.values()))
+
+
+MAIN_KEYS = {unit_key(main) for _, main, _, _ in ANALYTES.values() if main}
 
 
 # ---------- numbers, ranges, dates ----------
@@ -333,13 +288,99 @@ def lab_name(text: str) -> str | None:
 
 # ---------- rows ----------
 
+# Results in words. Each word belongs to one kind, so a result and the lab's reference can be compared: «Positive» against
+# «Negative» differs, «не обнаружено» against «Negative» matches.
+WORDS = {
+    "negative": ("negative", "neg", "not detected", "none detected", "absent", "nonreactive", "non reactive", "not found",
+                 "negativo", "negativa", "no detectado", "no detectada", "ausente", "ausencia", "no reactivo",
+                 "отрицательно", "отрицательный", "отрицательная", "не обнаружено", "не обнаружен", "не обнаружена",
+                 "не обнаружены", "отсутствует", "отсутствуют", "не выявлено", "не выявлены"),
+    "positive": ("positive", "pos", "detected", "present", "reactive", "positivo", "positiva", "detectado", "detectada",
+                 "presente", "reactivo", "положительно", "положительный", "положительная", "обнаружено", "обнаружен",
+                 "обнаружены", "присутствует", "выявлено", "выявлены"),
+    "trace": ("trace", "traces", "indicios", "trazas", "следы", "следовые количества"),
+}
+WORD_KIND = {fold(word): kind for kind, words in WORDS.items() for word in words}
+PLUS = re.compile(r"^\+{1,4}$|^[1-4]\+$")
+WORD_RE = re.compile(r"(?P<word>" + "|".join(sorted((re.escape(w) for words in WORDS.values() for w in words), key=len, reverse=True))
+                     + r"|\+{1,4}|[1-4]\+)(?=\s|$|\*|\(|!)", re.I)
+TEXT_FLAG = re.compile(r"^\s*(?:\*+|!|↑|↓|\(?[HLA]\)?|abnormal|anormal|патолог\w*|отклонение)(?=\s|$)", re.I)
+REF_WORD = re.compile(r"(?:ref(?:erence)?\.?|норма|референс|valor de referencia)[:\s]*(?P<word>.+)", re.I)
+
+
+def word_kind(text) -> str | None:
+    """«negative», «positive», «trace» (a «+» count is positive) or None for any other text."""
+    if text is None:
+        return None
+    text = str(text).strip()
+    if PLUS.match(text):
+        return "positive"
+    return WORD_KIND.get(fold(text))
+
+
+def read_words(clean: str, context: str | None) -> dict | None:
+    """A result in words: «HBsAg    Negative    Negative», «Белок    не обнаружено». None when the line is not one."""
+    columns = re.split(r"\s{3,}|\t", clean)
+    if len(columns) >= 2:
+        name, body = columns[0].strip(" .:…"), "    ".join(columns[1:]).strip()
+    else:
+        found = re.match(r"^(?P<name>.*?[^\W\d_].*?)[\s.:…]+(?P<body>(?:" + WORD_RE.pattern[len("(?P<word>"):].split(")(?=")[0]
+                         + r").*)$", clean, re.I)
+        if not found:
+            return None
+        name, body = found["name"].strip(" .:…"), found["body"].strip()
+    match = WORD_RE.match(body)
+    if not match or not name or len(name) > 80 or not re.search(r"[^\W\d_]", name):
+        return None
+    text = match["word"]
+    rest = body[match.end():]
+    flag = None
+    flagged = TEXT_FLAG.match(rest)
+    if flagged:
+        flag, rest = flagged.group(0).strip(), rest[flagged.end():]
+    rest = " ".join(rest.split()).strip(" []()")
+    reference = None
+    if rest:
+        ref = REF_WORD.fullmatch(rest)
+        candidate = ref["word"].strip() if ref else rest
+        if word_kind(candidate):
+            reference, rest = candidate, ""
+    test = analyte(name, context)
+    if not test and (rest or (not reference and not flag and context is None)):
+        return None  # «Comment: negative for …» or a sentence: not a result row
+    row = {"name": name, "kind": "text", "text": text, "value": None, "op": None, "printed": text, "unit": "",
+           "low": None, "high": None, "reference": reference, "line": clean, "problems": []}
+    if flag:
+        row["flag"] = flag
+    if test:
+        row["analyte"] = test
+    else:
+        row["problems"].append("name")
+    if rest:
+        row["problems"].append("leftover")
+    return row
+
+
+def text_status(text, reference, flag) -> str:
+    """For a result in words: «marked» when the lab marked it, «differs» or «in» against the lab's own words, else «unknown»."""
+    if flag:
+        return "marked"
+    have, want = word_kind(text), word_kind(reference)
+    if have and want:
+        return "in" if have == want else "differs"
+    return "unknown"
+
+
 OCR_UNIT_FIXES = ((r"oV(?=L|mol)", "ol/"), (r"lI?L$", "l/L"), (r"(?<=[gG])l(?=L$)", "/"), (r"(?<=[a-z])ll(?=L$)", "l/"))
 
 
-def read_line(line: str, commas: bool, ocr: bool = False) -> dict | None:
+def read_line(line: str, commas: bool, ocr: bool = False, context: str | None = None) -> dict | None:
     """One line → {name, value, op, printed, unit, low, high, …, problems: [...]} or None when it is no result row."""
     clean = (line.replace(" ", " ").replace("–", "-").replace("—", "-").replace("−", "-")
              .replace("‒", "-").strip(" \t|"))
+    words = read_words(clean, context)
+    if words:
+        return words
     columns = re.split(r"\s{3,}|\t", clean)
     if len(columns) >= 2 and re.search(r"[^\W\d_]", columns[0]) and re.match(r"\s*(?:<=|>=|[<>≤≥])?\s*\d", columns[1]):
         name, body = columns[0].strip(" .:…"), "    ".join(columns[1:])
@@ -372,7 +413,11 @@ def read_line(line: str, commas: bool, ocr: bool = False) -> dict | None:
         if not known_unit(key):
             return None if not ref else {**_row(name, match, value, None, ref, flag), "problems": problems + ["leftover"],
                                          "unit": unit, "line": clean}
-    test = analyte(name)
+    test = analyte(name, context)
+    if test in ABSOLUTE and count_factor(key) is not None:
+        test = ABSOLUTE[test]  # «Neutrophils 3.1 10^9/L» is the absolute count
+    elif test in ABSOLUTE.values() and key == "%":
+        test = next(pct for pct, absolute in ABSOLUTE.items() if absolute == test)
     row = {**_row(name, match, value, unit, ref, flag), "line": clean}
     if not test:
         if not ref and not known_unit(key):
@@ -410,8 +455,13 @@ def parse(pages: list, today: date | None = None) -> dict:
     rows = []
     for number_, page in enumerate(pages, 1):
         ocr = page.get("how") == "ocr"
+        context = None
         for line in (page.get("text") or "").splitlines():
-            row = read_line(line, commas, ocr)
+            heading = section(line)
+            if heading is not False:
+                context = heading
+                continue
+            row = read_line(line, commas, ocr, context)
             if not row:
                 continue
             row["page"] = number_
@@ -428,6 +478,10 @@ def parse(pages: list, today: date | None = None) -> dict:
         if len(twins) < 2:
             continue
         # The same test printed in two units (glucose in mg/dL and mmol/L): keep the one in the main unit when both agree.
+        if any(row.get("kind") == "text" for row in twins):
+            for row in twins:
+                row["problems"].append("twice")
+            continue
         values = [to_main(row["analyte"], row["value"], row["unit"] or "") for row in twins]
         main = [row for row in twins if unit_key(row["unit"] or "") == unit_key(ANALYTES[row["analyte"]][1])]
         agree = None not in values and max(values) - min(values) <= 0.03 * max(abs(v) for v in values) + 0.051
