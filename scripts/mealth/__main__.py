@@ -17,6 +17,12 @@
     python3 -m mealth labs propose ID --name "…" --value N --unit U [--low N] [--high N] --date YYYY-MM-DD
     python3 -m mealth labs add FILE --page N --name "…" --value N --unit U [--low N] [--high N] --date YYYY-MM-DD
                                                  (the agent's reading; it waits on «Labs» until the person confirms)
+    python3 -m mealth medical scan|status|queue [--demo]   (documents in records/medical, read on this Mac)
+    python3 -m mealth medical text FILE          (the file's text, for the agent to read)
+    python3 -m mealth medical propose FILE --page N --json PATH|-   (one entry; it waits on «Medical record»)
+    python3 -m mealth medical profile [--set PATH|-]   (the questionnaire: print it, or replace it with JSON)
+    python3 -m mealth overview facts|show|save [PATH|-] [--model NAME]   (the agent's overview, checked before it is kept)
+    python3 -m mealth daily [--demo] [--agent "COMMAND"]   (quiet day: exit 0, no model; something new: exit 10 and a task)
     python3 -m mealth demo                       (fills data/demo.sqlite3 and data/demo-journal.json with labelled sample data)
     python3 -m mealth serve [--demo]             (http://127.0.0.1:8780/)
     python3 -m mealth services print|install --yes|uninstall
@@ -302,7 +308,64 @@ def cmd_demo(args, cfg):
     path = journal.path_for(cfg, demo=True)
     journal.save(path, {"days": demo.journal(rows, datetime.now(cfg.tz).date())})
     print(f"Demo journal: {path}.")
-    print(f"Demo labs: {demo_labs_fill(cfg)} made-up reports in {labs.folder(cfg, demo=True)}. Run: python3 -m mealth serve --demo")
+    print(f"Demo labs: {demo_labs_fill(cfg)} made-up reports in {labs.folder(cfg, demo=True)}.")
+    print(f"Demo medical record: {demo_medical_fill(cfg, store)} made-up documents and an overview. Run: python3 -m mealth serve --demo")
+
+
+MONTHS = {"en": "January February March April May June July August September October November December",
+          "ru": "января февраля марта апреля мая июня июля августа сентября октября ноября декабря",
+          "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"}
+
+
+def demo_medical_fill(cfg, store) -> int:
+    """The demo person's questionnaire and documents, proposed as the agent proposes, three confirmed, one waiting;
+    then the overview an agent would write, checked like any other."""
+    import shutil
+    from datetime import date as day_type, datetime
+
+    from . import daily, demo_medical, medical, overview
+    today = datetime.now(cfg.tz).date()
+    base = medical.folder(cfg, demo=True)
+    shutil.rmtree(base, ignore_errors=True)
+    shutil.rmtree(cfg.data_dir / "demo-overview-history", ignore_errors=True)
+    for path in (medical.path_for(cfg, True), overview.path_for(cfg, True), daily.state_path(cfg, True), daily.task_path(cfg, True)):
+        path.unlink(missing_ok=True)
+    base.mkdir(mode=0o700, parents=True)
+    medical.set_profile(cfg, demo_medical.PROFILE, demo=True)
+    docs = demo_medical.documents(today)
+    texts = {}
+    for name, data, pages, _entry, _confirmed in docs:
+        (base / name).write_bytes(data)
+        texts[str(base / name)] = pages
+    medical.scan(cfg, demo=True, read=lambda paths: [{"file": str(path), "pages": [{"text": text, "how": "text"} for text in texts[str(path)]],
+                                                      "error": None} for path in paths])
+    ids = []
+    for name, _data, _pages, entry, confirmed in docs:
+        item = medical.propose(cfg, name, 1, entry, demo=True, today=today)
+        ids.append(item["id"])
+        if confirmed:
+            medical.review(cfg, item["id"], "confirm", demo=True, today=today)
+    lab = labs.summary(cfg, demo=True)
+    newest = lab["days"][0]["date"] if lab["days"] else None
+    language = cfg.language if cfg.language in demo_medical.OVERVIEW else "en"
+    when = day_type.fromisoformat(newest) if newest else today
+    label = f"{when.day} {MONTHS[language].split()[when.month - 1]} {when.year}"
+
+    def ref(key):
+        if key == "labday":
+            return f"labday:{newest}"
+        kind, _, rest = key.partition(":")
+        if kind == "entry":
+            return f"entry:{ids[int(rest)]}"
+        if kind == "lab":
+            return "lab:" + next(row["id"] for row in lab["results"] if row.get("series") == rest and row.get("date") == newest)
+        return key
+
+    sections = {section: [{"text": text.replace("{labday_text}", label), "refs": [ref(key) for key in keys]} for text, keys in items]
+                for section, items in demo_medical.OVERVIEW[language].items()}
+    overview.save(store, cfg, {"sections": sections, "language": language}, demo=True, model="demo script, not a model")
+    daily.run(store, cfg, demo=True, today=today)  # nothing new since the overview: a quiet day
+    return len(docs)
 
 
 def demo_labs_fill(cfg) -> int:
@@ -357,6 +420,80 @@ def cmd_labs(args, cfg):
         except FileNotFoundError:
             raise ValueError(f"{args.target} is not a file in {labs.folder(cfg, demo)}") from None
         print(f"Waiting on «Labs» for the person to confirm: {item['id']}")
+
+
+def _json_input(source: str):
+    text = sys.stdin.read() if source in (None, "-") else Path(source).read_text(encoding="utf-8")
+    return json.loads(text)
+
+
+def cmd_medical(args, cfg):
+    from . import medical
+    demo = getattr(args, "demo", False)
+    if args.action == "scan":
+        outcome = medical.scan(cfg, demo)
+        print(json.dumps(outcome, ensure_ascii=False))
+        return 1 if outcome.get("problem") == "needs_tools" else 0
+    if args.action in ("status", "queue"):
+        data = medical.summary(cfg, demo)
+        if args.action == "status":
+            print(json.dumps({"folder": data["folder"], "files": data["files"], "entries": len(data["entries"]),
+                              "queue": len(data["queue"])}, ensure_ascii=False, indent=1))
+        else:
+            print(json.dumps([{key: item.get(key) for key in ("id", "file", "page", "reasons", "unquoted", "proposal")}
+                              for item in data["queue"]], ensure_ascii=False, indent=1))
+    elif args.action == "text":
+        try:
+            pages = medical.text_of(cfg, args.target or "", demo)
+        except KeyError:
+            raise ValueError(f"no text for {args.target}: run python3 -m mealth medical scan, or read the file itself") from None
+        for number, text in enumerate(pages, 1):
+            print(f"--- page {number} ---\n{text}")
+    elif args.action == "profile":
+        if args.set:
+            medical.set_profile(cfg, _json_input(args.set), demo)
+        print(json.dumps(medical.load(cfg, demo)["profile"], ensure_ascii=False, indent=1))
+    else:
+        if not args.target:
+            raise ValueError("medical propose needs the file in records/medical")
+        try:
+            item = medical.propose(cfg, args.target, args.page, _json_input(args.json), demo)
+        except FileNotFoundError:
+            raise ValueError(f"{args.target} is not a file in {medical.folder(cfg, demo)}") from None
+        note = f" Not in the file's text: {item['unquoted']}" if item["unquoted"] else ""
+        print(f"Waiting on «Medical record» for the person to confirm: {item['id']}.{note}")
+
+
+def _store(cfg, demo):
+    return Store(cfg.data_dir / "demo.sqlite3" if demo else cfg.store_path)
+
+
+def cmd_overview(args, cfg):
+    from . import overview
+    demo = getattr(args, "demo", False)
+    store = _store(cfg, demo)
+    if args.action == "facts":
+        print(json.dumps(overview.facts(store, cfg, demo), ensure_ascii=False, indent=1))
+    elif args.action == "show":
+        print(json.dumps(overview.build(store, cfg, demo)["agent"], ensure_ascii=False, indent=1))
+    else:
+        kept = overview.save(store, cfg, _json_input(args.target), demo, model=args.model)
+        print(f"Overview kept, written {kept['written']}; the daily task is done.")
+
+
+def cmd_daily(args, cfg):
+    import shlex
+
+    from . import daily
+    demo = getattr(args, "demo", False)
+    outcome = daily.run(_store(cfg, demo), cfg, demo)
+    if outcome["quiet"]:
+        print("quiet day, model not called")
+        return daily.EXIT_QUIET
+    print(f"Something is new: {json.dumps(outcome['changes'], ensure_ascii=False)}\nTask for the agent: {outcome['task']}")
+    if args.agent:
+        return subprocess.call(shlex.split(args.agent) + [outcome["task"]], cwd=str(cfg.root))
+    return daily.EXIT_CHANGED
 
 
 def cmd_serve(args, cfg):
@@ -473,6 +610,21 @@ def main(argv=None):
         p.add_argument("--" + key)
     for key in ("value", "low", "high"):
         p.add_argument("--" + key, type=float)
+    p = sub.add_parser("medical")
+    p.add_argument("action", choices=("scan", "status", "queue", "text", "propose", "profile"))
+    p.add_argument("target", nargs="?", help="text, propose: the file in records/medical")
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--page", type=int, default=1)
+    p.add_argument("--json", default="-", help="propose: the entry as JSON, a file or - for stdin")
+    p.add_argument("--set", help="profile: the questionnaire as JSON, a file or - for stdin")
+    p = sub.add_parser("overview")
+    p.add_argument("action", choices=("facts", "show", "save"))
+    p.add_argument("target", nargs="?", help="save: the overview as JSON, a file or - for stdin")
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--model", help="save: the model that wrote it")
+    p = sub.add_parser("daily")
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--agent", help="a command run with the task file's path when something is new")
     p = sub.add_parser("serve")
     p.add_argument("--port", type=int)
     p.add_argument("--demo", action="store_true")
@@ -493,7 +645,7 @@ def main(argv=None):
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
                "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
-               "demo": cmd_demo, "labs": cmd_labs, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
+               "demo": cmd_demo, "labs": cmd_labs, "medical": cmd_medical, "overview": cmd_overview, "daily": cmd_daily, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
     try:
         return handler(args, cfg) or 0
     except (ValueError, ProvenanceError) as error:

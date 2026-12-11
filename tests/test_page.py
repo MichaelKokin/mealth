@@ -218,6 +218,18 @@ class PageScriptTests(unittest.TestCase):
                                  " tr('labs.latestCount', {count: 2}), tr('labs.reasons.ocr'), tr('labs.how.model')])")
             self.assertFalse(any(key.startswith("labs.") for key in keys), keys)
 
+    def test_medical_record_and_overview_words_carry_no_advice_and_no_diagnosis(self):
+        import sys
+        sys.path.insert(0, str(WEB.parents[1]))
+        from mealth import wording
+        for code in ("en", "ru", "es"):
+            text = self.run_page(f"(use('{code}'), JSON.stringify([words.medical, words.overview, words.records.medical]))")
+            self.assertEqual(wording.problems(text), [], code)
+            out = self.run_page(f"(use('{code}'), [ovFactText({{key: 'labDay', params: {{date: '2026-11-16', tests: 45, outside: 6, further: 3, closer: 3}}}}),"
+                                " ovFactText({key: 'waiting', params: {count: 3}}), tr('medical.types.imaging'), tr('overview.sections.due'),"
+                                " tr('medical.profile.family'), tr('medical.reasons.not_in_text')])")
+            self.assertFalse(any("{" in line or line.startswith(("medical.", "overview.")) for line in out), out)
+
     def test_every_section_has_a_name_in_every_language_and_old_links_still_open(self):
         out = self.run_page("[VIEWS, LEGACY, ['en', 'ru', 'es'].map((code) => (use(code), VIEWS.map((view) => tr(`nav.${view}`))))]")
         views, legacy, names = out

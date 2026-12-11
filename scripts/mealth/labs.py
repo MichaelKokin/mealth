@@ -46,15 +46,18 @@ def path_for(config, demo: bool = False) -> Path:
 
 
 @contextmanager
-def locked(config, demo: bool = False):
+def locked_file(path: Path):
     """One writer at a time (the page and a command may both write): a lock file next to the data."""
-    lock = path_for(config, demo).with_suffix(".lock")
-    with open(lock, "a") as handle:
+    with open(path.with_suffix(".lock"), "a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         try:
             yield
         finally:
             fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def locked(config, demo: bool = False):
+    return locked_file(path_for(config, demo))
 
 
 def load(config, demo: bool = False) -> dict:
@@ -65,13 +68,17 @@ def load(config, demo: bool = False) -> dict:
     return {**json.loads(json.dumps(EMPTY)), **(data if isinstance(data, dict) else {})}
 
 
-def save(config, data: dict, demo: bool = False) -> None:
-    path = path_for(config, demo)
+def write_private(path: Path, data) -> None:
+    """JSON readable only by this user, replaced in one step so a reader never sees half a file."""
     temporary = path.with_suffix(".json.tmp")
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, indent=1)
     os.replace(temporary, path)
+
+
+def save(config, data: dict, demo: bool = False) -> None:
+    write_private(path_for(config, demo), data)
 
 
 def now() -> str:

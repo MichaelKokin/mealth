@@ -82,6 +82,9 @@ Ask everything in **one** message with sensible defaults, so the person can answ
 6. For «About me», all optional: the name to show, the birth year or date (for the age), and the height and any tape
    measurements they know (neck, chest, waist, hips, upper arm, thigh, calf). The figure on «About me» is drawn from
    these numbers; without them it shows an average outline and says what it needs.
+7. For «Medical record», all optional and skippable in one word: known conditions, surgeries, allergies, medicines and
+   supplements with doses, family history, vaccinations, the doctors they see, their goals. Store the answers with
+   `python3 -m mealth medical profile --set -` (JSON, `references/medical.md`); the person edits them on the page.
 
 Ask a follow-up only when the answer changes the plan (an Oura membership, whether a strap broadcasts pulse). Whether
 a device already writes to Apple Health does not need asking: the export shows it, every record names its source.
@@ -163,6 +166,11 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 - **Calories spent by energy balance** → `references/energy-balance.md` (≥7 complete diary days and ≥6 weigh-in days
   with body fat in 28 days). The page explains the calculation under the calorie card.
 - **Live pulse** → `references/bluetooth-heart-rate.md`. macOS asks for Bluetooth once; only the person can allow it.
+- **A daily check** → `python3 -m mealth daily`: a cheap fingerprint of the records folders, the device days, the
+  answers and the dates reached. A quiet day prints «quiet day, model not called» and touches nothing; otherwise it
+  reads the new files on the Mac and writes `data/daily-task.json` for you. Scheduling it is the person's choice:
+  ask once they have seen «Overview», and only after a yes write the launchd job from the template in
+  `references/medical.md`. Undo: `launchctl bootout gui/$(id -u)/<label>` and delete the plist.
 - **Running by itself** → show `python3 -m mealth services print`, and only after a yes
   `python3 -m mealth services install --yes`. Undo: `python3 -m mealth services uninstall`.
 - **A Mac app** → once the person has seen the page, ask: «Make MEALTH an app on this Mac, with the heart in the
@@ -189,8 +197,17 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
   with source and date, partial days marked, calculations marked. The Agent page is all green or shows an honest
   error and its fix.
 - Show the person where medical documents and lab results go: «Medical record» and «Labs» name their folder
-  (`records/medical`, `records/labs`) with a «Copy the path» button. «Medical record» only lists its files; do not
-  open them or paste them into the chat unless the person asks about a specific one.
+  (`records/medical`, `records/labs`) with a «Copy the path» button.
+- Medical documents (`references/medical.md`): `python3 -m mealth medical scan` reads them on the Mac with the same
+  reader as lab files; `medical text FILE` gives you the text. Propose one entry per document or visit with
+  `medical propose FILE --page N --json -`: the date, the kind, the specialist or clinic, and the findings,
+  conclusions and instructions copied word for word. Never rephrase a doctor's words, never add a diagnosis or an
+  interpretation; a line that is not in the file's text is marked for the person. Only the person confirms, fixes or
+  skips each entry on «Medical record»; nothing waiting there shows anywhere else.
+- «Overview»: after reading, write a short state of things in the page's language and keep it with
+  `python3 -m mealth overview save -` (start from `overview facts`). Four sections (what changed, what is due, topics
+  for the next visit, what data is missing); every sentence names its sources; no advice, no diagnosis. Until you
+  write one, the page shows the facts it computes itself.
 - Lab files are read on the Mac (`references/labs.md`): `python3 -m mealth labs scan` or «Read new files» on «Labs».
   A PDF with text is read directly, a scan or photo by macOS's own text recognition (needs the Command Line Tools,
   as the app does). Rows the parser is sure of become results; the rest wait in «To check». Look at the queue with
@@ -215,10 +232,10 @@ One header with the sections, the live pulse when a strap sends it, and the lang
 | Section | What it shows |
 | --- | --- |
 | About me | a figure drawn from the height and tape measurements, and a card: body (height, weight, BMI, body fat), measurements, today live (pulse, steps, calories, morning score), sleep |
-| Overview | what the years-long view will hold, and right now: days of device data and the files in each records folder |
+| Overview | the agent's short state of things in four sections (what changed, what is due, topics for the next visit, what data is missing), every sentence with its sources; until the agent writes one, the facts the page computes itself; the daily check's last result and the sources right now |
 | Body | every measurement as a card; a card opens its history with the source of each reading, and how to add one |
 | Charts | the day's tiles and line, «From your own data», the day journal and food field, pulse and calories, then charts by group (main, sleep, heart, activity, calories) for 7, 30, 90 days, a year or all; main adds this week against the week before and month by month, activity the workouts, calories eaten and spent by day; «All values» opens one chart with average, median, lowest, highest and «4 weeks before», a date opens that whole day |
-| Medical record | what goes in the folder, what will appear, the folder path, and the files already there |
+| Medical record | «To check» (entries the agent proposed from the documents: confirm, fix, skip), dates the documents name for follow-ups and repeat tests, conditions, medicines, allergies and vaccinations each with its source, a timeline by year with filters by kind and specialist (each entry quoting its document), the person's own answers (editable), and the files with their status |
 | Labs | the latest test, «To check» (rows waiting for the person: confirm, fix, skip), «What changed» for any test date (further from or closer to the lab's range than the same lab's previous result) with topics for the doctor, results outside the lab's range in the last year, notable changes, every test by system (a tile opens the trend with the lab's range and the file and page of each value), and the files with how each was read |
 | Agent | the sources, their status, steps and the values to copy |
 

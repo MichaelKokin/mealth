@@ -287,34 +287,23 @@ function nowLine(icon, text, href) {
   return line;
 }
 
-function renderRecords(kind) {
-  const view = $(`view-${kind}`);
+// «Sources right now» on «Overview»: days of device data, Apple Health's freshness and the files in each records folder.
+function recordsNowCard() {
   const records = recordsData || {};
-  const head = sectionHead(tr(`nav.${kind}`), tr(`records.${kind}.title`), tr(`records.${kind}.lede`));
-  const parts = [head];
-  if (kind === "overview") {
-    const sources = (summaryData && summaryData.sources) || [];
-    const first = sources.map((s) => s.first_day).filter(Boolean).sort()[0];
-    const span = first ? Math.round((Date.parse(today) - Date.parse(first)) / dayMs) + 1 : 0;
-    const count = (info) => tr("records.files", { count: info && info.files ? info.files.length : 0 });
-    // Apple Health: the daily files when they come, else the last export, and a pointer to fresh data when it is old.
-    const apple = (summaryData && summaryData.apple) || {};
-    const appleLine = apple.live ? nowLine("calendar", tr("records.overview.appleLive", { day: relDay(apple.live) }), "#agent")
-      : apple.export ? nowLine("calendar", tr(apple.export < addDays(today, -3) ? "records.overview.appleOld"
-        : "records.overview.appleExport", { date: fullDay(apple.export) }), "#agent") : null;
-    const now = el("article", "card record-card record-status", el("h2", null, tr("records.nowTitle")),
-      nowLine("beats", first ? tr("records.overview.devices", { days: tr("units.days", { count: span }), date: fullDay(first) }) : tr("records.overview.noDevices"), "#charts"),
-      appleLine,
-      nowLine("pill", tr("records.overview.medical", { files: count(records.medical) }), "#medical"),
-      nowLine("flask", tr("records.overview.labs", { files: count(records.labs) }), "#labs"));
-    parts.push(el("div", "record-grid", listCard(tr("records.whatTitle"), trList("records.overview.what")),
-      listCard(tr("records.putTitle"), trList("records.overview.put")), now));
-  } else {
-    parts.push(el("div", "record-grid", listCard(tr("records.whatTitle"), trList(`records.${kind}.what`)),
-      listCard(tr("records.putTitle"), trList(`records.${kind}.put`), folderPart(records[kind]))));
-  }
-  parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("records.private"))));
-  view.replaceChildren(...parts);
+  const sources = (summaryData && summaryData.sources) || [];
+  const first = sources.map((s) => s.first_day).filter(Boolean).sort()[0];
+  const span = first ? Math.round((Date.parse(today) - Date.parse(first)) / dayMs) + 1 : 0;
+  const count = (info) => tr("records.files", { count: info && info.files ? info.files.length : 0 });
+  // Apple Health: the daily files when they come, else the last export, and a pointer to fresh data when it is old.
+  const apple = (summaryData && summaryData.apple) || {};
+  const appleLine = apple.live ? nowLine("calendar", tr("records.overview.appleLive", { day: relDay(apple.live) }), "#agent")
+    : apple.export ? nowLine("calendar", tr(apple.export < addDays(today, -3) ? "records.overview.appleOld"
+      : "records.overview.appleExport", { date: fullDay(apple.export) }), "#agent") : null;
+  return el("article", "card record-card record-status", el("h2", null, tr("overview.nowTitle")),
+    nowLine("beats", first ? tr("records.overview.devices", { days: tr("units.days", { count: span }), date: fullDay(first) }) : tr("records.overview.noDevices"), "#charts"),
+    appleLine,
+    nowLine("pill", tr("records.overview.medical", { files: count(records.medical) }), "#medical"),
+    nowLine("flask", tr("records.overview.labs", { files: count(records.labs) }), "#labs"));
 }
 
 // ——— «Labs»: results read from the lab files (labs.py), the review queue, trends and questions for the doctor ———
@@ -742,5 +731,387 @@ function renderLabs() {
   }
   parts.push(files);
   parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("labs.private"))));
+  view.replaceChildren(...parts);
+}
+
+// ——— «Medical record»: the questionnaire, the entries read from the documents (medical.py), dates and the timeline ———
+// Only confirmed entries are in medicalData.entries; the queue is shown apart, as entries waiting for the person.
+// A document's words are quoted and labelled as its wording: the page never rewrites them and adds no interpretation.
+const MED_TYPES = ["visit", "specialist", "discharge", "imaging", "endoscopy", "prescription", "vaccination", "other"];
+const MED_LINES = ["findings", "conclusions", "instructions", "conditions"];
+const MED_PROFILE = { conditions: ["name", "since", "note"], surgeries: ["name", "date", "note"], allergies: ["name", "reaction"],
+  medicines: ["name", "dose", "schedule", "since"], family: ["relative", "condition"], vaccinations: ["name", "date"],
+  doctors: ["name", "specialty", "clinic"], goals: ["text"] };
+const medFilter = { type: "", specialty: "" };
+let medEditing = false;
+
+function medFileLink(file, page, label) {
+  const link = el("a", "lab-file", label || tr("medical.open", { file, page: num(page || 1) }));
+  link.href = `/api/medical/file?name=${encodeURIComponent(file)}#page=${page || 1}`;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
+function medQuote(lines, cls = "med-quote") {
+  return el("blockquote", cls, ...lines.map((line) => el("p", null, line)), el("cite", null, tr("medical.asWritten")));
+}
+
+function medList(title, lines) {
+  return lines && lines.length ? el("div", "med-part", el("h4", null, title), el("ul", null, ...lines.map((line) => el("li", null, line)))) : null;
+}
+
+const medLinesText = (lines) => (lines || []).join("\n");
+const medSplit = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
+function medQueueItem(item) {
+  const start = item.proposal || {};
+  const form = el("form", "queue-form med-form");
+  const inputs = {};
+  const field = (key, input) => { inputs[key] = input; input.name = key; return el("label", `queue-field med-${key}`, el("span", null, tr(`medical.field.${key}`)), input); };
+  const text = (key, value, type = "text") => { const input = el("input"); input.type = type; input.value = value || ""; return field(key, input); };
+  const area = (key, value) => { const input = el("textarea"); input.rows = Math.max(2, (value || "").split("\n").length); input.value = value || "";
+    input.placeholder = tr("medical.lineHint"); return field(key, input); };
+  const kind = el("select");
+  for (const type of MED_TYPES) kind.append(Object.assign(el("option", null, tr(`medical.types.${type}`)), { value: type }));
+  kind.value = start.type || "other";
+  const dateField = text("date", start.date, "date");
+  inputs.date.max = today;
+  form.append(dateField, field("type", kind), text("title", start.title), text("specialty", start.specialty), text("clinic", start.clinic),
+    text("doctor", start.doctor));
+  for (const key of MED_LINES) form.append(area(key, medLinesText(start[key])));
+  form.append(area("medicines", (start.medicines || []).map((m) => [m.name, m.dose].filter(Boolean).join(" — ")).join("\n")),
+    area("vaccinations", (start.vaccinations || []).map((v) => [v.name, v.date].filter(Boolean).join(" | ")).join("\n")),
+    area("followups", (start.followups || []).map((f) => [f.what, f.due].filter(Boolean).join(" | ")).join("\n")));
+  for (const input of Object.values(inputs)) input.dataset.start = input.value;
+  const confirm = el("button", "queue-confirm", tr("medical.confirm"));
+  confirm.type = "submit";
+  const skip = el("button", "queue-skip", tr("medical.skip"));
+  skip.type = "button";
+  const note = el("p", "card-detail queue-note");
+  const ready = () => { confirm.disabled = !(inputs.title.value.trim() && inputs.date.value); };
+  form.addEventListener("input", ready);
+  ready();
+  const send = async (action, values) => {
+    confirm.disabled = skip.disabled = true;
+    note.textContent = tr("medical.saving");
+    try {
+      await postJSON("/api/medical/review", { id: item.id, action, values });
+      await loadMedical(true);
+    } catch (_) {
+      note.textContent = tr("medical.notSaved");
+      confirm.disabled = skip.disabled = false;
+    }
+  };
+  const pairs = (key, sep, names) => medSplit(inputs[key].value).map((line) => {
+    const [first, second] = line.split(sep).map((part) => part.trim());
+    return { [names[0]]: first, ...(second ? { [names[1]]: second } : {}) };
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const changed = Object.values(inputs).some((input) => input.value !== input.dataset.start);
+    if (!changed) { send("confirm", null); return; }
+    const values = { date: inputs.date.value, type: inputs.type.value };
+    for (const key of ["title", "specialty", "clinic", "doctor"]) values[key] = inputs[key].value.trim();
+    for (const key of MED_LINES) values[key] = medSplit(inputs[key].value);
+    values.medicines = pairs("medicines", " — ", ["name", "dose"]);
+    values.vaccinations = pairs("vaccinations", "|", ["name", "date"]);
+    values.followups = pairs("followups", "|", ["what", "due"]);
+    send("fix", values);
+  });
+  skip.addEventListener("click", () => send("skip"));
+  form.append(el("div", "queue-actions", confirm, skip));
+  const reasons = el("div", "queue-reasons", ...(item.reasons || []).map((reason) => el("span", "tag partial", tr(`medical.reasons.${reason}`))));
+  const missing = (item.unquoted || []).length ? el("div", "med-unquoted", el("p", null, tr("medical.unquoted")),
+    el("ul", null, ...item.unquoted.map((line) => el("li", null, line)))) : null;
+  const page = item.page_text ? el("details", "med-page-text", el("summary", null, tr("medical.pageText")), el("pre", null, item.page_text)) : null;
+  return el("article", "queue-item", el("div", "queue-head", medFileLink(item.file, item.page), reasons),
+    el("p", "queue-source", tr("medical.proposed")), missing, form, page, note);
+}
+
+function medDueCard(item) {
+  const card = el("a", item.passed ? "med-due passed" : "med-due");
+  card.href = `#medical/entry-${item.entry}`;
+  card.append(el("span", "med-due-when", tr(item.passed ? "medical.duePassed" : "medical.dueOn", { date: fullDay(item.due) })),
+    el("p", "med-due-what", `«${item.what}»`),
+    el("small", null, [item.title, yearDay(item.date), tr(`medical.basis.${item.basis}`, { date: yearDay(item.date) })].join(" · ")));
+  return card;
+}
+
+function medSource(item) {
+  if (item.source === "questionnaire") return el("small", "med-source", tr("medical.fromAnswers"));
+  const link = el("a", "med-source", tr("medical.fromDocument", { date: yearDay(item.date) }));
+  link.href = `#medical/entry-${item.entry}`;
+  return link;
+}
+
+function medFacts(title, items, line) {
+  return el("article", "card med-facts", el("h2", null, title),
+    items.length ? el("ul", "med-fact-list", ...items.map((item) => el("li", null, el("span", null, line(item)), medSource(item))))
+      : el("p", "card-detail", tr("medical.noneYet")));
+}
+
+function medEntryCard(entry) {
+  const card = el("article", "med-entry");
+  card.id = `entry-${entry.id}`;
+  card.append(el("p", "med-entry-head", el("time", null, fullDay(entry.date)),
+    el("span", null, [tr(`medical.types.${entry.type}`), entry.specialty, entry.clinic].filter(Boolean).join(" · "))),
+  el("h3", null, entry.title));
+  if (entry.conclusions && entry.conclusions.length) card.append(medQuote(entry.conclusions));
+  const more = [medList(tr("medical.findings"), entry.findings), medList(tr("medical.instructions"), entry.instructions),
+    medList(tr("medical.followups"), (entry.followups || []).map((f) => [f.what, f.due ? fullDay(f.due) : ""].filter(Boolean).join(" · "))),
+    medList(tr("medical.conditions"), entry.conditions),
+    medList(tr("medical.medicines"), (entry.medicines || []).map((m) => [m.name, m.dose].filter(Boolean).join(" — "))),
+    medList(tr("medical.vaccines"), (entry.vaccinations || []).map((v) => [v.name, v.date ? fullDay(v.date) : ""].filter(Boolean).join(" · "))),
+    entry.doctor ? el("p", "card-detail", tr("medical.doctor", { name: entry.doctor })) : null].filter(Boolean);
+  if (more.length) card.append(el("details", "med-more", el("summary", null, tr("medical.more")), el("p", "med-wording", tr("medical.asWritten")), ...more));
+  const marks = [entry.fixed ? tr("medical.fixed") : "", (entry.unquoted || []).length ? tr("medical.notInText") : ""].filter(Boolean);
+  card.append(el("p", "med-entry-links", medFileLink(entry.file, entry.page), marks.length ? el("small", "med-mark", marks.join(" · ")) : null));
+  return card;
+}
+
+function medTimeline(data) {
+  const block = el("section", "lab-block med-timeline");
+  const pick = (key, options, all) => {
+    const select = el("select");
+    select.setAttribute("aria-label", all);
+    select.append(Object.assign(el("option", null, all), { value: "" }), ...options.map(([value, label]) => Object.assign(el("option", null, label), { value })));
+    select.value = options.some(([value]) => value === medFilter[key]) ? medFilter[key] : "";
+    select.addEventListener("change", () => { medFilter[key] = select.value; block.replaceWith(medTimeline(data)); });
+    return select;
+  };
+  const filters = el("div", "med-filters", pick("type", data.types.map((type) => [type, tr(`medical.types.${type}`)]), tr("medical.allTypes")),
+    data.specialties.length ? pick("specialty", data.specialties.map((s) => [s, s]), tr("medical.allSpecialists")) : null);
+  const shown = data.entries.filter((e) => (!medFilter.type || e.type === medFilter.type) && (!medFilter.specialty || e.specialty === medFilter.specialty));
+  const years = [];
+  for (const entry of shown) {
+    const year = entry.date.slice(0, 4);
+    if (!years.length || years[years.length - 1].year !== year) years.push({ year, entries: [] });
+    years[years.length - 1].entries.push(entry);
+  }
+  block.append(el("div", "med-timeline-head", el("div", null, el("h2", null, tr("medical.timelineTitle")), el("p", "card-detail", tr("medical.timelineLede"))), filters),
+    shown.length ? el("div", "med-years", ...years.map((y) => el("div", "med-year", el("strong", "med-year-label", y.year),
+      el("div", "med-year-entries", ...y.entries.map(medEntryCard))))) : el("p", "card-detail", tr("medical.nothingFound")));
+  return block;
+}
+
+function medProfileView(profile) {
+  const sections = Object.keys(MED_PROFILE).filter((key) => (profile[key] || []).length);
+  if (!sections.length) return el("p", "card-detail", tr("medical.profileEmpty"));
+  return el("dl", "med-answers", ...sections.flatMap((key) => [el("dt", null, tr(`medical.profile.${key}`)),
+    el("dd", null, ...profile[key].map((item) => el("span", "med-answer", MED_PROFILE[key].map((f) => item[f]).filter(Boolean).join(" · "))))]));
+}
+
+function medProfileForm(profile, done) {
+  const form = el("form", "med-profile-form");
+  const groups = {};
+  const row = (key, item = {}) => {
+    const line = el("div", "med-profile-row");
+    for (const name of MED_PROFILE[key]) {
+      const input = el("input");
+      input.name = name;
+      input.value = item[name] || "";
+      input.placeholder = tr(`medical.profileField.${name}`);
+      input.setAttribute("aria-label", `${tr(`medical.profile.${key}`)}: ${tr(`medical.profileField.${name}`)}`);
+      line.append(input);
+    }
+    const remove = el("button", "med-remove", "×");
+    remove.type = "button";
+    remove.title = tr("medical.remove");
+    remove.setAttribute("aria-label", tr("medical.remove"));
+    remove.addEventListener("click", () => line.remove());
+    line.append(remove);
+    return line;
+  };
+  for (const key of Object.keys(MED_PROFILE)) {
+    const rows = el("div", "med-profile-rows", ...(profile[key] || []).map((item) => row(key, item)));
+    const add = el("button", "med-add", tr("medical.add"));
+    add.type = "button";
+    add.addEventListener("click", () => rows.append(row(key)));
+    groups[key] = rows;
+    form.append(el("fieldset", `med-profile-group med-cols-${MED_PROFILE[key].length}`, el("legend", null, tr(`medical.profile.${key}`)), rows, add));
+  }
+  const save = el("button", "queue-confirm", tr("medical.save"));
+  save.type = "submit";
+  const cancel = el("button", "queue-skip", tr("medical.cancel"));
+  cancel.type = "button";
+  cancel.addEventListener("click", () => done(false));
+  const note = el("p", "card-detail queue-note");
+  form.append(el("div", "queue-actions", save, cancel), note);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const values = {};
+    for (const [key, rows] of Object.entries(groups)) {
+      values[key] = [...rows.querySelectorAll(".med-profile-row")].map((line) =>
+        Object.fromEntries([...line.querySelectorAll("input")].map((input) => [input.name, input.value.trim()])));
+    }
+    save.disabled = true;
+    note.textContent = tr("medical.saving");
+    try {
+      await postJSON("/api/medical/profile", { profile: values });
+      done(true);
+    } catch (_) {
+      note.textContent = tr("medical.notSaved");
+      save.disabled = false;
+    }
+  });
+  return form;
+}
+
+function medProfileCard(data) {
+  const card = el("article", "card med-profile");
+  card.id = "profile";
+  const draw = () => {
+    const edit = el("button", "med-edit", tr("medical.edit"));
+    edit.type = "button";
+    edit.addEventListener("click", () => { medEditing = true; draw(); });
+    card.replaceChildren(el("div", "card-head", el("h2", null, tr("medical.profileTitle")), medEditing ? null : edit),
+      el("p", "card-detail", [tr("medical.profileLede"), data.profile_updated ? tr("medical.profileUpdated", { date: yearDay(data.profile_updated.slice(0, 10)) }) : ""].filter(Boolean).join(" ")),
+      medEditing ? medProfileForm(data.profile || {}, (saved) => { medEditing = false; if (saved) loadMedical(true); else draw(); }) : medProfileView(data.profile || {}));
+  };
+  draw();
+  return card;
+}
+
+function medFilesCard(data) {
+  const reader = data.reader || {};
+  const button = el("button", "queue-confirm", tr(reader.running ? "medical.scanning" : "medical.scan"));
+  button.type = "button";
+  button.disabled = Boolean(reader.running);
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = tr("medical.scanning");
+    try { await postJSON("/api/medical/scan", {}); } catch (_) { /* the state below says what happened */ }
+    loadMedical(true);
+  });
+  const list = el("ul", "file-list", ...data.files.map((file) => el("li", null, medFileLink(file.name, 1, file.name),
+    el("small", null, [tr(`medical.status.${file.status}`), file.entries ? tr("medical.fileEntries", { count: file.entries }) : "",
+      file.waiting ? tr("medical.fileWaiting", { count: file.waiting }) : ""].filter(Boolean).join(" · ")))));
+  return el("article", "card lab-files", el("h2", null, tr("medical.filesTitle")), el("p", "card-detail", tr("medical.filesLede")),
+    data.files.length ? list : el("p", "card-detail", tr("records.noFiles")), el("div", "lab-scan", button),
+    el("p", "kicker", tr("records.folder")), copyRow("", data.folder, tr("records.copyPath")),
+    copyRow(tr("app.terminal"), "python3 -m mealth medical scan"));
+}
+
+function renderMedical() {
+  const view = $("view-medical");
+  const head = sectionHead(tr("nav.medical"), tr("records.medical.title"), tr("records.medical.lede"));
+  const data = medicalData;
+  if (!data) { view.replaceChildren(head, el("p", "card-detail", tr("medical.loading"))); return; }
+  const parts = [head];
+  const files = medFilesCard(data);
+  const toFiles = el("button", "lab-show-files", tr("medical.showFiles"));
+  toFiles.type = "button";
+  toFiles.addEventListener("click", () => files.scrollIntoView({ behavior: "smooth", block: "start" }));
+  const first = data.entries.length ? data.entries[data.entries.length - 1].date.slice(0, 4) : null;
+  parts.push(el("div", "lab-latest-line", el("p", "lab-latest", statIcon("pill"), el("span", null, [tr("medical.entries", { count: data.entries.length }),
+    first ? tr("medical.since", { year: first }) : "", tr("medical.documents", { count: data.files.length }),
+    data.queue.length ? tr("medical.waitingCount", { count: data.queue.length }) : ""].filter(Boolean).join(" · "))), toFiles));
+  if (data.queue.length) {
+    parts.push(el("article", "card lab-queue med-queue", el("h2", null, tr("medical.queueTitle"), el("span", "lab-count", num(data.queue.length))),
+      el("p", "card-detail", tr("medical.queueLede")), ...data.queue.map(medQueueItem)));
+  }
+  if (!data.entries.length && !data.files.length && !Object.keys(data.profile || {}).length) {
+    parts.push(el("div", "record-grid", listCard(tr("records.whatTitle"), trList("records.medical.what")),
+      listCard(tr("records.putTitle"), trList("records.medical.put"))));
+  }
+  const due = data.followups.filter((f) => f.passed || f.due <= addDays(today, 400));
+  parts.push(el("section", "lab-block", el("h2", null, tr("medical.dueTitle")), el("p", "card-detail", tr("medical.dueLede")),
+    due.length ? el("div", "med-due-grid", ...due.map(medDueCard)) : el("p", "card-detail", tr("medical.noDue"))));
+  parts.push(el("div", "med-facts-grid",
+    medFacts(tr("medical.conditionsTitle"), data.conditions, (c) => [c.name, c.since].filter(Boolean).join(" · ")),
+    medFacts(tr("medical.medicinesTitle"), data.medicines, (m) => [m.name, m.dose, m.schedule].filter(Boolean).join(" · ")),
+    medFacts(tr("medical.allergiesTitle"), data.allergies.map((a) => ({ ...a, source: "questionnaire" })), (a) => [a.name, a.reaction].filter(Boolean).join(" · ")),
+    medFacts(tr("medical.vaccinationsTitle"), data.vaccinations, (v) => [v.name, v.date && v.date.length === 10 ? yearDay(v.date) : v.date].filter(Boolean).join(" · "))));
+  if (data.entries.length) parts.push(medTimeline(data));
+  parts.push(medProfileCard(data), files);
+  parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("medical.private"))));
+  view.replaceChildren(...parts);
+  if (routeDetail) {
+    const target = document.getElementById(routeDetail);
+    if (target) {
+      target.classList.add("focus");
+      requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
+    }
+  }
+}
+
+// ——— «Overview»: the agent's short state of things (overview.py), or the facts the page computes without a model ———
+function ovRef(ref, info) {
+  const [kind, ...rest] = ref.split(":");
+  const key = rest.join(":");
+  const label = info[ref] && info[ref].label;
+  const link = (text, href) => Object.assign(el("a", "ov-ref", text), { href });
+  if (kind === "entry") return link(label || tr("overview.refMedical"), `#medical/entry-${key}`);
+  if (kind === "lab") return link(label ? (info[ref].series ? tr(`labs.analytes.${info[ref].series}`) : label) : tr("overview.refLabs"), "#labs");
+  if (kind === "labday") return link(tr("overview.refLabday", { date: yearDay(key) }), "#labs");
+  if (kind === "file") {
+    const [folder, ...name] = key.split("/");
+    const a = link(name.join("/"), `/api/${folder === "labs" ? "labs" : "medical"}/file?name=${encodeURIComponent(name.join("/"))}`);
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  }
+  if (kind === "device") return link(key, "#charts");
+  if (kind === "metric") return link(tr(`metrics.${key}`), "#charts");
+  if (kind === "profile") return link(tr("overview.refProfile"), "#medical/profile");
+  if (kind === "folder") return link(tr(key === "labs" ? "overview.refLabs" : "overview.refMedical"), `#${key === "labs" ? "labs" : "medical"}`);
+  return link(tr("overview.refAgent"), "#agent");
+}
+
+function ovDigits(value) { return Math.abs(value) >= 100 ? 0 : 1; }
+
+function ovFactText(fact) {
+  const p = fact.params || {};
+  const names = (series) => series.map((s) => (s.series ? tr(`labs.analytes.${s.series}`) : s.name)).join(", ");
+  switch (fact.key) {
+    case "labDay": return tr("overview.facts.labDay", { ...p, date: fullDay(p.date), tests: num(p.tests), outside: num(p.outside), further: num(p.further), closer: num(p.closer) });
+    case "entry": return tr("overview.facts.entry", { type: tr(`medical.types.${p.type}`), title: p.title, date: yearDay(p.date) });
+    case "week": return tr("overview.facts.week", { label: tr(`metrics.${p.metric}`), source: p.source,
+      now: unitText(p.now, p.unit, ovDigits(p.now)), before: unitText(p.before, p.unit, ovDigits(p.before)) });
+    case "profile": return tr("overview.facts.profile", { date: yearDay(p.date) });
+    case "followup": case "followupPassed": case "followupTopic": return tr(`overview.facts.${fact.key}`, { what: p.what, due: fullDay(p.due), title: p.title });
+    case "noRepeat": return tr("overview.facts.noRepeat", { name: p.series ? tr(`labs.analytes.${p.series}`) : p.name, date: yearDay(p.date) });
+    case "labTopic": return tr("overview.facts.labTopic", { group: tr(`labs.groups.${p.group}`), question: tr(`labs.questions.${p.state}`, { names: names(p.series || []) }) });
+    case "oldLabs": return tr("overview.facts.oldLabs", { date: fullDay(p.date) });
+    case "deviceOld": return tr("overview.facts.deviceOld", { source: p.source, date: yearDay(p.date) });
+    default: return tr(`overview.facts.${fact.key}`, p);
+  }
+}
+
+function ovLine(text, refs, info) {
+  return el("li", "ov-line", el("p", null, text), el("span", "ov-refs", ...refs.map((ref) => ovRef(ref, info))));
+}
+
+function ovSections(sections, line) {
+  return el("div", "ov-grid", ...["changed", "due", "topics", "missing"].map((key) => el("article", `card ov-card ov-${key}`,
+    el("h2", null, tr(`overview.sections.${key}`)),
+    (sections[key] || []).length ? el("ul", "ov-lines", ...sections[key].map(line)) : el("p", "card-detail", tr(`overview.empty.${key}`)))));
+}
+
+function renderOverview() {
+  const view = $("view-overview");
+  const head = sectionHead(tr("nav.overview"), tr("overview.title"), tr("overview.lede"));
+  const data = overviewData;
+  if (!data) { view.replaceChildren(head, el("p", "card-detail", tr("labs.loading"))); return; }
+  const info = data.refs || {};
+  const parts = [head];
+  const agent = data.agent;
+  const daily = data.daily || {};
+  const dailyLine = daily.checked ? tr(daily.last === "quiet" ? "overview.dailyQuiet" : "overview.dailyChanged", { date: yearDay(zoneDay(daily.checked)) })
+    : tr("overview.dailyNever");
+  parts.push(el("div", "ov-status", el("p", "lab-latest", statIcon("calendar"), el("span", null, agent
+    ? tr("overview.byAgent", { date: `${yearDay(zoneDay(agent.written))} ${fmtTime(agent.written)}`, model: agent.model }) : tr("overview.factsOnly"))),
+  el("p", "card-detail", dailyLine), agent && agent.language && agent.language !== lang ? el("p", "card-detail", tr("overview.otherLanguage")) : null));
+  const factLine = (fact) => ovLine(ovFactText(fact), fact.refs || [], info);
+  if (agent) {
+    parts.push(ovSections(agent.sections || {}, (item) => ovLine(item.text, item.refs || [], info)));
+    parts.push(el("details", "ov-facts", el("summary", null, tr("overview.factsTitle")), ovSections(data.facts || {}, factLine)));
+  } else {
+    parts.push(ovSections(data.facts || {}, factLine));
+  }
+  const now = recordsNowCard();
+  if (now) parts.push(el("div", "record-grid ov-now", now));
+  parts.push(el("p", "record-private", statIcon("folder"), el("span", null, tr("records.private"))));
   view.replaceChildren(...parts);
 }

@@ -621,11 +621,12 @@
   },
   "medical": {
    "title": "Medical record",
-   "lede": "Diagnoses, treatment, visits and test reports in one place, each next to its original document.",
+   "lede": "Visits, reports, imaging and vaccinations in one place, each quoting its original document.",
    "what": [
-    "Topics such as heart, joints or allergies, each with its visits, findings and treatment",
-    "Dates, clinics and doctors as the documents name them",
-    "The original file next to every entry"
+    "Entries from your documents: date, kind, specialist, and the findings and conclusions as written",
+    "Follow-ups and repeat tests on the dates the documents name",
+    "Conditions, medicines, allergies and vaccinations, each with its source",
+    "Your own answers from setup, editable here"
    ],
    "put": [
     "Doctor letters, visit and discharge summaries",
@@ -1368,5 +1369,207 @@
    "closer": "{names}: closer to the lab's range than at the previous test. Is this change meaningful, or within the usual variation of the test?",
    "back": "{names}: back within the lab's range. Is it worth following these tests, and how often?"
   }
+ },
+ "medical": {
+  "loading": "Loading the medical record…",
+  "entries": {
+   "one": "{count} entry",
+   "other": "{count} entries"
+  },
+  "since": "since {year}",
+  "documents": {
+   "one": "{count} document",
+   "other": "{count} documents"
+  },
+  "waitingCount": {
+   "one": "{count} waits for your check",
+   "other": "{count} wait for your check"
+  },
+  "showFiles": "Show the documents from this folder ↓",
+  "queueTitle": "To check",
+  "queueLede": "The agent read these documents and proposed an entry for each. None of them counts until you confirm it: compare it with the file, change what is wrong, or skip it.",
+  "proposed": "Proposed by the agent from the file: check it",
+  "reasons": {
+   "model": "read by the agent",
+   "not_in_text": "a line is not in the file's text",
+   "no_text": "no text to compare with"
+  },
+  "unquoted": "Not found in the file's text, compare word by word:",
+  "pageText": "The text of this page, as read on this Mac",
+  "field": {
+   "date": "Date of the document",
+   "type": "Kind",
+   "title": "Title",
+   "specialty": "Specialist",
+   "clinic": "Clinic",
+   "doctor": "Doctor",
+   "findings": "Findings, as written",
+   "conclusions": "Conclusion, as written",
+   "instructions": "Plan and instructions, as written",
+   "conditions": "Conditions named, as written",
+   "medicines": "Medicines, as written (name — dose)",
+   "vaccinations": "Vaccines given",
+   "followups": "Follow-ups (what | YYYY-MM-DD)"
+  },
+  "lineHint": "one per line",
+  "confirm": "Confirm",
+  "skip": "Skip",
+  "saving": "Saving…",
+  "notSaved": "Not saved: check the fields and try again.",
+  "types": {
+   "visit": "Doctor's visit",
+   "specialist": "Specialist report",
+   "discharge": "Discharge summary",
+   "imaging": "Imaging",
+   "endoscopy": "Endoscopy",
+   "prescription": "Prescription",
+   "vaccination": "Vaccination",
+   "other": "Other document"
+  },
+  "dueTitle": "Dates the documents name",
+  "dueLede": "Follow-ups and repeat tests as the documents write them. The date is the document's own, or counted from the document's date when it says «in 3 months».",
+  "duePassed": "Date passed · {date}",
+  "dueOn": "By {date}",
+  "basis": {
+   "given": "date from the document",
+   "written": "date written in the line",
+   "interval": "counted from {date}"
+  },
+  "noDue": "No confirmed document names a date yet.",
+  "conditionsTitle": "Conditions",
+  "medicinesTitle": "Medicines and supplements",
+  "allergiesTitle": "Allergies",
+  "vaccinationsTitle": "Vaccinations",
+  "fromAnswers": "your answer",
+  "fromDocument": "document · {date}",
+  "noneYet": "Nothing yet.",
+  "asWritten": "the document's wording",
+  "timelineTitle": "Timeline",
+  "timelineLede": "Visits, reports and imaging by year. Each entry quotes its document and opens the file. Lab results are on «Labs».",
+  "allTypes": "All kinds",
+  "allSpecialists": "All specialists",
+  "nothingFound": "No entries of this kind.",
+  "more": "Findings and plan",
+  "conclusion": "Conclusion",
+  "findings": "Findings",
+  "instructions": "Plan and instructions",
+  "followups": "Follow-ups",
+  "medicines": "Medicines",
+  "vaccines": "Vaccines",
+  "conditions": "Conditions named",
+  "doctor": "Doctor: {name}",
+  "open": "{file} · page {page} ↗",
+  "fixed": "changed by you",
+  "notInText": "some lines were not found in the file's text",
+  "profileTitle": "Your answers",
+  "profileLede": "What you told the agent at setup. Every field can stay empty; change it here at any time.",
+  "profileUpdated": "Changed {date}",
+  "profileEmpty": "No answers yet: the agent asks at setup, or fill them in here.",
+  "edit": "Edit",
+  "save": "Save",
+  "cancel": "Cancel",
+  "add": "+ Add",
+  "remove": "Remove",
+  "profile": {
+   "conditions": "Known conditions",
+   "surgeries": "Surgeries",
+   "allergies": "Allergies",
+   "medicines": "Medicines and supplements",
+   "family": "Family history",
+   "vaccinations": "Vaccinations",
+   "doctors": "Doctors you see",
+   "goals": "Goals"
+  },
+  "profileField": {
+   "name": "Name",
+   "since": "Since",
+   "note": "Note",
+   "date": "When",
+   "reaction": "Reaction",
+   "dose": "Dose",
+   "schedule": "How often",
+   "relative": "Relative",
+   "condition": "Condition",
+   "specialty": "Specialty",
+   "clinic": "Clinic",
+   "text": "Goal"
+  },
+  "filesTitle": "Documents in the folder",
+  "filesLede": "Read on this Mac: a PDF with text directly, a scan or photo by the Mac's own text recognition. The agent then proposes an entry for each document.",
+  "status": {
+   "read": "read",
+   "empty": "no text found",
+   "locked": "locked with a password",
+   "unreadable": "cannot be opened",
+   "failed": "not read",
+   "needs_tools": "needs the Command Line Tools",
+   "new": "not read yet",
+   "gone": "no longer in the folder"
+  },
+  "fileEntries": {
+   "one": "{count} entry",
+   "other": "{count} entries"
+  },
+  "fileWaiting": {
+   "one": "{count} waiting",
+   "other": "{count} waiting"
+  },
+  "scan": "Read new files",
+  "scanning": "Reading…",
+  "private": "The documents stay on this Mac. MEALTH quotes them as written and adds no interpretation: it is not a medical opinion."
+ },
+ "overview": {
+  "title": "Overview",
+  "lede": "Where things stand across your devices, labs and medical record: what changed, what is due, what to bring to the next visit, and what data is missing. Every sentence leads to its source.",
+  "byAgent": "Written by the agent · {date} · {model}",
+  "factsOnly": "No summary from the agent yet: these are the facts the page computes by itself.",
+  "otherLanguage": "Written in another language than the page's.",
+  "dailyQuiet": "Daily check {date}: nothing new, no model called",
+  "dailyChanged": "Daily check {date}: something new waits for the agent",
+  "dailyNever": "The daily check has not run yet",
+  "sections": {
+   "changed": "What changed lately",
+   "due": "What is due",
+   "topics": "For the next doctor's visit",
+   "missing": "What data is missing"
+  },
+  "empty": {
+   "changed": "Nothing new in the last months.",
+   "due": "No dates from the documents in the coming months.",
+   "topics": "No open topics from the labs or the documents.",
+   "missing": "Nothing missing."
+  },
+  "factsTitle": "Facts the page computed, without a model",
+  "facts": {
+   "labDay": "Newest test, {date}: {tests} tests, {outside} outside the lab's range; {further} further from it and {closer} closer to it than at the same lab's previous test.",
+   "entry": "{type} added: {title}, {date}.",
+   "week": "{label}: {now} this week against {before} the week before ({source}).",
+   "profile": "Your answers changed on {date}.",
+   "followup": "«{what}» — by {due} ({title}).",
+   "followupPassed": "«{what}» — the date passed on {due} ({title}).",
+   "noRepeat": "{name}: outside the lab's range on {date}, no later result.",
+   "labTopic": "{group}: {question}",
+   "followupTopic": "The date of «{what}» passed on {due} ({title}).",
+   "noProfile": "The questionnaire is empty.",
+   "noDocuments": "No documents in the medical record folder.",
+   "unread": {
+    "one": "{count} file not read yet.",
+    "other": "{count} files not read yet."
+   },
+   "waiting": {
+    "one": "{count} entry waits for your check.",
+    "other": "{count} entries wait for your check."
+   },
+   "noLabs": "No lab results yet.",
+   "oldLabs": "The newest lab test is from {date}, more than a year ago.",
+   "noDevices": "No device data yet.",
+   "deviceOld": "{source}: the last data is from {date}."
+  },
+  "refLabday": "test {date}",
+  "refProfile": "your answers",
+  "refMedical": "medical record",
+  "refLabs": "labs",
+  "refAgent": "Agent page",
+  "nowTitle": "Sources right now"
  }
 }

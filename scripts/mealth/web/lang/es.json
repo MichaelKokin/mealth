@@ -633,11 +633,12 @@
   },
   "medical": {
    "title": "Historia clínica",
-   "lede": "Diagnósticos, tratamientos, visitas e informes de pruebas en un solo lugar, junto a su documento original.",
+   "lede": "Consultas, informes, pruebas de imagen y vacunas en un solo lugar, cada entrada citando su documento original.",
    "what": [
-    "Temas como corazón, articulaciones o alergias, cada uno con sus visitas, hallazgos y tratamiento",
-    "Fechas, clínicas y médicos tal como los nombran los documentos",
-    "El archivo original junto a cada entrada"
+    "Entradas de tus documentos: fecha, tipo, especialista, y los hallazgos y conclusiones tal como están escritos",
+    "Controles y análisis repetidos en las fechas que nombran los documentos",
+    "Afecciones, medicamentos, alergias y vacunas, cada uno con su fuente",
+    "Tus propias respuestas de la configuración, editables aquí"
    ],
    "put": [
     "Informes médicos, resúmenes de visitas y de alta",
@@ -1384,5 +1385,207 @@
    "closer": "{names}: más cerca del rango que la vez anterior. ¿Es un cambio relevante o una variación habitual de la prueba?",
    "back": "{names}: de vuelta dentro del rango del laboratorio. ¿Tiene sentido seguir estas pruebas y con qué frecuencia?"
   }
+ },
+ "medical": {
+  "loading": "Cargando el historial médico…",
+  "entries": {
+   "one": "{count} entrada",
+   "other": "{count} entradas"
+  },
+  "since": "desde {year}",
+  "documents": {
+   "one": "{count} documento",
+   "other": "{count} documentos"
+  },
+  "waitingCount": {
+   "one": "{count} espera tu revisión",
+   "other": "{count} esperan tu revisión"
+  },
+  "showFiles": "Ver los documentos de esta carpeta ↓",
+  "queueTitle": "Por revisar",
+  "queueLede": "El agente leyó estos documentos y propuso una entrada para cada uno. Ninguna cuenta hasta que la confirmes: compárala con el archivo, corrige lo que esté mal u omítela.",
+  "proposed": "Propuesto por el agente a partir del archivo: revísalo",
+  "reasons": {
+   "model": "leído por el agente",
+   "not_in_text": "una línea no está en el texto del archivo",
+   "no_text": "sin texto para comparar"
+  },
+  "unquoted": "No aparece en el texto del archivo, compara palabra por palabra:",
+  "pageText": "El texto de esta página, tal como se leyó en este Mac",
+  "field": {
+   "date": "Fecha del documento",
+   "type": "Tipo",
+   "title": "Título",
+   "specialty": "Especialista",
+   "clinic": "Clínica",
+   "doctor": "Médico",
+   "findings": "Hallazgos, tal como están escritos",
+   "conclusions": "Conclusión, tal como está escrita",
+   "instructions": "Plan e indicaciones, tal como están escritos",
+   "conditions": "Afecciones nombradas, tal como están escritas",
+   "medicines": "Medicamentos, tal como están escritos (nombre — dosis)",
+   "vaccinations": "Vacunas puestas",
+   "followups": "Controles (qué | AAAA-MM-DD)"
+  },
+  "lineHint": "una por línea",
+  "confirm": "Confirmar",
+  "skip": "Omitir",
+  "saving": "Guardando…",
+  "notSaved": "No se guardó: revisa los campos e inténtalo de nuevo.",
+  "types": {
+   "visit": "Consulta médica",
+   "specialist": "Informe de especialista",
+   "discharge": "Informe de alta",
+   "imaging": "Prueba de imagen",
+   "endoscopy": "Endoscopia",
+   "prescription": "Receta",
+   "vaccination": "Vacunación",
+   "other": "Otro documento"
+  },
+  "dueTitle": "Fechas que nombran los documentos",
+  "dueLede": "Controles y análisis repetidos tal como los escriben los documentos. La fecha es la del propio documento, o se cuenta desde su fecha cuando dice «en 3 meses».",
+  "duePassed": "Fecha pasada · {date}",
+  "dueOn": "Hasta el {date}",
+  "basis": {
+   "given": "fecha del documento",
+   "written": "fecha escrita en la línea",
+   "interval": "contado desde el {date}"
+  },
+  "noDue": "Ningún documento confirmado nombra una fecha todavía.",
+  "conditionsTitle": "Afecciones",
+  "medicinesTitle": "Medicamentos y suplementos",
+  "allergiesTitle": "Alergias",
+  "vaccinationsTitle": "Vacunas",
+  "fromAnswers": "tu respuesta",
+  "fromDocument": "documento · {date}",
+  "noneYet": "Nada todavía.",
+  "asWritten": "palabras del documento",
+  "timelineTitle": "Cronología",
+  "timelineLede": "Consultas, informes y pruebas de imagen por año. Cada entrada cita su documento y abre el archivo. Los análisis están en «Análisis».",
+  "allTypes": "Todos los tipos",
+  "allSpecialists": "Todos los especialistas",
+  "nothingFound": "No hay entradas de este tipo.",
+  "more": "Hallazgos y plan",
+  "conclusion": "Conclusión",
+  "findings": "Hallazgos",
+  "instructions": "Plan e indicaciones",
+  "followups": "Controles",
+  "medicines": "Medicamentos",
+  "vaccines": "Vacunas",
+  "conditions": "Afecciones nombradas",
+  "doctor": "Médico: {name}",
+  "open": "{file} · página {page} ↗",
+  "fixed": "cambiado por ti",
+  "notInText": "algunas líneas no aparecen en el texto del archivo",
+  "profileTitle": "Tus respuestas",
+  "profileLede": "Lo que contaste al agente al configurar. Cualquier campo puede quedar vacío; cámbialo aquí cuando quieras.",
+  "profileUpdated": "Cambiado el {date}",
+  "profileEmpty": "Aún no hay respuestas: el agente pregunta al configurar, o rellénalas aquí.",
+  "edit": "Editar",
+  "save": "Guardar",
+  "cancel": "Cancelar",
+  "add": "+ Añadir",
+  "remove": "Quitar",
+  "profile": {
+   "conditions": "Afecciones conocidas",
+   "surgeries": "Operaciones",
+   "allergies": "Alergias",
+   "medicines": "Medicamentos y suplementos",
+   "family": "Antecedentes familiares",
+   "vaccinations": "Vacunas",
+   "doctors": "Tus médicos",
+   "goals": "Objetivos"
+  },
+  "profileField": {
+   "name": "Nombre",
+   "since": "Desde",
+   "note": "Nota",
+   "date": "Cuándo",
+   "reaction": "Reacción",
+   "dose": "Dosis",
+   "schedule": "Con qué frecuencia",
+   "relative": "Familiar",
+   "condition": "Afección",
+   "specialty": "Especialidad",
+   "clinic": "Clínica",
+   "text": "Objetivo"
+  },
+  "filesTitle": "Documentos en la carpeta",
+  "filesLede": "Se leen en este Mac: un PDF con texto directamente, un escaneo o una foto con el reconocimiento de texto de macOS. Después el agente propone una entrada por documento.",
+  "status": {
+   "read": "leído",
+   "empty": "sin texto",
+   "locked": "protegido con contraseña",
+   "unreadable": "no se puede abrir",
+   "failed": "no leído",
+   "needs_tools": "necesita las Command Line Tools",
+   "new": "aún no leído",
+   "gone": "ya no está en la carpeta"
+  },
+  "fileEntries": {
+   "one": "{count} entrada",
+   "other": "{count} entradas"
+  },
+  "fileWaiting": {
+   "one": "{count} en espera",
+   "other": "{count} en espera"
+  },
+  "scan": "Leer archivos nuevos",
+  "scanning": "Leyendo…",
+  "private": "Los documentos se quedan en este Mac. MEALTH los cita tal como están y no añade interpretación: no es una opinión médica."
+ },
+ "overview": {
+  "title": "Resumen",
+  "lede": "Cómo están las cosas en tus dispositivos, análisis e historial médico: qué cambió, qué fechas se acercan, qué llevar a la próxima consulta y qué datos faltan. Cada frase lleva a su fuente.",
+  "byAgent": "Escrito por el agente · {date} · {model}",
+  "factsOnly": "Aún no hay resumen del agente: estos son los hechos que la página calcula por sí misma.",
+  "otherLanguage": "Escrito en otro idioma que el de la página.",
+  "dailyQuiet": "Revisión diaria {date}: nada nuevo, sin llamar al modelo",
+  "dailyChanged": "Revisión diaria {date}: hay algo nuevo esperando al agente",
+  "dailyNever": "La revisión diaria aún no se ha ejecutado",
+  "sections": {
+   "changed": "Qué cambió últimamente",
+   "due": "Qué fechas se acercan",
+   "topics": "Para la próxima consulta",
+   "missing": "Qué datos faltan"
+  },
+  "empty": {
+   "changed": "Nada nuevo en los últimos meses.",
+   "due": "Los documentos no nombran fechas para los próximos meses.",
+   "topics": "No hay temas abiertos de los análisis ni de los documentos.",
+   "missing": "No falta nada."
+  },
+  "factsTitle": "Hechos que la página calculó, sin modelo",
+  "facts": {
+   "labDay": "Análisis más reciente, {date}: {tests} pruebas, {outside} fuera del rango del laboratorio; {further} más lejos de él y {closer} más cerca que en el análisis anterior del mismo laboratorio.",
+   "entry": "Añadido — {type}: {title}, {date}.",
+   "week": "{label}: {now} esta semana frente a {before} la semana anterior ({source}).",
+   "profile": "Tus respuestas cambiaron el {date}.",
+   "followup": "«{what}» — hasta el {due} ({title}).",
+   "followupPassed": "«{what}» — la fecha pasó el {due} ({title}).",
+   "noRepeat": "{name}: fuera del rango del laboratorio el {date}, sin resultado posterior.",
+   "labTopic": "{group}: {question}",
+   "followupTopic": "La fecha de «{what}» pasó el {due} ({title}).",
+   "noProfile": "El cuestionario está vacío.",
+   "noDocuments": "No hay documentos en la carpeta del historial médico.",
+   "unread": {
+    "one": "{count} archivo aún no leído.",
+    "other": "{count} archivos aún no leídos."
+   },
+   "waiting": {
+    "one": "{count} entrada espera tu revisión.",
+    "other": "{count} entradas esperan tu revisión."
+   },
+   "noLabs": "Aún no hay análisis.",
+   "oldLabs": "El análisis más reciente es del {date}, hace más de un año.",
+   "noDevices": "Aún no hay datos de dispositivos.",
+   "deviceOld": "{source}: los últimos datos son del {date}."
+  },
+  "refLabday": "análisis {date}",
+  "refProfile": "tus respuestas",
+  "refMedical": "historial médico",
+  "refLabs": "análisis",
+  "refAgent": "página «Agente»",
+  "nowTitle": "Fuentes ahora"
  }
 }

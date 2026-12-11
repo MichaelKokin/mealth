@@ -9,6 +9,7 @@ const LEGACY = { today: "charts", connect: "agent" };
 
 let summaryData = null, energyData = null, insightData = null, journalData = null, recordsData = null, storyData = null;
 let labsData = null, labsJSON = "";
+let medicalData = null, medicalJSON = "", overviewData = null, overviewJSON = "";
 let todayJSON = "", connectJSON = "", recordsJSON = "", currentView = null;
 let serverLanguage = null; // the language kept in mealth.json, as /api/summary last said
 
@@ -1293,7 +1294,29 @@ async function loadRecords() {
   if (!text || text === recordsJSON) return;
   recordsJSON = text;
   recordsData = JSON.parse(text);
-  if (["overview", "medical"].includes(currentView)) renderRecords(currentView);
+  if (currentView === "overview") renderOverview();
+}
+
+// «Medical record» reads /api/medical, «Overview» /api/overview; while the reader works the page asks again.
+let medicalTimer = null;
+async function loadMedical(force) {
+  const text = await fetch("/api/medical").then((r) => r.text()).catch(() => "");
+  if (!text) return;
+  const data = JSON.parse(text);
+  clearTimeout(medicalTimer);
+  if (data.reader && data.reader.running) medicalTimer = setTimeout(() => loadMedical(true), 2500);
+  if (text === medicalJSON && !force) return;
+  medicalJSON = text;
+  medicalData = data;
+  if (currentView === "medical") renderMedical();
+}
+
+async function loadOverview() {
+  const text = await fetch("/api/overview").then((r) => r.text()).catch(() => "");
+  if (!text || text === overviewJSON) return;
+  overviewJSON = text;
+  overviewData = JSON.parse(text);
+  if (currentView === "overview") renderOverview();
 }
 
 // «Labs» reads /api/labs; while the reader works in the background the page asks again every few seconds.
@@ -1329,7 +1352,8 @@ function renderView(view) {
   else if (view === "charts") renderCharts();
   else if (view === "agent") renderConnect();
   else if (view === "labs") renderLabs();
-  else renderRecords(view);
+  else if (view === "medical") renderMedical();
+  else renderOverview();
 }
 
 function route() {
@@ -1348,7 +1372,8 @@ function route() {
   }
   document.title = `MEALTH · ${tr(`nav.${view}`)}`;
   if (view === "agent") loadConnect();
-  if (["overview", "medical"].includes(view)) loadRecords();
+  if (view === "overview") { loadRecords(); loadOverview(); }
+  if (view === "medical") loadMedical();
   if (view === "labs") loadLabs();
   renderView(view);
   if (changed) window.scrollTo(0, 0);

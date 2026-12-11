@@ -15,10 +15,11 @@ KINDS = ("medical", "labs")
 LIMIT = 200  # the page shows a list, not an archive browser
 
 
-def listing(config) -> dict:
+def listing(config, demo: bool = False) -> dict:
+    """The files in each folder; the demo's made-up files live in data/demo-records."""
     result = {}
     for kind in KINDS:
-        folder = config.records_dir / kind
+        folder = (config.data_dir / "demo-records" / kind) if demo else (config.records_dir / kind)
         files = []
         if folder.is_dir():
             for root, dirs, names in os.walk(folder):
