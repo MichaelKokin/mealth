@@ -16,12 +16,14 @@
     python3 -m mealth demo                       (fills data/demo.sqlite3 and data/demo-journal.json with labelled sample data)
     python3 -m mealth serve [--demo]             (http://127.0.0.1:8780/)
     python3 -m mealth services print|install --yes|uninstall
+    python3 -m mealth app build --yes [--dest ~/Applications] | start | remove   (MEALTH.app, the page in its own window)
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -328,6 +330,29 @@ def cmd_services(args, cfg):
         print("Removed: " + ", ".join(services.uninstall()) or "nothing")
 
 
+def cmd_app(args, cfg):
+    from . import mac_app
+    if args.action == "start":  # what MEALTH.app runs: one JSON line, read by the app
+        print(json.dumps(mac_app.launch_reply(cfg), ensure_ascii=False), flush=True)
+        return 0
+    try:
+        if args.action == "build":
+            if not args.yes:
+                raise SystemExit("Building MEALTH.app adds an app to your Mac. Add --yes after the person has agreed.")
+            print(f"Built {mac_app.build(cfg, args.dest)}. Open it from Finder, Launchpad or Spotlight.")
+        else:
+            removed = mac_app.remove(args.dest)
+            print(f"Removed {removed}" if removed else "No MEALTH.app built by this skill there.")
+    except (mac_app.NeedsTools, mac_app.NotOurs) as error:
+        print(error, file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or b"").decode(errors="replace").strip()[-2000:]
+        print(f"The build stopped at: {' '.join(map(str, error.cmd[:2]))}\n{detail}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="mealth", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -385,13 +410,17 @@ def main(argv=None):
     p = sub.add_parser("services")
     p.add_argument("action", choices=("print", "install", "uninstall"))
     p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("app")
+    p.add_argument("action", choices=("build", "start", "remove"))
+    p.add_argument("--dest", help="the folder for MEALTH.app (default ~/Applications)")
+    p.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
     if getattr(args, "days", 1) is not None and getattr(args, "days", 1) < 1:
         parser.error("--days must be positive")
     cfg = config_module.Config()
     handler = {"init": cmd_init, "status": cmd_status, "connect": cmd_connect, "sync": cmd_sync,
                "import-apple": cmd_import_apple, "food": cmd_food, "body": cmd_body, "garmin": cmd_garmin, "energy": cmd_energy, "guide": cmd_guide,
-               "demo": cmd_demo, "serve": cmd_serve, "services": cmd_services}[args.command]
+               "demo": cmd_demo, "serve": cmd_serve, "services": cmd_services, "app": cmd_app}[args.command]
     try:
         return handler(args, cfg) or 0
     except (ValueError, ProvenanceError) as error:

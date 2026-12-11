@@ -931,5 +931,30 @@
   "no_map": "The key is connected. The agent has not mapped Garmin's fields yet — that's its step.",
   "no_files": "No Health Auto Export files on this Mac yet. Check that the automation is on and writes to iCloud Drive; the first file comes after its first run.",
   "other": "The last attempt failed. Ask the agent to look at `python3 -m mealth sync`."
+ },
+ "macApp": {
+  "about": "About MEALTH",
+  "aboutText": "Your health dashboard, built on this Mac. The data stays on this Mac.",
+  "hide": "Hide MEALTH",
+  "hideOthers": "Hide Others",
+  "showAll": "Show All",
+  "quit": "Quit MEALTH",
+  "edit": "Edit",
+  "undo": "Undo",
+  "redo": "Redo",
+  "cut": "Cut",
+  "copy": "Copy",
+  "paste": "Paste",
+  "selectAll": "Select All",
+  "view": "View",
+  "reload": "Reload",
+  "openInBrowser": "Open in Browser",
+  "window": "Window",
+  "minimize": "Minimize",
+  "zoom": "Zoom",
+  "close": "Close",
+  "errorTitle": "MEALTH could not open its page",
+  "portTaken": "Port {port} is used by another program, not by MEALTH. Set a free \"port\" in mealth.json, or ask the agent.",
+  "serverFailed": "The page did not start. What it said is in {log}; ask the agent to look."
  }
 }

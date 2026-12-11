@@ -67,8 +67,12 @@ You answer a few questions, sign in to vendor sites, export from the iPhone, typ
 Terminal** (never into the chat) and press "Allow". The agent does the rest: installs, configures, syncs, and shows
 you three real values from each source to check against the vendor's app.
 
-It asks before anything outward or lasting: creating developer apps, installing background services, changing
-settings, deleting, publishing.
+It asks before anything outward or lasting: creating developer apps, installing background services or the Mac
+app, changing settings, deleting, publishing.
+
+The page opens in the browser at `http://127.0.0.1:8780/`, or, if you like, as **MEALTH.app** with its own window and
+the heart in the Dock: `python3 -m mealth app build --yes` compiles it on your Mac from `scripts/mealth/mac_app.swift`.
+It is built locally and never downloaded, so it is not notarised and needs no Gatekeeper exception.
 
 ## Requirements
 
@@ -76,6 +80,7 @@ settings, deleting, publishing.
   to install from the internet.
 - For APIs: a free developer app or personal key at the vendor (the agent tells you what to click).
 - For live pulse: Xcode Command Line Tools (`swiftc`) and a device that broadcasts standard Bluetooth heart rate.
+- For the Mac app: Xcode Command Line Tools (`xcode-select --install`). Without them the page works in the browser.
 
 ## The page
 
@@ -133,6 +138,7 @@ SKILL.md              the instructions your agent follows
 references/           one file per source: official API, auth, fields; plus the rules
 scripts/mealth/       the dashboard: store, importers, API clients, energy balance, morning readouts, local page
 scripts/mealth/web/   the page, its language dictionaries (lang/) and decorations
+scripts/mealth/mac_app.swift   MEALTH.app: the page in its own window (built on your Mac)
 scripts/pulse/        Bluetooth heart-rate receiver for macOS (Swift) and its installer
 tests/                python3 -m unittest discover -s tests
 examples/             a sample mealth.json

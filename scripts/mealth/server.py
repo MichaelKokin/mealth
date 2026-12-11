@@ -155,6 +155,8 @@ def make_handler(store: Store, config, port: int):
                     self.send_file(WEB / STATIC[route.path])
                 elif route.path.startswith("/lang/") and route.path.endswith(".json") and i18n.known(route.path[6:-5]):
                     self.send_file(i18n.LANG_DIR / (route.path[6:-5] + ".json"))
+                elif route.path == "/api/ping":  # how the Mac app tells this page from another program on the port
+                    self.send_json({"app": "mealth", "demo": bool(getattr(config, "demo", False))})
                 elif route.path == "/api/summary":
                     self.send_json(summary(store, config))
                 elif route.path == "/api/series":

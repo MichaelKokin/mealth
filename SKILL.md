@@ -52,14 +52,15 @@ a Python package (`scripts/mealth`, standard library only, Python 3.9+), a Bluet
 4. **Official paths only.** The vendor's official API or Apple Health. No unofficial or reverse-engineered APIs, no
    scraped sessions, never the person's account password. If there is no official path, say so and use Apple Health.
 5. **Consent before anything outward or lasting.** Ask before: creating developer apps or accounts, installing
-   background services or the pulse app, changing iPhone or Mac settings, deleting anything, putting the project in
+   background services, the pulse app or the Mac app, changing iPhone or Mac settings, deleting anything, putting the project in
    git, publishing or sharing anything. One "yes" covers one action.
 6. **Not a medical device.** Show data and the method behind each calculation. No diagnosis or treatment advice.
 
 ## Step 0 — Look at the Mac (silent, ~1 min, no person time)
 
 - `sw_vers -productVersion`, `python3 --version` (3.9+; the Xcode Command Line Tools one works). No `python3` →
-  ask before `xcode-select --install` (5–15 min). `swiftc` matters only if live pulse is chosen: check it then.
+  ask before `xcode-select --install` (5–15 min). `swiftc` matters only for live pulse and the Mac app: check it
+  then with `xcode-select -p` (unlike `swiftc` itself, it never opens the install dialog).
 - Time zone: `python3 -c "import os;print(os.path.realpath('/etc/localtime').split('zoneinfo/')[-1])"`.
 - Ports: the page uses 8780, the OAuth return address 8781. `lsof -nP -iTCP:8780 -iTCP:8781 -sTCP:LISTEN`. If
   something listens, it is another program: never send it requests; pick two free ports for `mealth.json`.
@@ -164,10 +165,24 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
 - **Live pulse** → `references/bluetooth-heart-rate.md`. macOS asks for Bluetooth once; only the person can allow it.
 - **Running by itself** → show `python3 -m mealth services print`, and only after a yes
   `python3 -m mealth services install --yes`. Undo: `python3 -m mealth services uninstall`.
+- **A Mac app** → once the person has seen the page, ask: «Make MEALTH an app on this Mac, with the heart in the
+  Dock, so it opens without the browser?» Only after a yes: `python3 -m mealth app build --yes` (~1 min, no person
+  time). It compiles `mealth/mac_app.swift` here with `swiftc` into `~/Applications/MEALTH.app`: the same page in its
+  own window, menus About, Reload (⌘R), Open in Browser (⇧⌘O) and Quit, the window size kept between launches. On
+  launch it uses the page already running (the `dashboard` service, a `serve`) or starts one, and on quit stops only
+  the one it started; the services keep running either way. The browser keeps working as before.
+  - The app is built on this Mac, signed ad hoc and never downloaded, so it is not notarised and Gatekeeper does not
+    stop it. Do not offer a prebuilt app.
+  - No Command Line Tools (`xcode-select -p` fails): ask before `xcode-select --install` (5–15 min), or stay with the
+    browser; the page works the same.
+  - Something else already named `MEALTH.app` there stays as it is: the build stops and says so. Use
+    `--dest <folder>` only with the person's choice.
+  - It runs the project's Python by its path at build time; after moving the project or Python, build again. Undo:
+    `python3 -m mealth app remove`.
 
 ## Step 6 — Hand over
 
-- Open `http://127.0.0.1:<port>/`. Check «About me» (the figure with a pin per measurement, the profile card), then
+- Open `http://127.0.0.1:<port>/` (or MEALTH.app if built). Check «About me» (the figure with a pin per measurement, the profile card), then
   «Charts»: the day's tiles (morning score, sleep, load, food), each over the person's own usual range, every card
   with source and date, partial days marked, calculations marked. The Agent page is all green or shows an honest
   error and its fix.
@@ -180,8 +195,8 @@ Garmin also needs `python3 -m mealth garmin inspect <endpoint>` and a field map 
   why. Apple Health alone has no morning score, so these cards stay hidden; say so instead of promising them.
 - Show the day journal under the tiles on «Charts» once: one tap per habit for yesterday or today, «none of these» when nothing
   happened, since an unmarked day does not count. The marks are the person's own; never mark them yourself.
-- Tell the person where the data is, the Keychain item names, how to revoke each vendor app, how to remove services,
-  and that deleting the project folder removes everything local. Leave a short `README.md` in their folder with the
+- Tell the person where the data is, the Keychain item names, how to revoke each vendor app, how to remove services
+  and the app, and that deleting the project folder removes everything local. Leave a short `README.md` in their folder with the
   commands they will use again.
 - Show the stopwatch table «step · what the person did · minutes» and the total.
 
