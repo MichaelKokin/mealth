@@ -58,18 +58,34 @@ def plan_of(config, store) -> list:
     return [name for name in guide.ORDER if name in known] or ["apple_health"]
 
 
-def status(config, store, pulse_path=None, now: datetime | None = None, has=_has) -> dict:
+# The demo person's sources: what the demo data really holds (Renpho scales arrive through Apple Health).
+DEMO_PLAN = ("apple_health", "oura", "pulse", "food")
+
+
+def _demo_states(store, now: datetime) -> dict:
+    """Connection states that match the demo rows, so the counter agrees with the page below it."""
+    stamp = now.isoformat(timespec="seconds")
+    count = {label: sum(row["rows"] for row in store.sources() if str(row["source"]).startswith(label)) for label in ("Renpho", "Oura")}
+    return {"apple_health": {"ok": stamp, "exported_at": stamp, "sources": ["Renpho (demo)"], "rows": count["Renpho"]},
+            "oura": {"ok": stamp, "rows": count["Oura"]}}
+
+
+def status(config, store, pulse_path=None, now: datetime | None = None, has=_has, demo: bool = False) -> dict:
     language = config.language
     now = now or datetime.now(timezone.utc)
     pages = guide.for_page(config, language)
-    states = state.load(config)
-    plan = plan_of(config, store)
+    if demo:  # never the real state or the Keychain: the demo shows its own made-up sources
+        states, plan, has = _demo_states(store, now), list(DEMO_PLAN), (lambda name: True)
+    else:
+        states, plan = state.load(config), plan_of(config, store)
     command = guide.values(config)
     result = {}
     for name in guide.ORDER:
         entry = states.get(name) or {}
         info = {"status": "off", "step": 0, "last_ok": entry.get("ok"), "rows": entry.get("rows"), "error": None}
-        if name in plan:
+        if name in plan and demo and name == "pulse":
+            info.update({"status": "connected", "step": 3, "live": True})
+        elif name in plan:
             info.update(_one(name, entry, config, store, pulse_path, now, has))
         error = info.get("error")
         if error:

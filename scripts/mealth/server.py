@@ -255,8 +255,8 @@ def make_handler(store: Store, config, port: int):
                     demo_live = getattr(config, "demo", False) and (not config.data.get("plan") or "pulse" in config.data["plan"])
                     self.send_json(demo_pulse() if demo_live else pulse.latest(config.pulse_path))
                 elif route.path == "/api/connect":
-                    self.send_json(connect.status(config, store if not getattr(config, "demo", False) else Store(config.store_path),
-                                                  pulse_path=config.pulse_path))
+                    self.send_json(connect.status(config, store, pulse_path=config.pulse_path,
+                                                  demo=getattr(config, "demo", False)))
                 elif route.path == "/api/records":
                     self.send_json(records.listing(config, getattr(config, "demo", False)))
                 elif route.path == "/api/labs":

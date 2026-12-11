@@ -8,13 +8,41 @@ source through its official path, and shows every number with where it came from
 
 - Oura instead of WHOOP? Garmin instead of Apple Watch? A Renpho scale? The agent adapts to what you have.
 - Every number on the page says its source (the device or app), the path it came by, and its date.
-- Your data and keys stay on your Mac: the page runs at `127.0.0.1`, secrets go to the macOS Keychain.
+- Your data lives in a folder on your Mac and the page runs at `127.0.0.1`; keys go to the macOS Keychain. What
+  leaves the Mac: requests to the model you choose, and the encrypted backup to iCloud Drive if you turn it on.
 - With WHOOP, Oura or Garmin the page also compares this morning with your own past days: the charge, what is
   different today, and what goes with your recovery. These are associations, not causes.
 - The page speaks English, Russian or Spanish (a menu in the header), and your agent can add any other language by
   translating one dictionary file.
 
-![The demo page with synthetic data](examples/demo.png)
+![About me: a 3D figure from your own measurements next to today's numbers](docs/images/hero.webp)
+
+<sub>All screenshots show demo data: Alex Rowan is a made-up person.</sub>
+
+## A look around
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/overview.webp" alt="Overview"><br><b>Overview</b> — years of numbers, visits and lab tests on one page, each line linked to its source.</td>
+<td width="50%"><img src="docs/images/body.webp" alt="Body"><br><b>Body</b> — every measurement as a card, with its history and where each reading came from.</td>
+</tr>
+<tr>
+<td><img src="docs/images/charts.webp" alt="Charts"><br><b>Charts</b> — today against your usual days: sleep, heart, movement and food.</td>
+<td><img src="docs/images/medical-record.webp" alt="Medical record"><br><b>Medical record</b> — dates and questions from your own documents, gathered for your next visit.</td>
+</tr>
+<tr>
+<td><img src="docs/images/labs.webp" alt="Labs"><br><b>Labs</b> — what changed since the same lab's previous test, against the lab's own ranges.</td>
+<td><img src="docs/images/agent.webp" alt="Agent"><br><b>Agent</b> — setup, the model you chose, the daily run, and what leaves the Mac.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="25%"><img src="docs/images/mobile-about.webp" alt="About me in a narrow window"></td>
+<td width="25%"><img src="docs/images/mobile-charts.webp" alt="Charts in a narrow window"></td>
+<td width="50%"><img src="docs/images/tour.webp" alt="A tour of the tabs"><br>The page also fits a narrow window; on the right, a quick tour of the tabs.</td>
+</tr>
+</table>
 
 ## Give it to your agent
 
@@ -92,7 +120,7 @@ It is built locally and never downloaded, so it is not notarised and needs no Ga
 | Charts | the day's tiles, this week against the week before, the day journal, food, pulse and calories, then charts by group for 7 days up to all time, month by month, workouts and eaten against spent by day; «All values» opens a chart with its statistics, a date opens every number of that day |
 | Medical record | entries read from your documents (you confirm each), «What matters now» (visits to book, rechecks, questions for the doctor, missing results), topics by body system with a status and a strip of years, conditions, medicines, allergies, vaccinations, a timeline, and your own answers |
 | Labs | lab results read from your PDFs and photos on this Mac: what changed since the same lab's previous test, topics and questions for your doctor, what is outside the lab's range, every test by body system; rows the reader was not sure about wait for you to confirm |
-| Agent | your sources, their status, the next step and the values to copy into vendor forms |
+| Agent | setup, the model you chose and its test, the daily run of the last 14 days, storage and the encrypted backup, the chat connector, what leaves the Mac; your sources, their status, the next step and the values to copy into vendor forms |
 
 Tell the agent your height and measurements ("178 cm, waist 84") and it adds them with the day and where they come
 from (`python3 -m mealth body add`). Medical documents and lab results go into `records/medical` and `records/labs`

@@ -265,6 +265,24 @@ class ConnectStatusTests(unittest.TestCase):
         self.assertEqual(self.status()["plan"], ["withings"])
 
 
+    def test_demo_counter_matches_the_demo_sources_and_never_asks_the_keychain(self):
+        from mealth import demo
+        state.record(self.config, "garmin", error="needs_key")  # a real state must not leak into the demo
+        self.store.add(demo.rows(self.config.tz, days=10))
+
+        def keychain_asked(name):
+            raise AssertionError("the demo asked the Keychain about " + name)
+
+        result = connect.status(self.config, self.store, now=datetime(2026, 12, 6, tzinfo=timezone.utc),
+                                has=keychain_asked, demo=True)
+        self.assertEqual(result["plan"], list(connect.DEMO_PLAN))
+        self.assertEqual((result["done"], result["total"]), (len(connect.DEMO_PLAN), len(connect.DEMO_PLAN)))
+        self.assertTrue(all(result["sources"][name]["status"] == "connected" for name in result["plan"]))
+        self.assertEqual(result["sources"]["garmin"]["status"], "off")
+        self.assertEqual(result["person_minutes_left"], 0)
+        self.assertGreater(result["sources"]["oura"]["rows"], 0)
+
+
 class ConnectEndpointTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
