@@ -371,6 +371,8 @@ def text_status(text, reference, flag) -> str:
     return "unknown"
 
 
+# A value the camera half-misread: digits with a letter that looks like one (14l, 2.4O, 1O5), then a gap or the end.
+OCR_GARBLED = re.compile(r"\s*(?:<=|>=|[<>≤≥])?\s*\d[\d.,]*[lIOoSB][\d.,lIOoSB]*(?=\s|$|\*)")
 OCR_UNIT_FIXES = ((r"oV(?=L|mol)", "ol/"), (r"lI?L$", "l/L"), (r"(?<=[gG])l(?=L$)", "/"), (r"(?<=[a-z])ll(?=L$)", "l/"))
 
 
@@ -385,6 +387,10 @@ def read_line(line: str, commas: bool, ocr: bool = False, context: str | None = 
     if len(columns) >= 2 and re.search(r"[^\W\d_]", columns[0]) and re.match(r"\s*(?:<=|>=|[<>≤≥])?\s*\d", columns[1]):
         name, body = columns[0].strip(" .:…"), "    ".join(columns[1:])
         match = re.match(rf"(?P<op><=|>=|[<>≤≥])?\s*(?P<num>{NUM})(?=\s|$|\*)(?P<rest>.*)$", body.strip())
+        if not match and ocr and name and len(name) <= 80 and OCR_GARBLED.match(columns[1]):
+            # «LDL    14l H    mg/dL»: the camera misread a digit. The row is a result all the same: it waits for the person.
+            return {"name": name, "value": None, "op": None, "printed": columns[1].strip(), "unit": None, "low": None,
+                    "high": None, "reference": None, "line": clean, "problems": ["value"]}
     else:
         match = ROW.match(clean)
         name = match["name"].strip(" .:…") if match else ""
