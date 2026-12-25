@@ -285,8 +285,8 @@ class HistoryTests(unittest.TestCase):
             store = Store(config.data_dir / "demo.sqlite3")
             from mealth import demo, demo_history
             store.add(demo.rows(config.tz, today=TODAY) + demo_history.rows(config.tz, today=TODAY))
-            demo_labs_fill(config)
-            demo_medical_fill(config, store)
+            demo_labs_fill(config, today=TODAY)
+            demo_medical_fill(config, store, today=TODAY)
             built = history.build(store, config, demo=True, today=TODAY)
             record = medical.summary(config, demo=True, today=TODAY)
             self.assertEqual(built["first_year"], 2019)
