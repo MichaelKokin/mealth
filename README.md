@@ -173,6 +173,12 @@ tests/                python3 -m unittest discover -s tests
 examples/             a sample mealth.json
 ```
 
+## Contributing
+
+Ideas and fixes are welcome: [suggest an improvement](https://github.com/MichaelKokin/mealth/issues/new?template=feature_request.yml)
+or [report a bug](https://github.com/MichaelKokin/mealth/issues/new?template=bug_report.yml). Never attach medical
+data, tokens or screenshots of your own page; use the demo. Details: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE).
