@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in MEALTH does not work as described. Reproduce it on the demo if you can.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This repository is public.** Do not paste medical documents, lab results, health exports, screenshots of
+        your own page, tokens, keys, `mealth.json` with real values, paths with your name, or account IDs.
+        Try the demo first: `python3 -m mealth demo && python3 -m mealth serve --demo` (see CONTRIBUTING.md).
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, starting from a clean demo folder if possible.
+      placeholder: |
+        1. Fresh demo folder, `python3 -m mealth serve --demo`
+        2. Open «Charts», choose «90 days»
+        3. Point at 2026-11-02 on the sleep chart
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      placeholder: "The tooltip shows that day's sleep from Oura (demo)."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Error text is welcome; remove paths and anything personal first. Demo screenshots only.
+      placeholder: "The tooltip is empty; the browser console says `TypeError: … undefined`."
+    validations:
+      required: true
+  - type: dropdown
+    id: demo
+    attributes:
+      label: Does it happen on the demo?
+      options:
+        - "Yes, on the demo"
+        - "Only with my own data (described with a fake example below)"
+        - "Not tried"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Synthetic example (if only your own data shows it)
+      description: The shape of the data with made-up values. Never real readings, documents or exports.
+      placeholder: "A Withings weight row with a date but no time: `{\"metric\": \"weight\", \"value\": 80.0, \"day\": \"2026-12-01\"}`"
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: macOS version, Python version, agent (Claude Code, Codex, other), device involved.
+      placeholder: "macOS 26.1, Python 3.12, Claude Code, Oura"
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue contains no medical data, tokens, keys, personal screenshots or personal details.
+          required: true

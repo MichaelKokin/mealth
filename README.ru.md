@@ -147,6 +147,12 @@ tests/                python3 -m unittest discover -s tests
 examples/             пример mealth.json
 ```
 
+## Как предложить улучшение
+
+Идеи и исправления приветствуются: [предложить улучшение](https://github.com/MichaelKokin/mealth/issues/new?template=feature_request.yml)
+или [сообщить об ошибке](https://github.com/MichaelKokin/mealth/issues/new?template=bug_report.yml). Не прикладывайте
+медицинские данные, токены и снимки своей страницы — используйте демо. Подробно: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Лицензия
 
 [MIT](LICENSE).

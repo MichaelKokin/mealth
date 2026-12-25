@@ -335,14 +335,14 @@ MONTHS = {"en": "January February March April May June July August September Oct
           "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"}
 
 
-def demo_medical_fill(cfg, store) -> int:
+def demo_medical_fill(cfg, store, today=None) -> int:
     """The demo person's questionnaire and documents, proposed as the agent proposes, three confirmed, one waiting;
     then the overview an agent would write, checked like any other."""
     import shutil
     from datetime import date as day_type, datetime
 
     from . import daily, demo_medical, medical, overview
-    today = datetime.now(cfg.tz).date()
+    today = today or datetime.now(cfg.tz).date()
     base = medical.folder(cfg, demo=True)
     shutil.rmtree(base, ignore_errors=True)
     shutil.rmtree(cfg.data_dir / "demo-overview-history", ignore_errors=True)
@@ -386,13 +386,13 @@ def demo_medical_fill(cfg, store) -> int:
     return len(docs)
 
 
-def demo_labs_fill(cfg) -> int:
+def demo_labs_fill(cfg, today=None) -> int:
     """The demo person's made-up lab reports: real PDF files, read by the same parser, one queued row proposed."""
     import shutil
     from datetime import datetime
 
     from . import demo_labs
-    today = datetime.now(cfg.tz).date()
+    today = today or datetime.now(cfg.tz).date()
     base = labs.folder(cfg, demo=True)
     shutil.rmtree(base, ignore_errors=True)
     labs.path_for(cfg, demo=True).unlink(missing_ok=True)

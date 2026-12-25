@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How to contribute
+    url: https://github.com/MichaelKokin/mealth/blob/main/CONTRIBUTING.md
+    about: What to include, and why personal health data never goes into an issue.

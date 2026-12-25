@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest an improvement to MEALTH, from a concrete situation.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. **This repository is public.** Do not paste medical documents, lab results, health
+        exports, screenshots of your own page, tokens, keys or personal details. Use the demo (Alex Rowan, made up)
+        or a small fake example instead.
+  - type: textarea
+    id: situation
+    attributes:
+      label: The situation
+      description: Who is it for, and what are they trying to do? Name the device, setup step or page tab.
+      placeholder: "I use an Oura ring and a Withings scale. On «Charts» I want to see weight next to sleep for the same week."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you would like to see
+      description: The result on the page or in the setup, as concretely as you can.
+      placeholder: "A «Weight» line under the sleep chart on the 7-day view, with the source (Withings) under it."
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What happens now
+      description: Why the current page, setup or agent does not cover it. A demo screenshot is welcome.
+      placeholder: "Weight is only on «Body»; I switch tabs to compare."
+  - type: textarea
+    id: example
+    attributes:
+      label: Synthetic example (optional)
+      description: Made-up numbers that show the idea. Never your own.
+      placeholder: |
+        2026-12-01  sleep 7 h 10 min  weight 81.4 kg (demo)
+        2026-12-02  sleep 6 h 05 min  weight 81.9 kg (demo)
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue contains no medical data, tokens, keys, personal screenshots or personal details.
+          required: true

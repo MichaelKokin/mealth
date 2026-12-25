@@ -297,6 +297,27 @@ class QueueTests(unittest.TestCase):
     def scan(self):
         return labs.scan(self.config, read=fake_reader(self.texts), today=TODAY)
 
+    def test_a_value_the_camera_misread_waits_for_the_person_instead_of_vanishing(self):
+        (self.base / "scan.jpg").write_bytes(b"\xff\xd8 photo")
+        text = ("Collection date: 2026-03-02\nGlucose    91    mg/dL    70-99\nLDL cholesterol    14l H    mg/dL    <130\n"
+                "TSH    2.4O    mIU/L    0.40-4.00\nSample date    02/03/2026\nPage    1 of 2")
+        read = lambda paths: [{"file": str(p), "pages": [{"text": self.texts.get(Path(p).name, text),
+                                                           "how": "text" if Path(p).name in self.texts else "ocr"}], "error": None} for p in paths]
+        self.assertFalse([row for row in labs_parse.parse([{"text": text, "how": "text"}], TODAY)["rows"] if row["value"] is None])
+        labs.scan(self.config, read=read, today=TODAY)
+        data = labs.load(self.config)
+        queued = {row["line"].split("    ")[0]: row for row in data["queue"] if row["file"] == "scan.jpg"}
+        self.assertEqual(set(queued), {"Glucose", "LDL cholesterol", "TSH"})  # no date or page line taken for a result
+        self.assertLessEqual({"ocr", "value"}, set(queued["LDL cholesterol"]["reasons"]))
+        self.assertNotIn("value", queued["LDL cholesterol"]["parsed"])
+        self.assertFalse([row for row in data["results"] if row["file"] == "scan.jpg"])
+        labs.summary(self.config)  # the page still builds with a row that has no value yet
+        with self.assertRaises(ValueError):
+            labs.review(self.config, queued["TSH"]["id"], "confirm", today=TODAY)  # nothing to confirm without a value
+        done = labs.review(self.config, queued["LDL cholesterol"]["id"], "fix", {"value": 141, "unit": "mg/dL", "high": 130, "date": "2026-03-02"},
+                           today=TODAY)
+        self.assertEqual((done["result"]["value"], done["result"]["confirmed"], done["result"]["fixed"]), (141, True, True))
+
     def test_sure_rows_are_results_and_unsure_rows_wait_and_never_show_as_results(self):
         self.assertEqual(self.scan(), {"read": 1, "sure": 1, "queued": 2})
         data = labs.summary(self.config)
